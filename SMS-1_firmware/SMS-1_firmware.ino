@@ -160,8 +160,10 @@ void wsTask(void *pvParameters){
 }
 
 TaskHandle_t touchTaskHandle;
+LGFX_Button qrBtn;
 volatile unsigned long lastTouchTime = 0;
 volatile bool sleeping = false;
+volatile bool showing_qr = false;
 void TouchTask(void *pvParameters){
   lastTouchTime = millis();
   while (true) {
@@ -170,6 +172,17 @@ void TouchTask(void *pvParameters){
       M5.update();
       xSemaphoreGive(i2cMutex);
     }
+    auto t = M5.Touch.getDetail();
+    
+    if (!sleeping) {
+      qrBtn.press(t.isPressed() && qrBtn.contains(t.x, t.y));
+      if (showing_qr && t.wasPressed()) showing_qr = false; // 表示中にタップで閉じる
+      else if (qrBtn.justPressed())     showing_qr = true;  // 通常時にボタンで開く
+    } else {
+      qrBtn.press(false);
+      showing_qr = false;
+    }
+
     if (M5.Touch.getCount() > 0) {
       sleeping = false;
       lastTouchTime = millis();
@@ -325,10 +338,7 @@ void setup() {
   canvas.setTextColor(WHITE, 0x2104);
   canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
 
-  canvas.fillRect(185, 172, 45, 45, 0xffff);
-  canvas.qrcode("WIFI:T:WPA;S:"+ String(WIFI_SSID)+";P:"+String(WIFI_PWD)+";;", 187, 174, 41, 6);
-  canvas.fillRect(250, 172, 45, 45, 0xffff);
-  canvas.qrcode("http://"+String(MDNS_NAME)+".local",252,174,41,6);
+  qrBtn.initButtonUL(&canvas, 185, 172, 110, 45, TFT_WHITE, 0x2104, TFT_WHITE, "QR");
 
   xTaskCreatePinnedToCore(
     wsTask,
@@ -359,7 +369,7 @@ void loop() {
   uint8_t target_brightness = current_brightness;
   bool target_builtin_calc = builtin_calc;
   bool woke_up = false;
-
+  
   if (target_sleeping != applied_sleeping) {
     if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
       if (target_sleeping) {
@@ -430,7 +440,7 @@ void loop() {
 
     if(builtin_calc) {//上の計算中にフラグが変わった時のために再度分岐
       canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-      canvas.fillRect(0, 25, 320, 135, 0x31a7);
+      canvas.fillRect(0, 25, 320, 215, 0x31a7);
       canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
       canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
       canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
@@ -506,6 +516,34 @@ void loop() {
   }
 
   if (!target_sleeping) {
+    if (showing_qr) {
+      canvas.fillRect(0, 25, 320, 215, 0x31a7);
+
+      // 左：Wi-Fi QR（Version 4: 99x99）
+      canvas.fillRect(22, 50, 120, 120, 0xffff);
+      canvas.qrcode("WIFI:T:WPA;S:" + String(WIFI_SSID) + ";P:" + String(WIFI_PWD) + ";;", 32, 60, 99, 4);
+
+      // 右：URL QR（Version 2: 100x100）
+      canvas.fillRect(178, 50, 120, 120, 0xffff);
+      canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
+
+      canvas.setTextDatum(MC_DATUM);
+
+      // 真ん中の右矢印
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_24);
+      canvas.setTextColor(0xbdd7, 0x31a7);
+      canvas.drawString("→", 160, 110);
+
+      // 下部ヒント（薄めの色）
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
+      canvas.setTextColor(0x9cf3, 0x31a7);
+      canvas.drawString("画面タップで戻る", 160, 214);
+
+      canvas.setTextDatum(0);
+    } else {
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+      qrBtn.drawButton();
+    }
     canvas.setTextColor(WHITE, 0x2104);
     canvas.drawRightString("     Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
     canvas.pushSprite(&M5.Display, 0, 0);
