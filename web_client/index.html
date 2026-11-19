@@ -410,7 +410,7 @@
                 </div>
                 <div>
                     <h3>本体の操作</h3>
-                    <button id="builtin_calc_switch">内部演算 <span id="builtin_calc_status">切替</span></button><button id="rtc_sync">内部時計の同期</button>
+                    <button id="rtc_sync">内部時計の同期</button>
                     <div>
                         <label>画面輝度<input type="range" min="0" max="255" value="255" step="1" id="brightness_input"></label>
                     </div>
@@ -534,15 +534,6 @@
                 link.click();
             }
         });
-        builtin_calc_status = true;
-        document.getElementById("builtin_calc_switch").addEventListener("click", function () {
-            if (builtin_calc_status) {
-                socket.send("disable_BCalc");
-            } else {
-                socket.send("enable_BCalc");
-            }
-            document.getElementById("builtin_calc_status").innerText = "...";
-        });
         document.getElementById("rtc_sync").addEventListener("click", function () {
             var d = new Date();
             var YYYYMMDDhhmmss = d.getFullYear() +
@@ -661,13 +652,7 @@
             socket.addEventListener("message", (event) => {
                 if (typeof event.data === 'string') {
                     //テキストの場合
-                    if (event.data === "BCalc_E") {
-                        builtin_calc_status = true;
-                        document.getElementById("builtin_calc_status").innerText = "無効化";
-                    } else if (event.data === "BCalc_D") {
-                        builtin_calc_status = false;
-                        document.getElementById("builtin_calc_status").innerText = "有効化";
-                    } else if (event.data.startsWith("Bri_")) {
+                    if (event.data.startsWith("Bri_")) {
                         document.getElementById("brightness_input").value = event.data.split("_")[1];
                     }
                 } else if (event.data instanceof ArrayBuffer) {

@@ -55,7 +55,6 @@ int last_index0 = -1;
 
 int BatteryLevel = 0;
 
-bool builtin_calc = true;
 volatile uint8_t current_brightness = 255;
 
 struct AccData {
@@ -344,13 +343,7 @@ void setup() {
     char msg[32];
     memcpy(msg, data, len);
     msg[len] = '\0';//データ終わりをマーク
-    if (strcmp(msg, "disable_BCalc") == 0) {
-      builtin_calc = false;
-      ws.textAll("BCalc_D");
-    } else if(strcmp(msg, "enable_BCalc") == 0) {
-      builtin_calc = true;
-      ws.textAll("BCalc_E");
-    } else if(strncmp(msg, "bri_", 4) == 0 && isdigit((unsigned char)msg[4])) {
+    if(strncmp(msg, "bri_", 4) == 0 && isdigit((unsigned char)msg[4])) {
       current_brightness = constrain(atoi(msg + 4), 0, 255);
     } else if(strncmp(msg, "CALIBTIME",9) == 0 && len == 23){
       int year, month, day, hour, minute, second;
@@ -374,9 +367,6 @@ void setup() {
       client->close(1008, "Too many clients");
       return;
     }
-
-    if(builtin_calc) client->text("BCalc_E");
-    else client->text("BCalc_D");
 
     client->text("Bri_"+String(current_brightness));
   });
@@ -425,12 +415,9 @@ void setup() {
 void loop() {
   static bool applied_sleeping = false;
   static uint8_t applied_brightness = current_brightness;
-  static bool applied_builtin_calc = true;
 
   bool target_sleeping = sleeping;
   uint8_t target_brightness = current_brightness;
-  bool target_builtin_calc = builtin_calc;
-  bool woke_up = false;
   
   if (target_sleeping != applied_sleeping) {
     if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
@@ -442,7 +429,6 @@ void loop() {
         M5.Display.setBrightness(target_brightness);
         M5.Display.wakeup();
         applied_brightness = target_brightness;
-        woke_up = true;
       }
       xSemaphoreGive(i2cMutex);
       applied_sleeping = target_sleeping;
@@ -464,7 +450,7 @@ void loop() {
 
   uint16_t target_led_color = 0;
 
-  if(target_builtin_calc && !target_sleeping){
+  if(!target_sleeping){
     int local_current_index;
     uint32_t seq1, seq2;
 
@@ -509,8 +495,7 @@ void loop() {
       sleeping = false;
     }
 
-    if(builtin_calc) {//上の計算中にフラグが変わった時のために再度分岐
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
       canvas.fillRect(0, 25, 320, 215, 0x31a7);
       canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
       canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
@@ -571,19 +556,6 @@ void loop() {
 
       canvas.setRotation(0);
       canvas.setTextDatum(0);               // 基準を戻す
-
-    }
-    applied_builtin_calc = true;
-  } else if (!target_builtin_calc && !target_sleeping) {
-    if (applied_builtin_calc || woke_up) {
-      canvas.fillRect(0, 25, 320, 135, 0x31a7);
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-      canvas.setTextColor(WHITE, 0x31a7);
-      canvas.setCursor(0, 40);
-      canvas.fillRoundRect(10, 160, 158, 70, 7, 0x31a7);  //下部の震度階級をけす
-      canvas.print("<内部演算 停止中>");
-      applied_builtin_calc = false;
-    }
   }
 
   static uint16_t applied_led_color = 0;
@@ -631,7 +603,7 @@ void loop() {
 
   for (int i = 0; i < 12; i++) {
     if (sleeping != applied_sleeping) break;
-    if (!sleeping && (current_brightness != applied_brightness || builtin_calc != applied_builtin_calc)) break;
+    if (!sleeping && current_brightness != applied_brightness) break;
     delay(50);
   }
 }
