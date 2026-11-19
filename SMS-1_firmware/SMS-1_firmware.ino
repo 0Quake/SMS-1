@@ -110,8 +110,7 @@ void sensorTask(void *pvParameters) {
       int32_t xRaw0 = ((int32_t)bs5_0[0] << 12) | ((int32_t)bs5_0[1] << 4) | ((int32_t)bs5_0[2] >> 4);
       int32_t yRaw0 = ((int32_t)bs5_0[3] << 12) | ((int32_t)bs5_0[4] << 4) | ((int32_t)bs5_0[5] >> 4);
       int32_t zRaw0 = ((int32_t)bs5_0[6] << 12) | ((int32_t)bs5_0[7] << 4) | ((int32_t)bs5_0[8] >> 4);
-      xRaw0 = (xRaw0 << 12) >> 12;
-      yRaw0 = (yRaw0 << 12) >> 12;
+   freq_
       zRaw0 = (zRaw0 << 12) >> 12;
 
 
@@ -565,9 +564,12 @@ void calc_Filter_const(void){
     }
     else{
       float freq=i_tmp*SAMPLING_FREQUENCY/(float)FFT_num;
-      float FH=1/sqrt(1+0.694*pow(freq/10,2.0)+0.241*pow(freq/10,4.0)+0.0557*pow(freq/10,6.0)+0.009664*pow(freq/10,8.0)+0.00134*pow(freq/10,10.0)+0.000155*pow(freq/10,12.0));
-      float FL=sqrt(1-exp(-pow(freq/0.5,3.0)));
-      float FC=sqrt(1/freq);
+      float y  = freq / 10.0f;
+      float y2 = y * y;
+      float FH=1/sqrtf(1.0f+0.694f*(y2)+0.241f*(y2*y2)+0.0557f*(y2*y2*y2)+0.009664f*(y2*y2*y2*y2)+0.00134f*(y2*y2*y2*y2*y2)+0.000155f*(y2*y2*y2*y2*y2*y2));
+      float freq_ = freq/0.5f;
+      float FL=sqrtf(1.0f-expf(-freq_*freq_*freq_));
+      float FC=sqrtf(1.0f/freq);
       Filter_const[i]=FH*FL*FC;
     }
   }
