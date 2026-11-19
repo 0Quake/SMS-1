@@ -85,7 +85,7 @@ void sensorTask(void *pvParameters) {
   TickType_t xLastWakeTime = xTaskGetTickCount();  // 実行時刻保持
 
 
-    byte bs5_0[9];
+  byte bs5_0[9];
   while (true) {
     bool i2cSuccess = false;
     Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
@@ -188,7 +188,7 @@ void TouchTask(void *pvParameters){
       lastTouchTime = millis();
     }
 
-    if (!sleeping && millis() - lastTouchTime > 60000) {
+    if (!sleeping && millis() - lastTouchTime > 30000) {
       sleeping = true;
     }
   }
@@ -489,10 +489,6 @@ void loop() {
     ShindoStruct shindo = get_shindo(shindo_n);
     if (shindo_n >= 2.5f) {
       target_led_color = shindo.background;
-    }
-
-    if(PGA > 10) {
-      sleeping = false;
     }
 
     canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
