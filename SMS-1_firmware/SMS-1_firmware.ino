@@ -1,5 +1,6 @@
 #include <M5Unified.h>
-#include "kiss_fft.h"
+#include "esp_dsp.h"
+#include "esp_heap_caps.h"
 #include <SPI.h>
 #include <SD.h>
 #include <Wire.h>
@@ -30,10 +31,8 @@ const IPAddress subnet(255, 255, 255, 0); //SubnetMask
 const int sample_num = 6000;
 const int FFT_num = 8192;
 const float SAMPLING_FREQUENCY = 100;
-kiss_fft_cfg fft_cfg = NULL;
-kiss_fft_cfg ifft_cfg = NULL;
-kiss_fft_cpx* fft_in = NULL;
-kiss_fft_cpx* fft_out = NULL;
+float *fft_buf = NULL;
+float *fft_w   = NULL;
 
 float *Filter_const;//FFTした後の値にかけるフィルタ値用の変数(震度計算に特有のフィルタ値)
 float *result;//ベクトル合成後の加速度を格納する変数
@@ -213,10 +212,9 @@ void setup() {
   Y_tmp = (float*) ps_calloc( FFT_num, sizeof(float) );
   Z_tmp = (float*) ps_calloc( FFT_num, sizeof(float) );
   
-  fft_cfg = kiss_fft_alloc(FFT_num, 0, NULL, NULL);
-  ifft_cfg = kiss_fft_alloc(FFT_num, 1, NULL, NULL);
-  fft_in = (kiss_fft_cpx*) ps_calloc(FFT_num, sizeof(kiss_fft_cpx));
-  fft_out = (kiss_fft_cpx*) ps_calloc(FFT_num, sizeof(kiss_fft_cpx));
+  // FFTはアクセス多いので内部SRAMを割り当て
+  alignas(16) float fft_buf[FFT_num * 2];
+  alignas(16) float fft_w[FFT_num];
 
   result = (float*) ps_calloc( FFT_num, sizeof(float) );
   Filter_const = (float*) ps_calloc( FFT_num, sizeof(float) );
@@ -608,31 +606,34 @@ void DCRemoval(float *vData, uint16_t samples) {
 
 
 
-//加速度をフーリエ変換して、フィルタをかけて、逆変換する関数
+//加速度をフーリエ変換して、フィルタをかけて、逆変換する関数 (ESP-DSP SIMD版)
 IRAM_ATTR void FFT_IFFT(float *dataR,float *resR,float *dataI,float *resI) {
-  // 入力データを直接 fft_in に書き込む（コピーとゼロ埋めを同時に実行）
+  // データ書き込み、虚部空ならゼロ埋め
   for (int i = 0; i < FFT_num; i++) {
-    fft_in[i].r = (i < sample_num                    ) ? dataR[i] : 0.0f;
-    fft_in[i].i = (i < sample_num && dataI != nullptr) ? dataI[i] : 0.0f;
+    fft_buf[2 * i    ] = (i < sample_num && dataR != nullptr) ? dataR[i] : 0.0f;
+    fft_buf[2 * i + 1] = (i < sample_num && dataI != nullptr) ? dataI[i] : 0.0f;
   }
 
-  // 正方向 FFT
-  kiss_fft(fft_cfg, fft_in, fft_out);
+  // FFT
+  dsps_fft2r_fc32(fft_buf, FFT_num, fft_w);
+  dsps_bit_rev_fc32(fft_buf, FFT_num);
 
-  // フィルタ適用（同時にスケーリングは IFFT 後に実施）
+  // フィルタ、IFFTのための共役計算
   for (int i = 0; i < FFT_num; i++) {
-    fft_out[i].r *= Filter_const[i];
-    fft_out[i].i *= Filter_const[i];
+    float f = Filter_const[i];
+    fft_buf[2 * i]     *=  f;
+    fft_buf[2 * i + 1] *= -f;//共役のために-
   }
 
-  // 逆方向 FFT
-  kiss_fft(ifft_cfg, fft_out, fft_in);
+  // IFFT（共役をFFT）
+  dsps_fft2r_fc32(fft_buf, FFT_num, fft_w);
+  dsps_bit_rev_fc32(fft_buf, FFT_num);
 
-  // IFFT のスケーリング（1/N）
+  // IFFTのスケーリング（1/N）＋ 共役を戻す
   for (int i = 0; i < FFT_num; i++) {
-    resR[i] = fft_in[i].r * invFFT;
+    resR[i] =  fft_buf[2 * i] * invFFT;
     if (resI != nullptr) {
-      resI[i] = fft_in[i].i * invFFT;
+      resI[i] = -fft_buf[2 * i + 1] * invFFT;
     }
   }
 }
