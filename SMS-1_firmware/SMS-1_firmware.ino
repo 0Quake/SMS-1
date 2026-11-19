@@ -110,7 +110,7 @@ void sensorTask(void *pvParameters) {
       int32_t xRaw0 = ((int32_t)bs5_0[0] << 12) | ((int32_t)bs5_0[1] << 4) | ((int32_t)bs5_0[2] >> 4);
       int32_t yRaw0 = ((int32_t)bs5_0[3] << 12) | ((int32_t)bs5_0[4] << 4) | ((int32_t)bs5_0[5] >> 4);
       int32_t zRaw0 = ((int32_t)bs5_0[6] << 12) | ((int32_t)bs5_0[7] << 4) | ((int32_t)bs5_0[8] >> 4);
-   freq_
+
       zRaw0 = (zRaw0 << 12) >> 12;
 
 
