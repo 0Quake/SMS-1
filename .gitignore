@@ -1,0 +1,20 @@
+# LLM・エージェント・メモ用ファイル（README.md は除外しない）
+LLM/
+AGENTS.md
+**/AGENTS.md
+*.md
+!README.md
+!**/README.md
+
+# Windows / OS 一時ファイル・ショートカット
+*.lnk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Arduino / ビルド生成物 / IDE
+build/
+*.elf
+*.bin
+*.map
+.vscode/

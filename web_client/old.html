@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang=ja>
+<head>
+<meta charset=UTF-8>
+<meta content="width=device-width,initial-scale=1" name=viewport>
+<meta content=dark name=color-scheme>
+<title>SMS-1地震計 リアルタイムデータ</title>
+<style>body,html{width:100%;height:100%;margin:0;padding:0;background:#363639}*{box-sizing:border-box;accent-color:#CCC}#tab_wrap label,button{border-radius:4px;border:solid 1px #62626c;background:#3f3f42;box-shadow:2px 1px 2px rgba(0,0,0,.3);font-size:15px;padding:.2em .8em;margin:5px 0;transition:.1s}#tab_wrap label:hover,button:hover{background:#454548}button:active{background:#363639;box-shadow:0 0 0 #000}#tab_wrap label{display:inline-block;color:#ccc;border-radius:4px 4px 0 0;padding:.15em .6em;margin:.2em .2em 0 .2em;box-shadow:none}#tab_wrap label:has(:checked){background:#88888b;color:#222}header{text-align:center;padding:20px;margin:0;background:#222225;border-bottom:solid 1px #3f3f42}h1{margin:0;font-size:30px}h1 span{display:inline-block;white-space:nowrap}h3{margin:2em 0 .5em 0}main{display:flex}#waveform_sect{width:60vw;padding:0;border-right:solid 2px #62626c}#data_sect{width:40vw;padding:20px 8px 8px 8px}@media screen and (max-width:768px){main{flex-wrap:wrap}#data_sect,#waveform_sect{width:100%;border-right:none}}.cvs_wrap{width:100%;height:150px}canvas{width:100%;height:150px;border:solid 1px #3f3f42}.wf_wrap{display:flex;background:#181818;border-radius:4px;padding:3px 3px;margin:8px}#bottom-scale{border-radius:4px;padding:3px 3px;margin:8px;position:sticky;bottom:5px;background:#3f3f42;border:solid 1px #62626c}#bottom-scale .wf_wrap{margin:0;padding:0;background:0 0}.wf_left{display:flex;width:40px;padding:0 2px;flex-direction:column;justify-content:space-between}.wf_left span{display:inline-block;writing-mode:sideways-lr;text-align:center;line-height:1}.wf_left span div{font-size:13px}.v_max,.v_min{font-size:10px;text-align:right}#date_scale{display:flex;width:100%;justify-content:space-between}table{width:100%}th{text-align:right;font-size:17px;padding:.4em 1em .4em .4em;width:50%}td{font-family:ui-monospace,monospace;width:50%}td span{display:inline-block;border-radius:3px;padding:.1em .4em}#shindo_wrap{text-align:center}#shindo{display:inline-block;width:170px;border-radius:5px;height:50px;line-height:48px;text-align:center;font-size:18px;font-weight:700;margin:8px;border:1px solid rgba(0,0,0,.4);background:#bfbfbf;color:#444}#shindo_val{font-size:32px;margin-left:7px}.zoom_wrap{display:flex}.zoom_wrap label,.zoom_wrap span{min-width:fit-content}.zoom_wrap input[type=range]{width:100%}#controls{font-size:14px;padding-top:4px;margin:4px;text-align:center;border-top:solid 1px #62626c}#controls button{margin:10px 0}#pref_wrap{display:none;padding:4px 10px}#pref_wrap button{margin-right:7px}#tab_wrap{background:#222225;font-size:0;overflow-x:auto;white-space:nowrap;margin-bottom:10px}#tab_wrap input{display:none}#calib_wrap{width:300px;padding:20px;text-align:center;border:solid 1px #62626c;margin:13px 0;border-radius:5px}@media screen and (max-width:768px){#calib_wrap{width:100%}}#calib_wrap h4{margin:0 0 20px 0}#meter_circle{display:inline-block;position:relative;width:200px;height:200px;border-radius:100px;background:#222225;background:radial-gradient(circle closest-side,#fff 2%,#222225 2%,#222225 9%,#62626c 10%,#222225 10%,#222225 19%,#62626c 20%,#222225 20%,#222225 29%,#62626c 30%,#222225 30%,#222225 39%,#62626c 40%,#222225 40%,#222225 49%,#62626c 50%,#222225 50%,#222225 59%,#62626c 60%,#222225 60%,#222225 69%,#62626c 70%,#222225 70%,#222225 79%,#62626c 80%,#222225 80%,#222225 89%,#62626c 90%,#222225 9%)}#bubble{position:absolute;top:50%;bottom:50%;transform:translate(-50%,-50%);display:inline-block;width:12px;height:12px;border:solid 1px #fff;border-radius:6px;transition:.4s ease-out}</style>
+</head>
+<body>
+<header>
+<h1><span>SMS-1地震計</span> <span>リアルタイムデータ</span></h1>
+</header>
+<main>
+<section id=waveform_sect>
+<div id=tab_wrap>
+<label><input type=radio name=tab value=acc checked>加速度波形</label>
+<label><input type=radio name=tab value=raw>加速度波形(生)</label>
+<label><input type=radio name=tab value=spd>速度波形</label>
+<label><input type=radio name=tab value=pref>ツール</label>
+</div>
+<div id=graph_wrap>
+<div class=wf_wrap>
+<div class=wf_left>
+<div class=v_max></div><span>NS<div class=graph_unit>[gal]</div></span>
+<div class=v_min></div>
+</div>
+<div class=cvs_wrap><canvas height=200 id=waveform_y width=400></canvas></div>
+</div>
+<div class=wf_wrap>
+<div class=wf_left>
+<div class=v_max></div><span>EW<div class=graph_unit>[gal]</div></span>
+<div class=v_min></div>
+</div>
+<div class=cvs_wrap><canvas height=200 id=waveform_x width=400></canvas></div>
+</div>
+<div class=wf_wrap>
+<div class=wf_left>
+<div class=v_max></div><span>UD<div class=graph_unit>[gal]</div></span>
+<div class=v_min></div>
+</div>
+<div class=cvs_wrap><canvas height=200 id=waveform_z width=400></canvas></div>
+</div>
+<div class=wf_wrap>
+<div class=wf_left>
+<div class=v_max></div><span>合成<div class=graph_unit>[gal]</div></span>
+<div class=v_min></div>
+</div>
+<div class=cvs_wrap><canvas height=200 id=waveform_res width=400></canvas></div>
+</div>
+<div id=bottom-scale>
+<div class=wf_wrap>
+<div class=wf_left></div>
+<div id=date_scale><span id=date_start></span> <span id=date_range></span> <span id=date_end></span></div>
+</div>
+<div id=controls>
+<div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1 disabled> <label><input type=checkbox id=auto-v-max checked>自動</label></div>
+<div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.01 value=0> <label style=visibility:hidden><input type=checkbox>自動</label></div>
+</div>
+</div>
+</div>
+<div id=pref_wrap>
+<div>
+<h3>接続状態</h3>
+<div id=status>未接続</div>
+<div>センサー1：<span id=data1_status>未受信</span></div>
+<div>センサー2：<span id=data2_status>未受信</span></div>
+<button id=connect>再接続</button>
+</div>
+<div>
+<h3>データ</h3>
+<div><label>メインセンサー
+<select id=main_sensor>
+<option value=0 selected>センサー1</option>
+<option value=1>センサー2</option>
+</select>
+</label>
+<label>計測震度用センサー
+<select id=int_sensor>
+<option value=9 selected>併用</option>
+<option value=0>センサー1</option>
+<option value=1>センサー2</option>
+</select>
+</label>
+</div>
+<button id=pause>受信を一時停止</button><button id=download>CSVデータを保存</button>
+</div>
+<div>
+<h3>本体の操作</h3>
+<button id=builtin_calc_e>内部演算 有効</button><button id=builtin_calc_d>内部演算 無効</button>
+</div>
+<h3>校正</h3>
+<div id=calib_wrap>
+<h4>水平調整</h4>
+<div id=meter_circle>
+<div id=bubble></div>
+</div>
+<div>目盛1本 = 0.5°<br>現在の傾き : <span id=show_katamuki>-</span>°</div>
+</div>
+</div>
+</section>
+<section id=data_sect>
+<div id=shindo_wrap>
+<div id=shindo><span>震度</span> <span id=shindo_val>?</span></div>
+</div>
+<table>
+<tr>
+<th>計測震度
+<td><span id=d_obsint>-.-</span>
+<tr>
+<th>PGA(10s)
+<td><span id=d_pga10>-</span> gal
+<tr>
+<th>PGA(60s)
+<td><span id=d_pga60>-</span> gal
+<tr>
+<th>PGV(10s)
+<td><span id=d_pgv10>-</span> cm/s
+<tr>
+<th>PGV(60s)
+<td><span id=d_pgv60>-</span> cm/s
+<tr>
+<th>推定MMI
+<td><span id=d_mmi>-</span>
+<tr>
+<th>地震震度分級(台湾)
+<td><span id=d_twInt>-</span>
+<tr>
+<th>現在時刻
+<td><span id=d_time>-</span>
+<tr>
+<th>遅延
+<td><span id=d_latency>-</span>
+</td></th></tr></td></th></tr></td></th></tr></td></th></tr></td></th></tr></td></th></tr></td></th></tr></td></th></tr></td></th></tr></table>
+</section>
+</main>
+<script>var sensorID=0,int_sensor=9;window.addEventListener("load",(function(){wsConnect()})),setInterval((function(){document.getElementById("d_time").innerText=(new Date).toLocaleTimeString("ja-JP"),prev_received&&(document.getElementById("d_latency").innerText=Math.floor((new Date-prev_received)/100)/10+"秒")}),200);const resizeObserver=new ResizeObserver((e=>{e.forEach((e=>{const{width:t,height:a}=e.contentRect;var n=window.devicePixelRatio||1;e.target.width=t*n*2,e.target.height=a*n*2,draw_graphs()}))}));document.querySelectorAll("canvas").forEach((function(e){resizeObserver.observe(e)}));var scaleFactor=1;document.getElementById("auto-v-max").addEventListener("change",(function(){document.getElementById("set-v-zoom").disabled=this.checked}));var paused=!1;function setVzoom(){set_vertical_max(10**-this.value),draw_graphs()}function setHzoom(){xzoomfactor=Math.max(2/sample_num,1-Number(this.value)),draw_graphs()}document.getElementById("pause").addEventListener("click",(function(){paused=!paused,this.innerText=paused?"受信を再開":"受信を一時停止"})),document.getElementById("download").addEventListener("click",(function(){var e=(new Date).toLocaleString("ja-jp").replaceAll("/","-").replaceAll(":","-").replaceAll(" ","-"),t=prompt("保存するファイル名を指定","Seismometer-Data-"+e);if(t){var a=`sensor_id:#${sensorID}; sampling_frequency:${sampling_freq}Hz; data_length:${sample_num}; data_start:${new Date(new Date-sample_num/sampling_freq*1e3).toLocaleString("ja-jp")}; data_end:${(new Date).toLocaleString("ja-jp")},,\n`;a+="x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";var n=[x_acc,x_acc_2][sensorID],c=[y_acc,y_acc_2][sensorID],r=[z_acc,z_acc_2][sensorID];for(let e=0;e<sample_num;e++)a+=[n[e],c[e],r[e]].join(",")+"\n";let e=new Blob([a],{type:"text/csv"}),o=document.createElement("a");o.href=window.URL.createObjectURL(e),o.download=t,o.click()}})),document.getElementById("builtin_calc_e").addEventListener("click",(function(){socket.send("enable_builtin_calc")})),document.getElementById("builtin_calc_d").addEventListener("click",(function(){socket.send("disable_builtin_calc")})),document.getElementById("main_sensor").addEventListener("change",(function(){sensorID=Number(this.value),update_view()})),document.getElementById("int_sensor").addEventListener("change",(function(){int_sensor=Number(this.value),update_view()})),document.getElementById("set-v-zoom").addEventListener("input",throttle(setVzoom,50)),document.getElementById("set-v-zoom").addEventListener("change",setVzoom),document.getElementById("set-h-zoom").addEventListener("input",throttle(setHzoom,50)),document.getElementById("set-h-zoom").addEventListener("change",setHzoom);var current_tab="acc";document.getElementsByName("tab").forEach((function(e){e.addEventListener("change",(function(){current_tab=this.value,document.getElementById("graph_wrap").style.display="pref"==this.value?"none":"block",document.getElementById("pref_wrap").style.display="pref"==this.value?"block":"none",draw_graphs()}))})),document.getElementById("connect").addEventListener("click",(function(){socket?socket.close():wsConnect()}));var socket,reconnect_timer,drag_startX=null,origin_scroll=0;function status(e){document.getElementById("status").innerText=`${e} (${(new Date).getHours()}:${(new Date).getMinutes()}:${(new Date).getSeconds()}.${Math.floor((new Date).getMilliseconds()/10)})`}function pointermove(e){if(null!==drag_startX&&1!==xzoomfactor){var t=document.querySelector(".cvs_wrap canvas"),a=e.clientX||e.touches[0].clientX,n=a-drag_startX;(x_scroll=Math.min(1,Math.max(0,origin_scroll-n/t.offsetWidth*1/(1-xzoomfactor)*xzoomfactor)))>1?(x_scroll=1,drag_startX=a):x_scroll<0&&(x_scrol=0,drag_startX=a),draw_graphs()}}function set_vertical_max(e){vertical_max=Math.max(MathCeilToMaxDigit(e),.001),document.getElementById("set-v-zoom").value=-Math.log10(vertical_max);var t=Number(vertical_max.toPrecision(1));document.querySelectorAll(".v_max").forEach((function(e){e.innerText="+"+t})),document.querySelectorAll(".v_min").forEach((function(e){e.innerText="-"+t}))}function wsConnect(){socket=new WebSocket("ws://192.168.4.1:80/ws"),status("接続試行中..."),socket.addEventListener("open",(e=>{status("接続確立")})),socket.addEventListener("close",(e=>{status("切断"),reconnect_timer&&clearTimeout(reconnect_timer),reconnect_timer=setTimeout(wsConnect,1e3)})),socket.addEventListener("error",(e=>{status("エラー"),reconnect_timer&&clearTimeout(reconnect_timer),reconnect_timer=setTimeout(wsConnect,1e3)})),socket.addEventListener("message",(e=>{handleData(e.data),status("受信中")}))}function handleData(e){if(!paused)if(e.startsWith("ACCELERATION_DATA|")){var t=e.split("|")[1].split(","),a=e.split("|")[2].split(","),n=e.split("|")[3].split(",");t=t.slice(0,t.length-1).map(Number),a=a.slice(0,a.length-1).map(Number),n=n.slice(0,n.length-1).map(Number),document.getElementById("data1_status").innerText=`最終受信 ${(new Date).getHours()}:${(new Date).getMinutes()}:${(new Date).getSeconds()}.${Math.floor((new Date).getMilliseconds()/10)} (データ長:${t.length})`,recordData(t,a,n)}else if(e.startsWith("ACCELERATION_DATA_2|")){var c=e.split("|")[1].split(","),r=e.split("|")[2].split(","),o=e.split("|")[3].split(",");c=c.slice(0,c.length-1).map(Number),r=r.slice(0,r.length-1).map(Number),o=o.slice(0,o.length-1).map(Number),document.getElementById("data2_status").innerText=`最終受信 ${(new Date).getHours()}:${(new Date).getMinutes()}:${(new Date).getSeconds()}.${Math.floor((new Date).getMilliseconds()/10)} (データ長:${c.length})`,recordData2(c,r,o)}}document.querySelectorAll(".cvs_wrap canvas").forEach((e=>{e.addEventListener("pointerdown",(e=>{drag_startX=e.clientX,origin_scroll=x_scroll}))})),window.addEventListener("pointerup",(e=>{drag_startX=null})),window.addEventListener("touchmove",pointermove),window.addEventListener("mousemove",pointermove);var sampling_freq=100,sample_num=6e3,FFT_num=8192,x_acc=y_acc=z_acc=r_acc=new Array(sample_num).fill(0),x_acc_2=y_acc_2=z_acc_2=r_acc_2=new Array(sample_num).fill(0),x_speed=y_speed=z_speed=r_speed=new Array(sample_num).fill(0),x_acc_DCR=y_acc_DCR=z_acc_DCR=r_acc_DCR=new Array(sample_num).fill(0),x_acc_DCR_2=y_acc_DCR_2=z_acc_DCR_2=r_acc_DCR_2=new Array(sample_num).fill(0),prev_received=0;function recordData(e,t,a){var n=Number(new Date-prev_received);n/(e.length/sampling_freq*1e3)>1.9&&prev_received&&(x_acc=x_acc.fill(0),y_acc=y_acc.fill(0),z_acc=z_acc.fill(0)),x_acc=x_acc.concat(e),y_acc=y_acc.concat(t),z_acc=z_acc.concat(a),x_acc=x_acc.slice(-sample_num),y_acc=y_acc.slice(-sample_num),z_acc=z_acc.slice(-sample_num),(prev_received=new Date)-prev_received_2<n/2&&update_view()}var prev_received_2=0;function recordData2(e,t,a){var n=Number(new Date-prev_received_2);n/(e.length/sampling_freq*1e3)>1.9&&prev_received_2&&(x_acc_2=x_acc_2.fill(0),y_acc_2=y_acc_2.fill(0),z_acc_2=z_acc_2.fill(0)),x_acc_2=x_acc_2.concat(e),y_acc_2=y_acc_2.concat(t),z_acc_2=z_acc_2.concat(a),x_acc_2=x_acc_2.slice(-sample_num),y_acc_2=y_acc_2.slice(-sample_num),z_acc_2=z_acc_2.slice(-sample_num),(prev_received_2=new Date)-prev_received<n/2&&update_view()}const canvas_x=document.getElementById("waveform_x"),canvas_y=document.getElementById("waveform_y"),canvas_z=document.getElementById("waveform_z"),canvas_r=document.getElementById("waveform_res"),ctx_x=canvas_x.getContext("2d"),ctx_y=canvas_y.getContext("2d"),ctx_z=canvas_z.getContext("2d"),ctx_r=canvas_r.getContext("2d");var vertical_max=1;function update_view(){r_acc=x_acc.map((function(e,t){return Math.sqrt(e**2+y_acc[t]**2+z_acc[t]**2)})),r_acc_2=x_acc_2.map((function(e,t){return Math.sqrt(e**2+y_acc_2[t]**2+z_acc_2[t]**2)})),x_acc_DCR=DCRemoval(x_acc),y_acc_DCR=DCRemoval(y_acc),z_acc_DCR=DCRemoval(z_acc),r_acc_DCR=x_acc_DCR.map((function(e,t){return Math.sqrt(e**2+y_acc_DCR[t]**2+z_acc_DCR[t]**2)})),x_acc_DCR_2=DCRemoval(x_acc_2),y_acc_DCR_2=DCRemoval(y_acc_2),z_acc_DCR_2=DCRemoval(z_acc_2),r_acc_DCR_2=x_acc_DCR_2.map((function(e,t){return Math.sqrt(e**2+y_acc_DCR_2[t]**2+z_acc_DCR_2[t]**2)}));var e=[y_acc_DCR,y_acc_DCR_2][sensorID],t=[z_acc_DCR,z_acc_DCR_2][sensorID];x_speed=acceleration_to_speed([x_acc_DCR,x_acc_DCR_2][sensorID]),y_speed=acceleration_to_speed(e),z_speed=acceleration_to_speed(t),r_speed=x_speed.map((function(e,t){return Math.sqrt(e**2+y_speed[t]**2+z_speed[t]**2)})).map((function(e){return e==1/0?0:e})),draw_graphs(),prev_received&&update_representative_value();var a=[x_acc,x_acc_2][sensorID],n=[y_acc,y_acc_2][sensorID],c=(z_acc,z_acc_2,180*Math.asin(Math.max(-1,Math.min(1,a[a.length-1]/980.665)))/Math.PI),r=180*-Math.asin(Math.max(-1,Math.min(1,n[n.length-1]/980.665)))/Math.PI,o=Math.sqrt(c**2+r**2);o>5&&(c=c/o*5,r=r/o*5),document.getElementById("bubble").style.left=50*Math.max(-1,Math.min(1,c/5))+50+"%",document.getElementById("bubble").style.top=50*Math.max(-1,Math.min(1,r/5))+50+"%",document.getElementById("show_katamuki").innerText=o.toFixed(2)}var update_representative_value=throttle((function(){var e=[x_acc_DCR,x_acc_DCR_2][sensorID],t=[y_acc_DCR,y_acc_DCR_2][sensorID],a=[z_acc_DCR,z_acc_DCR_2][sensorID],n=[r_acc_DCR,r_acc_DCR_2][sensorID],c=calc_shindo(x_acc_DCR,y_acc_DCR,z_acc_DCR,x_acc_DCR_2,y_acc_DCR_2,z_acc_DCR_2);document.getElementById("d_obsint").innerText=c?c.toFixed(1):"-";var r=Math.max(...n.slice(-1e3));document.getElementById("d_pga10").innerText=Math.round(100*r)/100;var o=Math.max(...r_speed.slice(-1e3));document.getElementById("d_pgv10").innerText=Math.round(100*o)/100;var _=Math.max(...n);document.getElementById("d_pga60").innerText=Math.round(100*_)/100;var i=Math.max(...r_speed.slice(100));document.getElementById("d_pgv60").innerText=Math.round(100*i)/100;var l=[null,["rgb(80, 81, 83)","rgb(194, 195, 197)"],["rgb(157, 175, 194)","rgb(61, 64, 89)"],["rgb(89, 123, 171)","rgb(0, 1, 6)"],["rgb(69, 72, 130)","rgb(216, 217, 235)"],["rgb(217, 215, 98)","rgb(67, 67, 71)"],["rgb(224, 157, 0)","rgb(38, 38, 38)"],["rgb(232, 93, 19)","rgb(0, 0, 0)"],["rgb(194, 26, 0)","rgb(255, 255, 255)"],["rgb(128, 0, 21)","rgb(255, 255, 255)"],["rgb(165, 0, 194)","rgb(255, 255, 255)"],["rgb(165, 0, 194)","rgb(255, 255, 255)"],["rgb(165, 0, 194)","rgb(255, 255, 255)"]],s=1.215+8.581/(1+4.128/i^.524),d=Math.min(12,Math.max(1,Math.round(s)));document.getElementById("d_mmi").innerText=`${[null,"Ⅰ","Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ","Ⅷ","Ⅸ","Ⅹ","Ⅺ","Ⅻ"][d]} (${Math.round(10*s)/10})`,document.getElementById("d_mmi").style.background=l[d][0],document.getElementById("d_mmi").style.color=l[d][1];var u=calcTWInt(e,t,a);document.getElementById("d_twInt").innerText=u,document.getElementById("d_twInt").style.background=shindoColor[u].background,document.getElementById("d_twInt").style.color=shindoColor[u].color;var m=shindo_kaikyu(c);document.getElementById("shindo_val").innerText=m,document.getElementById("shindo").style.background=shindoColor[m].background,document.getElementById("shindo").style.color=shindoColor[m].color}),1e3);function calcTWInt(e,t,a){var n=filter_wave(e,filterFunc_taiwan),c=filter_wave(t,filterFunc_taiwan),r=filter_wave(a,filterFunc_taiwan),o=n.map((function(e,t){return Math.sqrt(e**2+c[t]**2+r[t]**2)})),_=Math.max(...o.slice(100));if(_<=.8)return"0";if(_<=2.5)return"1";if(_<=8)return"2";if(_<=25)return"3";if(_<=80)return"4";var i=acceleration_to_speed(e,!0),l=acceleration_to_speed(t,!0),s=acceleration_to_speed(a,!0);i=filter_wave(i,filterFunc2_taiwan),l=filter_wave(l,filterFunc2_taiwan),s=filter_wave(s,filterFunc2_taiwan);var d=i.map((function(e,t){return Math.sqrt(e**2+l[t]**2+s[t]**2)})),u=Math.max(...d.slice(100));return u<=15?"4":u<=30?"5-":u<=50?"5+":u<=80?"6-":u<=140?"6+":140<u?"7":"?"}function acceleration_to_speed(e,t){t||(e=filter_wave(e,jma_lowcut));var a=[],n=1/sampling_freq;for(let t=0;t<e.length;t++){var c=e[t],r=e[t-1]||0,o=a[t-1]||0;a[t]=(c+r)*n/2+o}return a}var shindoColor={"?":{background:"rgb(191, 191, 191)",color:"rgb(68, 68, 68)"},0:{background:"rgb(80, 81, 83)",color:"rgb(194, 195, 197)"},1:{background:"rgb(157, 175, 194)",color:"rgb(61, 64, 89)"},2:{background:"rgb(89, 123, 171)",color:"rgb(0, 1, 6)"},3:{background:"rgb(69, 72, 130)",color:"rgb(216, 217, 235)"},4:{background:"rgb(217, 215, 98)",color:"rgb(67, 67, 71)"},"5-":{background:"rgb(224, 157, 0)",color:"rgb(38, 38, 38)"},"5+":{background:"rgb(232, 93, 19)",color:"rgb(0, 0, 0)"},"6-":{background:"rgb(194, 26, 0)",color:"rgb(255, 255, 255)"},"6+":{background:"rgb(128, 0, 21)",color:"rgb(255, 255, 255)"},7:{background:"rgb(165, 0, 194)",color:"rgb(255, 255, 255)"}};function shindo_kaikyu(e){return e?e<.5?"0":e<1.5?"1":e<2.5?"2":e<3.5?"3":e<4.5?"4":e<5?"5-":e<5.5?"5+":e<6?"6-":e<6.5?"6+":6.5<=e?"7":"?":"?"}function calc_shindo(e,t,a,n,c,r){var o=filter_wave(e,filterFunc_jmaint),_=filter_wave(t,filterFunc_jmaint),i=filter_wave(a,filterFunc_jmaint),l=o.map((function(e,t){return Math.sqrt(e**2+_[t]**2+i[t]**2)})),s=filter_wave(n,filterFunc_jmaint),d=filter_wave(c,filterFunc_jmaint),u=filter_wave(r,filterFunc_jmaint),m=s.map((function(e,t){return Math.sqrt(e**2+d[t]**2+u[t]**2)}));if(9==int_sensor)var v=l.map((function(e,t){return(e+m[t])/2}));else v=[l,m][int_sensor];var f=v.sort(((e,t)=>e>t?-1:1)),g=f[.3*sampling_freq],h=2*Math.log10(g)+.94;return(h=Math.floor(Math.round(100*h)/100*10)/10)<-100||100<h?NaN:h}function filter_wave(e,t){var a=new Array(FFT_num).fill(0);e.forEach((function(e,t){a[t]=e}));var n=fft(a=a.map((e=>[e,0])));n.forEach((function(e,a){i_tmp=a>FFT_num/2?FFT_num-a:a;var n=i_tmp*sampling_freq/FFT_num;filter=t(n),e[0]*=filter,e[1]*=filter}));var c=ifft(n);return(c=c.map((([e])=>e))).slice(0,sample_num)}function filterFunc_jmaint(e){return 0==e?0:1/Math.sqrt(1+.694*(e/10)**2+.241*(e/10)**4+.0557*(e/10)**6+.009664*(e/10)**8+.00134*(e/10)**10+155e-6*(e/10)**12)*Math.sqrt(1-Math.exp(-((e/.5)**3)))*Math.sqrt(1/e)}function filterFunc_taiwan(e){return 1/Math.sqrt(1+(e**3*.003)**2)}function filterFunc2_taiwan(e){return(7e3*e^3)/Math.sqrt(1+(21e3^e)**2)}function jma_lowcut(e){return e**3.03*137/Math.sqrt(1+(e**3.03*137)**2)*(1/Math.sqrt(1+(e**2.265*10**-4.82)**2))**500}function hann_window(e){return.5-.5*Math.cos(2*Math.PI*e)+10**-4}function draw_graphs(){if("acc"==current_tab)x_wave=[x_acc_DCR,x_acc_DCR_2][sensorID],y_wave=[y_acc_DCR,y_acc_DCR_2][sensorID],z_wave=[z_acc_DCR,z_acc_DCR_2][sensorID],r_wave=[r_acc_DCR,r_acc_DCR_2][sensorID];else if("raw"==current_tab)x_wave=[x_acc,x_acc_2][sensorID],y_wave=[y_acc,y_acc_2][sensorID],z_wave=[z_acc,z_acc_2][sensorID],r_wave=[r_acc,r_acc_2][sensorID];else{if("spd"!=current_tab)return;x_wave=x_speed,y_wave=y_speed,z_wave=z_speed,r_wave=r_speed}var e=Math.round(sample_num*((1-xzoomfactor)*x_scroll)),t=Math.round(sample_num*((1-xzoomfactor)*x_scroll+xzoomfactor)),a=prev_received-sample_num/100*1e3,n=a+e/sample_num*(prev_received-a),c=prev_received-(sample_num-t)/sample_num*(prev_received-a);if(document.getElementById("date_start").innerText=new Date(n).toLocaleTimeString("ja-jp"),document.getElementById("date_range").innerText=`Δt=${Math.round((c-n)/1e3)}s`,document.getElementById("date_end").innerText=new Date(c).toLocaleTimeString("ja-JP"),document.getElementById("auto-v-max").checked){var r=1e-6;x_wave.concat(y_wave,z_wave,r_wave).slice(-sample_num*xzoomfactor).forEach((function(e){r<Math.abs(e)&&(r=Math.abs(e))})),set_vertical_max(r)}document.querySelectorAll(".graph_unit").forEach((function(e){if("acc"==current_tab||"raw"==current_tab)var t="[gal]";else if("spd"==current_tab)t="[cm/s]";else t="";e.innerText=t})),draw_waveform(x_wave,canvas_x,ctx_x),draw_waveform(y_wave,canvas_y,ctx_y),draw_waveform(z_wave,canvas_z,ctx_z),draw_waveform(r_wave,canvas_r,ctx_r)}var xzoomfactor=1,x_scroll=.5;function draw_waveform(e,t,a){if(e){a.clearRect(0,0,t.width,t.height),drawScale(t,a),a.lineWidth=3,a.lineJoin="round",a.strokeStyle="#FFF",a.beginPath();var n=Math.round(e.length*((1-xzoomfactor)*x_scroll)),c=Math.round(e.length*((1-xzoomfactor)*x_scroll+xzoomfactor)),r=[],o=0;for(let t=n;t<c;t++)r[o]=e[t],o++;for(let e=0;e<r.length;e++){const n=e/(r.length-1)*t.width,c=(-r[e]/(2*vertical_max)+.5)*t.height;0==e?a.moveTo(n,c):a.lineTo(n,c)}a.stroke()}}function drawScale(e,t){t.lineWidth=2,t.strokeStyle="#3f3f42";var a=Math.round(sample_num*((1-xzoomfactor)*x_scroll)),n=Math.round(sample_num*((1-xzoomfactor)*x_scroll+xzoomfactor)),c=(n-a)/sampling_freq;_=c>30?2:c>15?1:c>7.5?.5:.25;for(let c=a;c<n+1;c++)if(t.lineWidth=c%(10*sampling_freq)==0||_<1&&c%(1*sampling_freq)==0?4:2,c%(_*sampling_freq)==0){var r=(c-a)/(n-a)*e.width;t.beginPath(),t.moveTo(r,0),t.lineTo(r,e.height),t.closePath(),t.stroke()}var o=GetMaxDigit(vertical_max);t.lineWidth=2;var _=o>4?2:1;for(let a=0;a<=o;a+=_){var i=.5*e.height+a/o/2*e.height;t.beginPath(),t.moveTo(0,i),t.lineTo(e.width,i),t.closePath(),t.stroke()}for(let a=0;a<=o;a+=_){i=.5*e.height-a/o/2*e.height;t.beginPath(),t.moveTo(0,i),t.lineTo(e.width,i),t.closePath(),t.stroke()}}function DCRemoval(e){e=Array.from(e);for(var t=0,a=0;a<e.length;a++)if(0!=e[a]){t=a;break}var n=0;for(a=t;a<e.length;a++)n+=e[a];n/=e.length-t;for(a=t;a<e.length;a++)0!==e[a]&&(e[a]-=n);return e}function MathCeilToMaxDigit(e){if(0==e)return 0;var t=10**Math.floor(Math.log10(Math.abs(e)));return Math.ceil(e/t)*t}function GetMaxDigit(e){if(0==e)return 0;var t=10**Math.floor(Math.log10(Math.abs(e)));return Math.floor(e/t)}function expi(e){return[Math.cos(e),Math.sin(e)]}function iadd([e,t],[a,n]){return[e+a,t+n]}function isub([e,t],[a,n]){return[e-a,t-n]}function imul([e,t],[a,n]){return[e*a-t*n,e*n+t*a]}function isum(e){return e.reduce(((e,t)=>iadd(e,t)),[0,0])}function fftrec(e,t,a,n=0,c=1){if(1===a)return[e[n]];const r=a/2,o=2*t,_=2*c,i=fftrec(e,o,r,n,_).concat(fftrec(e,o,r,n+c,_));for(let e=0;e<r;e++){const a=i[e],n=imul(i[e+r],expi(t*e));[i[e],i[e+r]]=[iadd(a,n),isub(a,n)]}return i}function fft(e){const t=e.length;return fftrec(e,-2*Math.PI/t,t)}function ifft(e){const t=e.length;return fftrec(e,2*Math.PI/t,t).map((([e,a])=>[e/t,a/t]))}function throttle(e,t){let a=!1;return function(...n){a||(e.apply(this,n),a=!0,setTimeout((()=>a=!1),t))}}</script>
+</body>
+</html>

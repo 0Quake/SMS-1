@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang=ja>
+
+<head>
+    <meta charset=UTF-8>
+    <meta content="width=device-width,initial-scale=1" name=viewport>
+    <meta content=dark name=color-scheme>
+    <title>SMS-1地震計 ダウンロード</title>
+    <style>
+        body,
+        html {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: #363639
+        }
+
+        * {
+            box-sizing: border-box;
+            accent-color: #CCC;
+        }
+
+        button {
+            border-radius: 4px;
+            border: solid 1px #62626c;
+            background: #3f3f42;
+            box-shadow: 2px 1px 2px rgba(0, 0, 0, .3);
+            font-size: 15px;
+            padding: .2em .8em;
+            margin: 5px 0;
+            transition: 0.1s;
+        }
+
+        button:hover {
+            background: #454548;
+        }
+
+        button:active {
+            background: #363639;
+            box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
+        }
+
+        header {
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+            background: #222225;
+            border-bottom: solid 1px #3f3f42
+        }
+
+        section {
+            padding: 5px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 30px
+        }
+
+        h1 span {
+            display: inline-block;
+            white-space: nowrap
+        }
+
+        .d_title {
+            font-family: ui-monospace, monospace;
+        }
+
+        .record_item {
+            height: 34px;
+            padding: 5px 12px;
+            border-radius: 4px;
+        }
+
+        .record_item:nth-child(odd) {
+            background: #3f3f42;
+        }
+
+        .record_item button {
+            margin: 0 3px;
+            height: 24px;
+            font-size: 12px;
+            padding: 4px 7px;
+            float: right;
+        }
+
+        .maxInt {
+            display: inline-block;
+            border: 4px;
+            width: 33px;
+            border-radius: 4px;
+            text-align: center;
+            font-size: 14px;
+            line-height: 20px;
+            margin: 0 5px;
+            border: 1px solid rgba(0, 0, 0, .4);
+        }
+
+
+        .cvs_wrap {
+            width: 100%;
+            height: 150px
+        }
+
+        dialog {
+            background: #363639;
+            border-radius: 5px;
+            box-shadow: 3px 3px 6px 2px rgba(0, 0, 0, .4);
+            border: none;
+            padding: 5px;
+            width: 80vw;
+            height: 80vh;
+        }
+
+        dialog h1 {
+            text-align: center;
+            font-weight: normal;
+            margin: 8px 8px 0 8px;
+            background: #181818;
+            font-size: 18px;
+            border-radius: 4px;
+            padding: 2px;
+        }
+
+        details {
+            margin: 0 8px 8px 8px;
+        }
+
+        summary {
+            color: #999;
+            font-size: 14px;
+        }
+
+        summary:hover {
+            color: #FFF;
+        }
+
+        details div {
+            font-size: 14px;
+            border: solid 1px #62626C;
+            border-radius: 4px;
+            padding: 4px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 150px;
+            border: solid 1px #3f3f42
+        }
+
+        .wf_wrap {
+            display: flex;
+            background: #181818;
+            border-radius: 4px;
+            padding: 3px 3px;
+            margin: 8px
+        }
+
+
+        #cvs_r_wrap {
+            height: 75px;
+            overflow: hidden;
+        }
+
+        #bottom-scale {
+            border-radius: 4px;
+            padding: 3px 3px;
+            margin: 8px;
+            position: sticky;
+            bottom: 5px;
+            background: #3f3f42;
+            border: solid 1px #62626c;
+            box-shadow: 0 0 5px rgba(0, 0, 0, .5);
+            text-align: center;
+        }
+
+        #bottom-scale .wf_wrap {
+            margin: 0;
+            padding: 0;
+            background: none;
+        }
+
+        .wf_left {
+            display: flex;
+            width: 40px;
+            padding: 0 2px;
+            flex-direction: column;
+            justify-content: space-between
+        }
+
+        .wf_left span {
+            display: inline-block;
+            writing-mode: sideways-rl;
+            text-align: center;
+            line-height: 1
+        }
+
+        .graph_unit {
+            font-size: 10px;
+            color: #CCC;
+            margin: 0 2px 0 0;
+        }
+
+        .v_max,
+        .v_min,
+        .v_min_r {
+            font-size: 10px;
+            text-align: right;
+            color: #CCC
+        }
+
+        #controls {
+            font-size: 14px;
+            padding: 4px 0;
+            margin: 4px;
+            text-align: left;
+            border-top: solid 1px #62626c;
+            border-bottom: solid 1px #62626c
+        }
+
+        #controls button {
+            margin: 10px 0
+        }
+
+        .zoom_wrap {
+            display: flex
+        }
+
+        .zoom_wrap label,
+        .zoom_wrap span {
+            min-width: fit-content
+        }
+
+        .zoom_wrap input[type=range] {
+            width: 100%
+        }
+
+        #date_scale {
+            display: flex;
+            width: 100%;
+            justify-content: space-between
+        }
+
+
+        @media screen and (max-width:768px) {
+            main {
+                flex-wrap: wrap
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1><span>SMS-1地震計</span> <span>ダウンロード</span></h1>
+    </header>
+    <main>
+        <section id="items">
+        </section>
+        <template id="template1">
+            <div class="record_item">
+                <a href="javascript:void(0)" class="d_link">
+                    <span class="d_title"></span>
+                    <div class="maxInt">?</div>
+                </a>
+                <button class="d_dl" aria-label="このデータを保存" title="このデータを保存">💾</button>
+                <button class="d_del" aria-label="このデータを削除" title="このデータを削除">🗑️</button>
+            </div>
+        </template>
+
+        <section>
+            <button id="removeAll">データ全削除</button>
+        </section>
+
+        <dialog id="waveform_view">
+            <h1 id="view_ttl"></h1>
+            <details>
+                <summary>詳細情報</summary>
+                <div id="di_detail">
+                    </detail>
+            </details>
+
+            <div id="graph_wrap">
+                <div class=wf_wrap>
+                    <div class=wf_left>
+                        <div class=v_max></div><span>NS<div class="graph_unit">[gal]</div></span>
+                        <div class=v_min></div>
+                    </div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_y width=400></canvas></div>
+                </div>
+                <div class=wf_wrap>
+                    <div class=wf_left>
+                        <div class=v_max></div><span>EW<div class="graph_unit">[gal]</div></span>
+                        <div class=v_min></div>
+                    </div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_x width=400></canvas></div>
+                </div>
+                <div class=wf_wrap>
+                    <div class=wf_left>
+                        <div class=v_max></div><span>UD<div class="graph_unit">[gal]</div></span>
+                        <div class=v_min></div>
+                    </div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_z width=400></canvas></div>
+                </div>
+                <div class=wf_wrap id="wf_r_wrap">
+                    <div class=wf_left>
+                        <div class=v_max></div><span>合成<div class="graph_unit">[gal]</div></span>
+                        <div class=v_min_r>0</div>
+                    </div>
+                    <div class=cvs_wrap id="cvs_r_wrap"><canvas height=200 id=waveform_res width=400></canvas></div>
+                </div>
+                <div id=bottom-scale>
+                    <div class=wf_wrap>
+                        <div class=wf_left></div>
+                        <div id=date_scale><span id=date_start></span> <span id=date_range></span> <span id=date_end></span></div>
+                    </div>
+                    <div id=controls>
+                        <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1> </div>
+                        <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.001 value=0></div>
+                    </div>
+                    <button id="di_close">閉じる</button>
+                </div>
+            </div>
+        </dialog>
+    </main>
+    <script>
+        var sampling_freq = 100;
+
+        function loadWindow() {
+            {
+                const openRequest = indexedDB.open("WaveformDatabase", 2);
+                openRequest.onupgradeneeded = (e) => {
+                    const _db = e.target.result;
+                    _db.onerror = (e) => {
+                        console.warn("DB読み込み失敗", e);
+                    }
+                    if (!_db.objectStoreNames.contains("Store1")) {
+                        const objectStore = _db.createObjectStore("Store1", { keyPath: "uid" });
+                        objectStore.transaction.oncomplete = function (_e) {
+                            //console.log("ObjectStore 作成完了");
+                        }
+                    }
+                }
+                openRequest.onsuccess = (_e1) => {
+                    const _iDB = _e1.target.result;
+                    const _objStore = _iDB.transaction(["Store1"]).objectStore("Store1");
+                    const _reqs = _objStore.getAll();
+                    _reqs.onsuccess = (_e) => {
+                        if (_e.target.result !== undefined) {
+
+                            const _resArr = _e.target.result;
+                            if (Array.isArray(_resArr)) {
+                                drawItem(_resArr);
+                                return;
+                            }
+                        }
+                        console.warn("リスト取得失敗");
+                    }
+                }
+            }
+
+        }
+
+        function process_groups(group) {
+
+            var groupData = {
+                x: [],
+                y: [],
+                z: [],
+                length: 0,
+                startDate: 0,
+                endDate: 0,
+                maxInt: -99,
+            }
+            group.packets.forEach(function (packet) {
+                groupData.x.push(...packet.decoded.x)
+                groupData.y.push(...packet.decoded.y)
+                groupData.z.push(...packet.decoded.z)
+
+                if (packet.int && !Number.isNaN(packet.int)) groupData.maxInt = Math.max(groupData.maxInt, packet.int)
+            });
+
+            groupData.length = groupData.x.length
+            groupData.startDate = group.packets.at(0).decoded.reportDate
+            groupData.endDate = group.packets.at(-1).decoded.reportDate
+
+            return groupData;
+        }
+
+        function decode_packet(packet) {
+            let view = new DataView(packet);
+
+            // 0バイト目から uint8 として読み込む
+            var sid = view.getUint8(0);
+            var year = view.getUint8(1) * 100 + view.getUint8(2);
+            var month = view.getUint8(3) - 1;
+            var day = view.getUint8(4);
+            var hour = view.getUint8(5);
+            var minute = view.getUint8(6);
+            var second = view.getUint8(7);
+
+
+            if (month <= 12 && day <= 31 && hour < 24 && minute < 60 && second < 60) {
+                var reportDate = new Date(year, month, day, hour, minute, second);
+            }
+
+            var sequence = view.getUint8(8);
+
+            //float32arrayに（先頭8バイト（センサー識別用とデータ長用）をスキップ）
+            const floatArray = new Float32Array(packet.slice(12));
+
+            //データ数を計算
+            const length = floatArray.length / 3;
+
+            var x = [];
+            var y = [];
+            var z = [];
+
+            for (let i = 0; i < length; i++) {
+                x.push(floatArray[i * 3 + 0]);
+                y.push(floatArray[i * 3 + 1]);
+                z.push(floatArray[i * 3 + 2]);
+            }
+
+            return {
+                sid: sid,
+                reportDate: reportDate,
+                sequence: sequence,
+                length: length,
+                x: x,
+                y: y,
+                z: z
+            }
+        }
+
+
+        var waveform_to_draw;
+        var groupData_to_draw;
+        var sample_num = 0;//波形描画時用のダミー
+        function drawItem(_resArr) {
+            _resArr = _resArr.sort((a, b) => a.receiveDate - b.receiveDate)//時系列ソート
+            var groups = []
+            _resArr.forEach(function (packet, i) {
+                packet.decoded = decode_packet(packet.body)
+
+                if (packet.prev_uid && _resArr[i - 1] && packet.prev_uid == _resArr[i - 1].uid && packet.decoded.uid == _resArr[i - 1].decoded.uid) {
+                    groups[groups.length - 1].packets.push(packet)
+                } else {
+                    groups.push({
+                        packets: [packet]
+                    })
+                }
+            });
+
+
+            groups.forEach(function (group) {
+                group.decoded = process_groups(group);
+            })
+
+            document.getElementById("items").innerHTML = ""
+            var prevDate = "";
+            groups.reverse().forEach(function (group) {
+                var dateStr = group.decoded.startDate.toLocaleDateString("ja-jp")
+                if (prevDate != dateStr) {
+                    var h3 = document.createElement("h3")
+                    h3.innerText = dateStr
+                    document.getElementById('items').appendChild(h3);
+
+                    prevDate = dateStr
+                }
+
+
+                var template = document.getElementById('template1');
+                var clone = template.content.cloneNode(true);
+
+                var len = group.decoded.length / sampling_freq
+                var lenStr = `${Math.floor(len / 60)}:${(len % 60).toFixed(1).padStart(4, '0')}`;
+
+                clone.querySelector(".d_title").innerText = `${group.decoded.startDate.toLocaleTimeString("ja-jp")}～(${lenStr})`
+
+                clone.querySelector(".maxInt").innerText = group.decoded.maxInt.toPrecision(2)
+                var c = shindoColor[shindo_kaikyu(group.decoded.maxInt)];
+                clone.querySelector(".maxInt").style.background = c.background
+                clone.querySelector(".maxInt").style.color = c.color
+
+
+
+                clone.querySelector(".d_del").addEventListener("click", function () {
+                    if (confirm("削除しますか？")) {
+                        {
+                            const openRequest = indexedDB.open("WaveformDatabase", 2);
+                            openRequest.onupgradeneeded = (e) => {
+                                const _db = e.target.result;
+                                _db.onerror = (e) => {
+                                    console.warn("DB読み込み失敗", e);
+                                }
+                                if (!_db.objectStoreNames.contains("Store1")) {
+                                    const objectStore = _db.createObjectStore("Store1", { keyPath: "uid" });
+                                    objectStore.transaction.oncomplete = function (_e) {
+                                        //console.log("ObjectStore 作成完了");
+                                    }
+                                }
+                            }
+                            openRequest.onsuccess = (_e1) => {
+                                const _iDB = _e1.target.result;
+                                const _objStore = _iDB.transaction(["Store1"], "readwrite").objectStore("Store1");
+                                group.packets.forEach(function (packet) {
+                                    const _dbReq = _objStore.delete(packet.uid);
+                                    _dbReq.onsuccess = (_e) => {
+                                        console.warn("削除成功");
+                                    };
+                                    _dbReq.onerror = (_e) => {
+                                        console.log("削除失敗 or 削除済");
+                                    };
+                                })
+                            }
+                        }
+                        loadWindow()
+                    }
+                })
+
+                clone.querySelector(".d_dl").addEventListener("click", function () {
+                    var fileName_d = `SMS-1_AutoSaved_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-")}`
+                    var fileName = prompt("保存するファイル名を指定", fileName_d);
+                    if (fileName) {
+                        var csv = create_csv(group)
+
+                        var key = this.dataset.key
+                        let blob = new Blob([csv], { type: "text/csv" });
+                        let link = document.createElement("a");
+                        link.href = window.URL.createObjectURL(blob);
+                        link.download = fileName;
+                        link.click();
+                    }
+                })
+                clone.querySelector(".d_link").addEventListener("click", function () {
+                    sample_num = group.decoded.x.length;
+                    waveform_to_draw = {
+                        x: DCRemoval(group.decoded.x),
+                        y: DCRemoval(group.decoded.y),
+                        z: DCRemoval(group.decoded.z),
+                        r: []
+                    }
+                    groupData_to_draw = group;
+                    for (let i = 0; i < waveform_to_draw.x.length; i++) {
+                        waveform_to_draw.r.push(Math.sqrt(waveform_to_draw.x[i] ** 2 + waveform_to_draw.y[i] ** 2 + waveform_to_draw.z[i] ** 2));
+                    }
+
+                    document.getElementById("set-h-zoom").value = 0;
+                    document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleTimeString("ja-jp")}～(${lenStr})`;
+
+                    var sid = group.packets[0].decoded.sid
+                    document.getElementById("di_detail").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n最大震度：${group.decoded.maxInt}\nセンサーID：${sid}\n直流成分を除去した加速度波形を、負荷軽減のために間引いて表示しています。`
+
+                    //グラフの縦軸範囲自動決定
+                    var max_amp = 0.001;
+                    [...waveform_to_draw.x, ...waveform_to_draw.y, ...waveform_to_draw.z, ...waveform_to_draw.r]
+                        .forEach(function (val) {
+                            if (max_amp < Math.abs(val)) max_amp = Math.abs(val);
+                        });
+                    set_vertical_max(max_amp);
+
+                    draw_graphs();
+
+                    document.getElementById("waveform_view").showModal();
+                })
+
+                document.getElementById('items').appendChild(clone);
+            })
+        }
+        document.getElementById("di_close").addEventListener("click", function () {
+            document.getElementById("waveform_view").close();
+        })
+
+        function create_csv(g) {
+            try {
+                var stDate = decode_packet(g.packets.at(0).body).reportDate
+                var endDate = decode_packet(g.packets.at(-1).body).reportDate
+                var sid = decode_packet(g.packets.at(0).body).sid
+
+                var csv = `sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${g.decoded.maxInt};,,\n`;
+                csv += "x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";
+
+
+                for (let i = 0; i < g.decoded.x.length; i++) {
+                    csv += [g.decoded.x[i].toFixed(3), g.decoded.y[i].toFixed(3), g.decoded.z[i].toFixed(3)].join(",") + "\n";
+                }
+                return csv;
+            } catch (err) {
+                alert("書き出しに失敗しました。")
+                return "書き出しエラー"
+            }
+        }
+        document.getElementById("removeAll").addEventListener("click", function () {
+            if (confirm("すべて削除しますか？")) {
+                const DBDeleteRequest = window.indexedDB.deleteDatabase("WaveformDatabase");
+
+                DBDeleteRequest.onerror = (event) => {
+                    console.error("削除エラー");
+                };
+
+                DBDeleteRequest.onsuccess = (event) => {
+                    loadWindow()
+                };
+            }
+        })
+
+        window.addEventListener("load", loadWindow)
+
+        var shindoColor = {
+            "?": { background: "rgb(191, 191, 191)", color: "rgb(68, 68, 68)", },
+            0: { background: "rgb(80, 81, 83)", color: "rgb(194, 195, 197)", },
+            1: { background: "rgb(157, 175, 194)", color: "rgb(61, 64, 89)", },
+            2: { background: "rgb(89, 123, 171)", color: "rgb(0, 1, 6)", },
+            3: { background: "rgb(69, 72, 130)", color: "rgb(216, 217, 235)", },
+            4: { background: "rgb(217, 215, 98)", color: "rgb(67, 67, 71)", },
+            "5-": { background: "rgb(224, 157, 0)", color: "rgb(38, 38, 38)", },
+            "5+": { background: "rgb(232, 93, 19)", color: "rgb(0, 0, 0)", },
+            "6-": { background: "rgb(194, 26, 0)", color: "rgb(255, 255, 255)", },
+            "6+": { background: "rgb(128, 0, 21)", color: "rgb(255, 255, 255)", },
+            7: { background: "rgb(165, 0, 194)", color: "rgb(255, 255, 255)", },
+        }
+
+        function shindo_kaikyu(shindo) {
+            if (!shindo) return "?";
+            if (shindo < 0.5) return "0";
+            else if (shindo < 1.5) return "1";
+            else if (shindo < 2.5) return "2";
+            else if (shindo < 3.5) return "3";
+            else if (shindo < 4.5) return "4";
+            else if (shindo < 5.0) return "5-";
+            else if (shindo < 5.5) return "5+";
+            else if (shindo < 6.0) return "6-";
+            else if (shindo < 6.5) return "6+";
+            else if (6.5 <= shindo) return "7";
+            return "?";
+        }
+
+
+        function draw_graphs() {
+            var waveform = waveform_to_draw;
+            if (!waveform) return;
+
+            var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
+            var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+
+            var data_start_date = Number(groupData_to_draw.decoded.startDate);
+            var data_end_date = Number(groupData_to_draw.decoded.endDate);
+
+            var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num)
+            var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num))
+
+            document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp")
+            document.getElementById("date_range").innerText = `Δt=${Math.round((end_date - start_date) / 1000)}s`
+            document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP")
+
+            draw_waveform(waveform.x, canvas_x, ctx_x);
+            draw_waveform(waveform.y, canvas_y, ctx_y);
+            draw_waveform(waveform.z, canvas_z, ctx_z);
+            draw_waveform(waveform.r, canvas_r, ctx_r);
+        }
+
+
+
+        //
+        //
+        //
+        //
+        //グラフコントロール（移植）
+        const canvas_x = document.getElementById("waveform_x");
+        const canvas_y = document.getElementById("waveform_y");
+        const canvas_z = document.getElementById("waveform_z");
+        const canvas_r = document.getElementById("waveform_res");
+        const ctx_x = canvas_x.getContext("2d");
+        const ctx_y = canvas_y.getContext("2d");
+        const ctx_z = canvas_z.getContext("2d");
+        const ctx_r = canvas_r.getContext("2d");
+        var vertical_max = 1;
+        var xzoomfactor = 1;
+        var x_scroll = 0.5;
+
+        function draw_waveform(xyz_acc, canvas, ctx) {
+            if (!xyz_acc) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawScale(canvas, ctx);
+
+            ctx.lineWidth = 3;
+            ctx.lineJoin = "round";
+            ctx.strokeStyle = "#FFF";
+            ctx.beginPath(); // 新しいパスを開始する
+
+
+            var start_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll));
+            var end_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+            var trimed_data = [];
+            var i2 = 0;
+            for (let i = start_index; i < end_index; i++) {
+                trimed_data[i2] = xyz_acc[i];
+                i2++;
+            }
+
+            var max_points = 2000
+            if (trimed_data.length > max_points) {
+                var mabiki = Math.round(trimed_data.length / max_points)
+                var mabikiData = [];
+
+                for (let i = 0; i < trimed_data.length; i += mabiki) {
+                    mabikiData.push(trimed_data[i]);
+                }
+
+                trimed_data = mabikiData
+            }
+
+            //var x_origin = Math.min(xyz_acc.length * xzoomfactor, xyz_acc.length - 10);
+            for (let i = 0; i < trimed_data.length; i++) {
+                const x = (i / (trimed_data.length - 1)) * canvas.width;
+                const y = ((-trimed_data[i] / (vertical_max * 2) + 0.5) * canvas.height);
+
+                if (i == 0) ctx.moveTo(x, y); // 座標(x, y)の点に移動する
+                else ctx.lineTo(x, y); // 現在の点から座標(x, y)の点までの直線を引く
+            }
+            ctx.stroke(); // 描画を実行する
+        }
+
+        function drawScale(canvas, ctx) {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#3f3f42";
+
+            var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
+            var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+
+            var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
+
+            var freq;//sec
+            if (range > 240) freq = 16;
+            else if (range > 120) freq = 8;
+            else if (range > 60) freq = 4;
+            else if (range > 15) freq = 1;
+            else if (range > 7.5) freq = 0.5;
+            else freq = 0.25;
+
+            for (let i = start_index; i < end_index + 1; i++) {
+                if (i % (10 * sampling_freq) == 0 || (freq < 1 && i % (1 * sampling_freq) == 0)) ctx.lineWidth = 4;
+                else ctx.lineWidth = 2;
+
+                if (i % (freq * sampling_freq) == 0) {
+                    var x = ((i - start_index) / (end_index - start_index)) * canvas.width;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvas.height);
+                    ctx.closePath();
+                    ctx.stroke();
+                }
+            }
+            //縦軸目盛
+            var line_count = GetMaxDigit(vertical_max);
+            ctx.lineWidth = 2;
+            var freq = line_count > 4 ? 2 : 1;//10本以上なら一個とばしに
+            for (let i = 0; i <= line_count; i += freq) {
+                var y = (canvas.height * 0.5) + (i / line_count / 2) * canvas.height;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.closePath();
+                ctx.stroke();
+            }
+            for (let i = 0; i <= line_count; i += freq) {
+                var y = (canvas.height * 0.5) - (i / line_count / 2) * canvas.height;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.closePath();
+                ctx.stroke();
+            }
+        }
+
+        function MathCeilToMaxDigit(a) {
+            if (a == 0) return 0;
+            var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
+            return Math.ceil(a / c) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
+        }
+        function GetMaxDigit(a) {
+            if (a == 0) return 0;
+            var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
+            return Math.floor(a / c);
+        }
+        function set_vertical_max(val) {
+            vertical_max = Math.max(MathCeilToMaxDigit(val), 0.001);//最大位までで切り上げ
+            document.getElementById("set-v-zoom").value = -Math.log10(vertical_max);
+
+            var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
+            document.querySelectorAll(".v_max").forEach(function (el) { el.innerText = "+" + vm_str });
+            document.querySelectorAll(".v_min").forEach(function (el) { el.innerText = "-" + vm_str });
+        }
+        function DCRemoval(data) {
+            data = Array.from(data);
+            var start_num = 0;
+            for (var i = 0; i < data.length; i++) {
+                if (data[i] != 0) {
+                    start_num = i;
+                    break;
+                }
+            }
+
+            var mean = 0;
+            for (var i = start_num; i < data.length; i++) {
+                mean += data[i];
+            }
+            mean /= (data.length - start_num);
+            for (var i = start_num; i < data.length; i++) {
+                if (data[i] !== 0) data[i] -= mean;
+            }
+
+            return data;
+        }
+        function setVzoom() {
+            set_vertical_max(10 ** -this.value);
+            draw_graphs();
+        }
+        function setHzoom() {
+            xzoomfactor = Math.max(2 / sample_num, 1 - Number(this.value));
+            draw_graphs();
+        }
+        document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50))
+        document.getElementById("set-v-zoom").addEventListener("change", setVzoom)
+        document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
+        document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
+        var current_tab = "acc";
+        document.getElementsByName("tab").forEach(function (el) {
+            el.addEventListener("change", function () {
+                current_tab = this.value;
+                document.getElementById("graph_wrap").style.display = this.value == "pref" ? "none" : "block";
+                document.getElementById("pref_wrap").style.display = this.value == "pref" ? "block" : "none";
+                draw_graphs();
+            })
+        });
+        function throttle(func, limit) {
+            let inThrottle = false;
+            return function (...args) {
+                if (!inThrottle) {
+                    func.apply(this, args);
+                    inThrottle = true;
+                    setTimeout(() => inThrottle = false, limit);
+                }
+            };
+        }
+
+        var drag_startX = null;
+        var origin_scroll = 0;
+        document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
+            el.addEventListener('pointerdown', (e) => {
+                drag_startX = e.clientX;
+                origin_scroll = x_scroll;
+            });
+        })
+        window.addEventListener('pointerup', (e) => {
+            drag_startX = null;
+        });
+        window.addEventListener('touchmove', pointermove);
+        window.addEventListener('mousemove', pointermove);
+
+        function pointermove(e) {
+            if (drag_startX !== null && xzoomfactor !== 1) {
+                var el = document.querySelector(".cvs_wrap canvas");
+                var x = e.clientX || e.touches[0].clientX;
+                var moved_pix = x - drag_startX;
+
+                x_scroll = Math.min(1, Math.max(0, origin_scroll - (moved_pix / el.offsetWidth * 1 / (1 - xzoomfactor) * xzoomfactor)));
+                if (x_scroll > 1) {
+                    x_scroll = 1;
+                    drag_startX = x;
+                } else if (x_scroll < 0) {
+                    x_scrol = 0;
+                    drag_startX = x;
+                }
+                draw_graphs();
+            }
+        }
+        const resizeObserver = new ResizeObserver(entries => {
+            entries.forEach(entry => {
+                const { width, height } = entry.contentRect;
+                var pixratio = window.devicePixelRatio || 1
+                entry.target.width = width * pixratio * 2;
+                entry.target.height = height * pixratio * 2;
+                draw_graphs();
+            });
+        });
+        document.querySelectorAll('canvas').forEach(function (el) {
+            resizeObserver.observe(el);
+        })
+    </script>
+</body>
+
+</html>

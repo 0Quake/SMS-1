@@ -1,0 +1,1238 @@
+<!doctype html>
+<html lang=ja>
+
+<head>
+    <meta charset=UTF-8>
+    <meta content="width=device-width,initial-scale=1" name=viewport>
+    <meta content=dark name=color-scheme>
+    <title>SMS-1地震計 リアルタイムデータ</title>
+    <link rel="manifest" href="https://0quake.github.io/Seismometer/manifest.json">
+    <meta name="theme-color" content="#4285f4">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@Zero_Quake">
+    <meta name="twitter:creator" content="@Zero_Quake">
+    <meta property="og:title" content="Zero Quake 簡易地震計">
+    <meta property="og:description" content="スマホで簡単地震観測！スマホ1台あれば、インストール不要で、地震の波形を見たり、震度の目安を確認したりできます。加速度・速度・変位といった、マニアにうれしい詳しい情報も表示します。地震観測配信などにもおすすめ。">
+    <meta property="og:image" content="https://0quake.github.io/Seismometer/img/ss2.png">
+    <link rel="icon" href="https://0quake.github.io/Seismometer/favicon.ico">
+    <link rel="icon" href="https://0quake.github.io/Seismometer/img/MiniLogo.svg" sizes="any" type="image/svg+xml">
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').then(async (registration) => {
+                console.log('ServiceWorker registration successful with scope: ', registration.scope);
+            }).catch((err) => {
+                console.log('ServiceWorker registration failed: ', err);
+            });
+        }
+    </script>
+
+    <style>
+        body,
+        html {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: #363639
+        }
+
+        * {
+            box-sizing: border-box;
+            accent-color: #CCC;
+        }
+
+        button,
+        #tab_wrap label {
+            border-radius: 4px;
+            border: solid 1px #62626c;
+            background: #363639;
+            box-shadow: 2px 1px 2px rgba(0, 0, 0, .3);
+            font-size: 15px;
+            padding: 0 .8em;
+            margin: 5px 0;
+            transition: 0.1s;
+            line-height: 1.5;
+        }
+
+        button:hover,
+        #tab_wrap label:hover {
+            background: #3f3f42;
+        }
+
+        button:active {
+            background: #363639;
+            box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
+        }
+
+
+        #tab_wrap label {
+            display: inline-block;
+            color: #CCC;
+            border-radius: 4px 4px 0 0;
+            padding: 0.15em 0.6em;
+            margin: 0.2em 0.2em 0 0.2em;
+            box-shadow: none;
+            border-bottom: none;
+        }
+
+        #tab_wrap label:has(:checked) {
+            background: #88888B;
+            color: #222;
+        }
+
+
+
+        header {
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+            background: #222225;
+            border-bottom: solid 1px #3f3f42
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 30px
+        }
+
+        h1 span {
+            display: inline-block;
+            white-space: nowrap
+        }
+
+        h3 {
+            margin: 2em 0 0.5em 0;
+        }
+
+        main {
+            display: flex
+        }
+
+        #waveform_sect {
+            width: 60vw;
+            padding: 0;
+            border-right: solid 2px #62626C;
+        }
+
+        #data_sect {
+            width: 40vw;
+            padding: 20px 8px 8px 8px
+        }
+
+        @media screen and (max-width:768px) {
+            main {
+                flex-wrap: wrap
+            }
+
+            #data_sect,
+            #waveform_sect {
+                width: 100%;
+                border-right: none;
+            }
+        }
+
+        .cvs_wrap {
+            width: 100%;
+            height: 150px
+        }
+
+        canvas {
+            width: 100%;
+            height: 150px;
+            border: solid 1px #3f3f42
+        }
+
+        .wf_wrap {
+            display: flex;
+            background: #181818;
+            border-radius: 4px;
+            padding: 3px 3px;
+            margin: 8px
+        }
+
+        #bottom-scale {
+            border-radius: 4px;
+            padding: 3px 3px;
+            margin: 8px;
+            position: sticky;
+            bottom: 5px;
+            background: #3f3f42;
+            border: solid 1px #62626c;
+            box-shadow: 0 0 5px rgba(0, 0, 0, .5);
+        }
+
+        #bottom-scale .wf_wrap {
+            margin: 0;
+            padding: 0;
+            background: none;
+        }
+
+        .wf_left {
+            display: flex;
+            width: 40px;
+            padding: 0 2px;
+            flex-direction: column;
+            justify-content: space-between
+        }
+
+        .wf_left span {
+            display: inline-block;
+            writing-mode: sideways-lr;
+            text-align: center;
+            line-height: 1
+        }
+
+        .wf_left span div {
+            font-size: 13px
+        }
+
+        .v_max,
+        .v_min {
+            font-size: 10px;
+            text-align: right;
+            color: #CCC
+        }
+
+        #date_scale {
+            display: flex;
+            width: 100%;
+            justify-content: space-between
+        }
+
+        table {
+            width: 100%
+        }
+
+        th {
+            text-align: right;
+            font-size: 17px;
+            padding: .4em 1em .4em .4em;
+            width: 50%
+        }
+
+        td {
+            font-family: ui-monospace, monospace;
+            width: 50%
+        }
+
+        td span {
+            display: inline-block;
+            border-radius: 3px;
+            padding: .1em .4em
+        }
+
+        #shindo_wrap {
+            text-align: center
+        }
+
+        #shindo {
+            display: inline-block;
+            width: 170px;
+            border-radius: 5px;
+            height: 50px;
+            line-height: 48px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 700;
+            margin: 8px;
+            border: 1px solid rgba(0, 0, 0, .4);
+            background: rgb(191, 191, 191);
+            color: rgb(68, 68, 68);
+        }
+
+        #shindo_val {
+            font-size: 32px;
+            margin-left: 7px
+        }
+
+        .zoom_wrap {
+            display: flex
+        }
+
+        .zoom_wrap label,
+        .zoom_wrap span {
+            min-width: fit-content
+        }
+
+        .zoom_wrap input[type=range] {
+            width: 100%
+        }
+
+        #controls {
+            font-size: 14px;
+            padding-top: 4px;
+            margin: 4px;
+            text-align: center;
+            border-top: solid 1px #62626c
+        }
+
+        #controls button {
+            margin: 10px 0
+        }
+
+        #pref_wrap {
+            display: none;
+            padding: 4px 10px;
+        }
+
+        #pref_wrap button {
+            margin-right: 7px;
+        }
+
+        #tab_wrap {
+            background: #222225;
+            font-size: 0;
+            overflow-x: auto;
+            white-space: nowrap;
+            margin-bottom: 10px;
+        }
+
+        #tab_wrap input {
+            display: none;
+        }
+
+        #calib_wrap {
+            width: 300px;
+            padding: 20px;
+            text-align: center;
+            border: solid 1px #62626C;
+            margin: 13px 0;
+            border-radius: 5px;
+        }
+
+        @media screen and (max-width:768px) {
+            #calib_wrap {
+                width: 100%;
+            }
+        }
+
+        #calib_wrap h4 {
+            margin: 0 0 20px 0;
+        }
+
+        #meter_circle {
+            display: inline-block;
+            position: relative;
+            width: 200px;
+            height: 200px;
+            border-radius: 100px;
+            background: #222225;
+        }
+
+        #meter_circle svg {
+            position: absolute;
+            inset: 0;
+        }
+
+        #bubble {
+            position: absolute;
+            top: 50%;
+            bottom: 50%;
+            transform: translate(-50%, -50%);
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: solid 1px #FFF;
+            border-radius: 6px;
+            transition: 0.4s ease-out;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1><span>SMS-111地震計</span> <span>リアルタイムデータ</span></h1>
+    </header>
+    <main>
+        <section id=waveform_sect>
+            <div id="tab_wrap">
+                <label><input type="radio" name="tab" value="acc" checked>加速度波形</label>
+                <label><input type="radio" name="tab" value="raw">加速度波形(生)</label>
+                <label><input type="radio" name="tab" value="spd">速度波形</label>
+                <label><input type="radio" name="tab" value="pref">ツール</label>
+            </div>
+            <div id="graph_wrap">
+                <div class=wf_wrap>
+                    <div class=wf_left>
+                        <div class=v_max></div><span>NS<div class="graph_unit">[gal]</div></span>
+                        <div class=v_min></div>
+                    </div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_y width=400></canvas></div>
+                </div>
+                <div class=wf_wrap>
+                    <div class=wf_left>
+                        <div class=v_max></div><span>EW<div class="graph_unit">[gal]</div></span>
+                        <div class=v_min></div>
+                    </div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_x width=400></canvas></div>
+                </div>
+                <div class=wf_wrap>
+                    <div class=wf_left>
+                        <div class=v_max></div><span>UD<div class="graph_unit">[gal]</div></span>
+                        <div class=v_min></div>
+                    </div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_z width=400></canvas></div>
+                </div>
+                <div class=wf_wrap>
+                    <div class=wf_left>
+                        <div class=v_max></div><span>合成<div class="graph_unit">[gal]</div></span>
+                        <div class=v_min></div>
+                    </div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_res width=400></canvas></div>
+                </div>
+                <div id=bottom-scale>
+                    <div class=wf_wrap>
+                        <div class=wf_left></div>
+                        <div id=date_scale><span id=date_start></span> <span id=date_range></span> <span id=date_end></span></div>
+                    </div>
+                    <div id=controls>
+                        <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1 disabled> <label><input type=checkbox id=auto-v-max checked>自動</label></div>
+                        <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.01 value=0> <label style=visibility:hidden><input type=checkbox>自動</label></div>
+                    </div>
+                </div>
+            </div>
+            <div id="pref_wrap">
+                <div>
+                    <h3>接続状態</h3>
+                    <div id="status">未接続</div>
+                    <button id="connect">再接続</button>
+                </div>
+                <div>
+                    <h3>データ</h3>
+                    <button id="pause">受信を一時停止</button><button id="download">CSVデータを保存</button>
+                </div>
+                <div>
+                    <h3>自動記録機能</h3>
+                    <button id="change_threshold">閾値変更</button>
+                </div>
+                <h3>校正</h3>
+                <div id="calib_wrap">
+                    <h4>水平調整</h4>
+                    <div id="meter_circle">
+                        <svg width="200" height="200" viewBox="0 0 200 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+                            <circle cx="100" cy="100" r="3" fill="#fff" />
+                            <circle cx="100" cy="100" r="10" fill="none" stroke="#62626C" />
+                            <circle cx="100" cy="100" r="20" fill="none" stroke="#62626C" />
+                            <circle cx="100" cy="100" r="30" fill="none" stroke="#62626C" />
+                            <circle cx="100" cy="100" r="40" fill="none" stroke="#62626C" />
+                            <circle cx="100" cy="100" r="50" fill="none" stroke="#62626C" />
+                            <circle cx="100" cy="100" r="60" fill="none" stroke="#62626C" />
+                            <circle cx="100" cy="100" r="70" fill="none" stroke="#62626C" />
+                            <circle cx="100" cy="100" r="80" fill="none" stroke="#62626C" />
+                            <circle cx="100" cy="100" r="90" fill="none" stroke="#62626C" />
+                        </svg>
+                        <div id="bubble"></div>
+                    </div>
+                    <div>目盛1本 = 0.5°<br>現在の傾き : <span id="show_katamuki">-</span>°</div>
+                </div>
+            </div>
+        </section>
+        <section id=data_sect>
+            <div id=shindo_wrap>
+                <div id=shindo><span>震度</span> <span id=shindo_val>?</span></div>
+            </div>
+            <table>
+                <tr>
+                    <th>計測震度
+                    <td><span id=d_obsint>-.-</span>
+                <tr>
+                    <th>PGA(10s)
+                    <td><span id=d_pga10>-</span> gal
+                <tr>
+                    <th>PGA(60s)
+                    <td><span id=d_pga60>-</span> gal
+                <tr>
+                    <th>PGV(10s)
+                    <td><span id=d_pgv10>-</span> cm/s
+                <tr>
+                    <th>PGV(60s)
+                    <td><span id=d_pgv60>-</span> cm/s
+                <tr>
+                    <th>推定MMI
+                    <td><span id=d_mmi>-</span>
+                <tr>
+                    <th>地震震度分級(台湾)
+                    <td><span id=d_twInt>-</span>
+                <tr>
+                    <th>現在時刻
+                    <td><span id=d_time>-</span>
+                <tr>
+                    <th>遅延
+                    <td><span id=d_latency>-</span>
+            </table>
+        </section>
+    </main>
+    <script>
+        var sensorID = 0;
+        var int_sensor = 0;
+        var record_threshold = 9;
+
+        //電力制御でおかしくなる？
+        //あとはkeeps
+        window.addEventListener("load", function () {
+            //wsConnect();
+        })
+
+        setInterval(function () {
+            document.getElementById("d_time").innerText = new Date().toLocaleTimeString("ja-JP")
+            if (prev_received) document.getElementById("d_latency").innerText = Math.floor((new Date() - prev_received) / 100) / 10 + "秒";
+        }, 200)
+
+        const resizeObserver = new ResizeObserver(entries => {
+            entries.forEach(entry => {
+                const { width, height } = entry.contentRect;
+                var pixratio = window.devicePixelRatio || 1
+                entry.target.width = width * pixratio * 2;
+                entry.target.height = height * pixratio * 2;
+                draw_graphs();
+            });
+        });
+        document.querySelectorAll('canvas').forEach(function (el) {
+            resizeObserver.observe(el);
+        })
+
+        var scaleFactor = 1;
+
+        document.getElementById("auto-v-max").addEventListener("change", function () {
+            document.getElementById("set-v-zoom").disabled = this.checked;
+        })
+        var paused = false;
+        document.getElementById("pause").addEventListener("click", function () {
+            paused = !paused;
+            this.innerText = paused ? "受信を再開" : "受信を一時停止"
+        })
+        document.getElementById("download").addEventListener("click", function () {
+            var dateStr = new Date().toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(":", "-").replaceAll(" ", "-");
+            var fileName = prompt("保存するファイル名を指定", "Seismometer-Data-" + dateStr);
+
+            if (fileName) {
+                var csv = `sensor_id:#${sensorID}; sampling_frequency:${sampling_freq}Hz; data_length:${sample_num}; data_start:${new Date(new Date() - (sample_num / sampling_freq * 1000)).toLocaleString("ja-jp")}; data_end:${new Date().toLocaleString("ja-jp")},,\n`;
+                csv += "x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";
+                var x_acc_A = x_acc;
+                var y_acc_A = y_acc;
+                var z_acc_A = z_acc;
+
+                for (let i = 0; i < sample_num; i++) {
+                    csv += [x_acc_A[i], y_acc_A[i], z_acc_A[i]].join(",") + "\n";
+                }
+                let blob = new Blob([csv], { type: "text/csv" });
+                let link = document.createElement("a");
+                link.href = window.URL.createObjectURL(blob);
+                link.download = fileName;
+                link.click();
+            }
+        });
+
+        function setVzoom() {
+            set_vertical_max(10 ** -this.value);
+            draw_graphs();
+        }
+        function setHzoom() {
+            xzoomfactor = Math.max(2 / sample_num, 1 - Number(this.value));
+            draw_graphs();
+        }
+        document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50))
+        document.getElementById("set-v-zoom").addEventListener("change", setVzoom)
+        document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
+        document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
+        var current_tab = "acc";
+        document.getElementsByName("tab").forEach(function (el) {
+            el.addEventListener("change", function () {
+                current_tab = this.value;
+                document.getElementById("graph_wrap").style.display = this.value == "pref" ? "none" : "block";
+                document.getElementById("pref_wrap").style.display = this.value == "pref" ? "block" : "none";
+                draw_graphs();
+            })
+        });
+
+        document.getElementById("connect").addEventListener("click", function () {
+            if (DeviceMotionEvent.requestPermission) {
+                status("権限：試行中")
+                DeviceMotionEvent.requestPermission()
+                    .then(result => {
+                        permission_status = result
+                        if (permission_status == "granted") Str = "権限：許可済み";
+                        else if (permission_status == "denied") Str = "権限：拒否";
+                        else Str = "権限：失敗";
+                        status(Str);
+                    })
+            } else {
+                status("権限：失敗")
+            }
+        })
+        var drag_startX = null;
+        var origin_scroll = 0;
+        document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
+            el.addEventListener('pointerdown', (e) => {
+                drag_startX = e.clientX;
+                origin_scroll = x_scroll;
+            });
+        })
+        window.addEventListener('pointerup', (e) => {
+            drag_startX = null;
+        });
+        window.addEventListener('touchmove', pointermove);
+        window.addEventListener('mousemove', pointermove);
+
+        function status(str) {
+            document.getElementById("status").innerHTML = `${str} (${new Date().getHours()}:${new Date().getMinutes()}:${new Date().getSeconds()}.${Math.floor(new Date().getMilliseconds() / 10)})`;
+        }
+
+        function pointermove(e) {
+            if (drag_startX !== null && xzoomfactor !== 1) {
+                var el = document.querySelector(".cvs_wrap canvas");
+                var x = e.clientX || e.touches[0].clientX;
+                var moved_pix = x - drag_startX;
+
+                x_scroll = Math.min(1, Math.max(0, origin_scroll - (moved_pix / el.offsetWidth * 1 / (1 - xzoomfactor) * xzoomfactor)));
+                if (x_scroll > 1) {
+                    x_scroll = 1;
+                    drag_startX = x;
+                } else if (x_scroll < 0) {
+                    x_scrol = 0;
+                    drag_startX = x;
+                }
+                draw_graphs();
+            }
+        }
+
+        function set_vertical_max(val) {
+            vertical_max = Math.max(MathCeilToMaxDigit(val), 0.001);//最大位までで切り上げ
+            document.getElementById("set-v-zoom").value = -Math.log10(vertical_max);
+
+            var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
+            document.querySelectorAll(".v_max").forEach(function (el) { el.innerText = "+" + vm_str });
+            document.querySelectorAll(".v_min").forEach(function (el) { el.innerText = "-" + vm_str });
+        }
+
+        navigator.permissions.query({ name: "accelerometer" }).then((result) => {
+            permission_status = result.state
+            if (permission_status == "granted") Str = "権限：許可済み";
+            else if (permission_status == "denied") Str = "必要な権限が拒否されました。「モーションセンサー」の権限を付与してください。";
+            else Str = "「モーションセンサー」の権限を付与してください。<button onclick='settingPermissions()'>権限を設定</button>";
+            status(Str);
+
+            result.onchange = (result) => {
+                permission_status = result.currentTarget.state
+                if (permission_status == "granted") Str = "権限：許可済み";
+                else if (permission_status == "denied") Str = "必要な権限が拒否されました。「モーションセンサー」の権限を付与してください。";
+                else Str = "「モーションセンサー」の権限を付与してください。<button onclick='settingPermissions()'>権限を設定</button>";
+                status(Str);
+            }
+        })
+
+        window.addEventListener("devicemotion", function (event) {
+            var x = event.accelerationIncludingGravity.x * 100;
+            var y = event.accelerationIncludingGravity.y * 100;
+            var z = event.accelerationIncludingGravity.z * 100;
+
+            handleData([x, y, z])
+        });
+
+        var socket;
+        var reconnect_timer;
+        //WebSocket接続
+        var aa;
+        var index_ = 0;
+        var start_time;
+        var sampling_freq = 10;
+        function handleData(data) {
+            if (paused) return;
+            if (index_ == 0) start_time = performance.now()
+            else if (index_ == 1) sampling_freq = 1000 / (performance.now() - start_time)
+            else if (index_ == 5) sampling_freq = 1000 / (performance.now() - start_time) * 5
+            else if (index_ == 10) sampling_freq = 1000 / (performance.now() - start_time) * 10
+            else if (index_ == 50) sampling_freq = 1000 / (performance.now() - start_time) * 50
+            else if (index_ == 100) sampling_freq = 1000 / (performance.now() - start_time) * 100
+            else if (index_ == 200) sampling_freq = 1000 / (performance.now() - start_time) * 200
+
+            sample_num = 60 * sampling_freq;
+            FFT_num = 2 ** Math.ceil(Math.log2(sample_num)) | 64;
+            index_++;
+
+            //document.querySelector("h1").innerText = sampling_freq + "," + index_
+
+            //document.getElementById("data1_status").innerText = `[${1000 / (performance.now() - aa)}]最終受信 ${new Date().getHours()}:${new Date().getMinutes()}:${new Date().getSeconds()}.${Math.floor(new Date().getMilliseconds() / 10)}`;
+
+            aa = performance.now()
+
+
+            recordData(data[0], data[1], data[2]);
+        }
+
+        var sample_num = 6000;
+        var FFT_num = 8192;
+        var x_acc_t = y_acc_t = z_acc_t = new Array();
+        var x_acc = y_acc = z_acc = r_acc = new Array(sample_num).fill(0);
+        var x_speed = y_speed = z_speed = r_speed = new Array(sample_num).fill(0);
+        var x_acc_DCR = y_acc_DCR = z_acc_DCR = r_acc_DCR = new Array(sample_num).fill(0);
+
+        var prev_received = 0;
+        function recordData(x_tmp, y_tmp, z_tmp) {
+            x_acc_t.push(x_tmp);
+            y_acc_t.push(y_tmp);
+            z_acc_t.push(z_tmp);
+
+            sample_num_tmp = sample_num * 1.5;//変動を吸収するためx1.5
+            x_acc_t = x_acc_t.slice(-sample_num_tmp);
+            y_acc_t = y_acc_t.slice(-sample_num_tmp);
+            z_acc_t = z_acc_t.slice(-sample_num_tmp);
+
+            x_acc = x_acc_t.slice(-sample_num);
+            y_acc = y_acc_t.slice(-sample_num);
+            z_acc = z_acc_t.slice(-sample_num);
+
+            x_acc = new Array(Math.max(sample_num - x_acc.length, 0)).fill(0).concat(x_acc)
+            y_acc = new Array(Math.max(sample_num - y_acc.length, 0)).fill(0).concat(y_acc)
+            z_acc = new Array(Math.max(sample_num - z_acc.length, 0)).fill(0).concat(z_acc)
+
+            prev_received = new Date();
+
+            update_view();
+        }
+
+        const canvas_x = document.getElementById("waveform_x");
+        const canvas_y = document.getElementById("waveform_y");
+        const canvas_z = document.getElementById("waveform_z");
+        const canvas_r = document.getElementById("waveform_res");
+        const ctx_x = canvas_x.getContext("2d");
+        const ctx_y = canvas_y.getContext("2d");
+        const ctx_z = canvas_z.getContext("2d");
+        const ctx_r = canvas_r.getContext("2d");
+        var vertical_max = 1;
+
+        function update_view() {
+            r_acc = x_acc.map(function (x, i) {
+                return Math.sqrt(x ** 2 + y_acc[i] ** 2 + z_acc[i] ** 2);
+            });
+
+
+            //各軸加速度フィルタ & 合成加速度の計算
+            x_acc_DCR = DCRemoval(x_acc);
+            y_acc_DCR = DCRemoval(y_acc);
+            z_acc_DCR = DCRemoval(z_acc);
+            r_acc_DCR = x_acc_DCR.map(function (x, i) {
+                return Math.sqrt(x ** 2 + y_acc_DCR[i] ** 2 + z_acc_DCR[i] ** 2);
+            });
+
+            //各軸速度 & 合成速度の計算
+            var x_acc_DCR_A = x_acc_DCR;
+            var y_acc_DCR_A = y_acc_DCR;
+            var z_acc_DCR_A = z_acc_DCR;
+            x_speed = acceleration_to_speed(x_acc_DCR_A);
+            y_speed = acceleration_to_speed(y_acc_DCR_A);
+            z_speed = acceleration_to_speed(z_acc_DCR_A);
+            r_speed = x_speed.map(function (x, i) {
+                return Math.sqrt(x ** 2 + y_speed[i] ** 2 + z_speed[i] ** 2);
+            }).map(function (x) {
+                return x == Infinity ? 0 : x;
+            });
+
+
+            //各種グラフ描画
+            draw_graphs();
+
+            if (prev_received) update_representative_value();
+
+            var x_acc_A = x_acc;
+            var y_acc_A = y_acc;
+            var z_acc_A = z_acc;
+            var gauge_max = 5;//deg
+            var xx = Math.asin(Math.max(-1, Math.min(1, x_acc_A[x_acc_A.length - 1] / 980.665))) * 180 / Math.PI;
+            var yy = -Math.asin(Math.max(-1, Math.min(1, y_acc_A[y_acc_A.length - 1] / 980.665))) * 180 / Math.PI;
+            var rr = Math.sqrt(xx ** 2 + yy ** 2);
+            if (rr > gauge_max) {
+                xx = xx / rr * gauge_max;
+                yy = yy / rr * gauge_max;
+            }
+            document.getElementById("bubble").style.left = Math.max(-1, Math.min(1, xx / gauge_max)) * 50 + 50 + "%";
+            document.getElementById("bubble").style.top = Math.max(-1, Math.min(1, yy / gauge_max)) * 50 + 50 + "%";
+            document.getElementById("show_katamuki").innerText = rr.toFixed(2);
+        }
+
+        var update_representative_value = throttle(function () {
+            var x_acc_DCR_A = x_acc_DCR;
+            var y_acc_DCR_A = y_acc_DCR;
+            var z_acc_DCR_A = z_acc_DCR;
+            var r_acc_DCR_A = r_acc_DCR;
+
+            //各種代表値
+            var Int = calc_shindo(x_acc_DCR, y_acc_DCR, z_acc_DCR);
+            document.getElementById("d_obsint").innerText = Int ? Int.toFixed(1) : "-";
+            var pga10 = Math.max(...r_acc_DCR_A.slice(-1000));
+            document.getElementById("d_pga10").innerText = Math.round(pga10 * 100) / 100;
+            var pgv10 = Math.max(...r_speed.slice(-1000));
+            document.getElementById("d_pgv10").innerText = Math.round(pgv10 * 100) / 100;
+
+            var pga60 = Math.max(...r_acc_DCR_A)
+            document.getElementById("d_pga60").innerText = Math.round(pga60 * 100) / 100;
+            var pgv60 = Math.max(...r_speed.slice(100))
+            document.getElementById("d_pgv60").innerText = Math.round(pgv60 * 100) / 100;
+            var mmi_table = [null, "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"];
+            var mmi_color = [null, ["rgb(80, 81, 83)", "rgb(194, 195, 197)",], ["rgb(157, 175, 194)", "rgb(61, 64, 89)",], ["rgb(89, 123, 171)", "rgb(0, 1, 6)",], ["rgb(69, 72, 130)", "rgb(216, 217, 235)",], ["rgb(217, 215, 98)", "rgb(67, 67, 71)",], ["rgb(224, 157, 0)", "rgb(38, 38, 38)",], ["rgb(232, 93, 19)", "rgb(0, 0, 0)",], ["rgb(194, 26, 0)", "rgb(255, 255, 255)",], ["rgb(128, 0, 21)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",],];
+
+            var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60) ^ 0.524);
+            var mmi_index = Math.min(12, Math.max(1, Math.round(estimated_mmi)))
+
+            document.getElementById("d_mmi").innerText = `${mmi_table[mmi_index]} (${Math.round(estimated_mmi * 10) / 10})`;
+            document.getElementById("d_mmi").style.background = mmi_color[mmi_index][0]
+            document.getElementById("d_mmi").style.color = mmi_color[mmi_index][1]
+
+
+            //台湾震度計算
+            var twInt = calcTWInt(x_acc_DCR_A, y_acc_DCR_A, z_acc_DCR_A);
+            document.getElementById("d_twInt").innerText = twInt;
+            document.getElementById("d_twInt").style.background = shindoColor[twInt].background;
+            document.getElementById("d_twInt").style.color = shindoColor[twInt].color;
+
+            //JMA震度計算
+            var kaikyu = shindo_kaikyu(Int);
+            document.getElementById("shindo_val").innerText = kaikyu
+            document.getElementById("shindo").style.background = shindoColor[kaikyu].background;
+            document.getElementById("shindo").style.color = shindoColor[kaikyu].color;
+
+            if (Int >= record_threshold) {
+
+                idb_add()
+            }
+
+        }, 1000)
+
+
+        var idb_add = throttle(function () {
+            var dateStr = new Date().toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(":", "-").replaceAll(" ", "-");
+            var fileName = "Seismometer-Data-AutoRecord-" + dateStr;
+
+            var csv = `sensor_id:#${sensorID}; sampling_frequency:${sampling_freq}Hz; data_length:${sample_num}; data_start:${new Date(new Date() - (sample_num / sampling_freq * 1000)).toLocaleString("ja-jp")}; data_end:${new Date().toLocaleString("ja-jp")},,\n`;
+            csv += "x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";
+            var x_acc_A = x_acc;
+            var y_acc_A = y_acc;
+            var z_acc_A = z_acc;
+
+            for (let i = 0; i < sample_num; i++) {
+                csv += [x_acc_A[i], y_acc_A[i], z_acc_A[i]].join(",") + "\n";
+            }
+            //let blob = new Blob([csv], { type: "text/csv" });
+
+            const openRequest = indexedDB.open("WaveformDatabase", 1);
+
+            openRequest.onupgradeneeded = (e) => {
+                const _db = e.target.result;
+                _db.onerror = (e) => {
+                    console.warn("DB読み込み失敗", e);
+                }
+                const objectStore = _db.createObjectStore("Store1", { keyPath: "fileName" });
+                objectStore.transaction.oncomplete = function (_e) {
+                    console.log("ObjectStore 作成完了");
+                }
+            }
+
+            openRequest.onerror = (e) => {
+                console._err(e);
+            }
+
+            openRequest.onsuccess = (_e1) => {
+                const _iDB = _e1.target.result;
+                addSomeRecord(_iDB);
+            }
+
+            function addSomeRecord(_iDb) {
+                const _objStr = _iDb.transaction(["Store1"], "readwrite").objectStore("Store1");
+                const _addObj = { fileName: fileName, csv: csv };
+                const _dbReq = _objStr.add(_addObj);
+                _dbReq.onsuccess = (_e) => {
+                    console.log(_e);
+                    console.log(`登録成功`);
+                };
+                _dbReq.onerror = (_e) => {
+                    console.log("保存失敗 or 保存済");
+                };
+            }
+
+            //localStorage.setItem(fileName, csv);
+        }, 20000)
+
+        document.getElementById("change_threshold").addEventListener("click", function () {
+            var n = prompt("加速度波形をIndexedDBに記録する閾値（計測震度）を変更します。", record_threshold)
+            if (!isNaN(n)) record_threshold = Number(n)
+        })
+
+
+        function calcTWInt(x_acc_DCR, y_acc_DCR, z_acc_DCR) {
+            var x_acc_Filtered_t = filter_wave(x_acc_DCR, filterFunc_taiwan);
+            var y_acc_Filtered_t = filter_wave(y_acc_DCR, filterFunc_taiwan);
+            var z_acc_Filtered_t = filter_wave(z_acc_DCR, filterFunc_taiwan);
+            var r_acc_t = x_acc_Filtered_t.map(function (x, i) {
+                return Math.sqrt(x ** 2 + y_acc_Filtered_t[i] ** 2 + z_acc_Filtered_t[i] ** 2);
+            });
+
+            var pga_t = Math.max(...r_acc_t.slice(100));//データはじめのスパイクを除外する為１秒分捨てる
+            if (pga_t <= 0.8) return "0";
+            else if (pga_t <= 2.5) return "1";
+            else if (pga_t <= 8.0) return "2";
+            else if (pga_t <= 25) return "3";
+            else if (pga_t <= 80) return "4";
+            else {
+                var x_speed_t = acceleration_to_speed(x_acc_DCR, true);
+                var y_speed_t = acceleration_to_speed(y_acc_DCR, true);
+                var z_speed_t = acceleration_to_speed(z_acc_DCR, true);
+
+                x_speed_t = filter_wave(x_speed_t, filterFunc2_taiwan);
+                y_speed_t = filter_wave(y_speed_t, filterFunc2_taiwan);
+                z_speed_t = filter_wave(z_speed_t, filterFunc2_taiwan);
+
+                var r_speed_t = x_speed_t.map(function (x, i) {
+                    return Math.sqrt(x ** 2 + y_speed_t[i] ** 2 + z_speed_t[i] ** 2);
+                });
+                var pgv_t = Math.max(...r_speed_t.slice(100));//データはじめのスパイクを除外する為１秒分捨てる
+                if (pgv_t <= 15) return "4";
+                else if (pgv_t <= 30) return "5-";
+                else if (pgv_t <= 50) return "5+";
+                else if (pgv_t <= 80) return "6-";
+                else if (pgv_t <= 140) return "6+";
+                else if (140 < pgv_t) return "7";
+            }
+            return "?";
+        }
+
+        function acceleration_to_speed(acc_waveform, bypass_jmaFilter) {
+            if (!bypass_jmaFilter) acc_waveform = filter_wave(acc_waveform, jma_lowcut);
+            var speed_waveform = [];
+            var timeSpan = 1 / sampling_freq;//１データの長さ（秒）
+            for (let i = 0; i < acc_waveform.length; i++) {
+                var acc = acc_waveform[i];
+                var oldacc = acc_waveform[i - 1] || 0;
+                var oldspeed = speed_waveform[i - 1] || 0;
+
+                speed_waveform[i] = ((acc + oldacc) * timeSpan) / 2 + oldspeed;
+            }
+            return speed_waveform;
+        }
+
+        var shindoColor = {
+            "?": { background: "rgb(191, 191, 191)", color: "rgb(68, 68, 68)", },
+            0: { background: "rgb(80, 81, 83)", color: "rgb(194, 195, 197)", },
+            1: { background: "rgb(157, 175, 194)", color: "rgb(61, 64, 89)", },
+            2: { background: "rgb(89, 123, 171)", color: "rgb(0, 1, 6)", },
+            3: { background: "rgb(69, 72, 130)", color: "rgb(216, 217, 235)", },
+            4: { background: "rgb(217, 215, 98)", color: "rgb(67, 67, 71)", },
+            "5-": { background: "rgb(224, 157, 0)", color: "rgb(38, 38, 38)", },
+            "5+": { background: "rgb(232, 93, 19)", color: "rgb(0, 0, 0)", },
+            "6-": { background: "rgb(194, 26, 0)", color: "rgb(255, 255, 255)", },
+            "6+": { background: "rgb(128, 0, 21)", color: "rgb(255, 255, 255)", },
+            7: { background: "rgb(165, 0, 194)", color: "rgb(255, 255, 255)", },
+        }
+
+        function shindo_kaikyu(shindo) {
+            if (!shindo) return "?";
+            if (shindo < 0.5) return "0";
+            else if (shindo < 1.5) return "1";
+            else if (shindo < 2.5) return "2";
+            else if (shindo < 3.5) return "3";
+            else if (shindo < 4.5) return "4";
+            else if (shindo < 5.0) return "5-";
+            else if (shindo < 5.5) return "5+";
+            else if (shindo < 6.0) return "6-";
+            else if (shindo < 6.5) return "6+";
+            else if (6.5 <= shindo) return "7";
+            return "?";
+        }
+
+        function calc_shindo(x_acc_DCR, y_acc_DCR, z_acc_DCR) {
+            var x_acc_Filtered = filter_wave(x_acc_DCR, filterFunc_jmaint);
+            var y_acc_Filtered = filter_wave(y_acc_DCR, filterFunc_jmaint);
+            var z_acc_Filtered = filter_wave(z_acc_DCR, filterFunc_jmaint);
+            var r_acc_Filtered = x_acc_Filtered.map(function (x, i) {
+                return Math.sqrt(x ** 2 + y_acc_Filtered[i] ** 2 + z_acc_Filtered[i] ** 2);
+            });
+
+
+            var r_acc_Filtered_selected = r_acc_Filtered;
+
+            var r_acc_sorted = r_acc_Filtered_selected.sort((a, b) => (a > b ? -1 : 1));
+            var a = r_acc_sorted[0.3 * sampling_freq];
+            var Int = 2 * Math.log10(a) + 0.94;
+            Int = Math.floor(((Math.round(Int * 100) / 100) * 10)) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
+
+            if (Int < -100 || 100 < Int) return NaN;
+            else return Int;
+        }
+
+        function filter_wave(acc, filter_func) {
+            var acc_complex = new Array(FFT_num).fill(0);
+            acc.forEach(function (val, i) {
+                acc_complex[i] = val;
+            })
+
+            //ハン窓関数かける
+            /*acc_complex.forEach(function (val, i) {
+                acc_complex[i] = val * hann_window(i / FFT_num);
+            });*/
+
+            acc_complex = acc_complex.map(r => [r, 0]);
+
+            var fft_r = fft(acc_complex);
+
+            fft_r.forEach(function (el, i) {
+                if (i > FFT_num / 2) {//ナイキスト周波数以降の値は折り返し
+                    i_tmp = FFT_num - i;
+                } else i_tmp = i
+
+                var freq = i_tmp * sampling_freq / FFT_num;
+                filter = filter_func(freq);
+                el[0] *= filter;
+                el[1] *= filter;
+            })
+
+            var ifft_r = ifft(fft_r);
+            ifft_r = ifft_r.map(([r]) => r);
+
+            //窓関数　除く
+            /*ifft_r.forEach(function (val, i) {
+                ifft_r[i] = val / hann_window(i / FFT_num);
+            });*/
+
+            return ifft_r.slice(0, sample_num);
+        }
+
+        function filterFunc_jmaint(freq) {
+            if (freq == 0) {//直流成分は除去する(後述のFCがZeroDivisionにならないよう、例外処理する)
+                return 0;
+            } else {
+                var FH = 1 / Math.sqrt(1 + 0.694 * (freq / 10) ** 2 + 0.241 * (freq / 10) ** 4 + 0.0557 * (freq / 10) ** 6 + 0.009664 * (freq / 10) ** 8 + 0.00134 * (freq / 10) ** 10 + 0.000155 * (freq / 10) ** 12);
+                var FL = Math.sqrt(1 - Math.exp(-((freq / 0.5) ** 3)));
+                var FC = Math.sqrt(1 / freq);
+                return FH * FL * FC;
+            }
+        }
+        //10HzLPF 矩形じゃうまくいかんから勝手に作った
+        function filterFunc_taiwan(freq) {
+            return 1 / Math.sqrt(1 + (freq ** 3 * 0.003) ** 2);
+            //矩形　return freq < 10 ? 1 : 0;
+        }
+        //0.075HzHPF 矩形じゃうまくいかんから勝手に作った
+        function filterFunc2_taiwan(freq) {
+            return (7000 * freq ^ 3) / Math.sqrt(1 + (freq ^ 3 * 7000) ** 2);
+            //矩形　return 0.075 < freq ? 1 : 0;
+        }
+        //自作気象庁近似フィルタ：https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
+        function jma_lowcut(freq) {
+            return (freq ** 3.03 * 137) / Math.sqrt(1 + (freq ** 3.03 * 137) ** 2) * (1 / (Math.sqrt(1 + (freq ** 2.265 * 10 ** -4.82) ** 2))) ** (1 / 0.002);
+        }
+
+        function hann_window(x) {
+            return 0.50 - 0.50 * Math.cos(2 * Math.PI * x) + (10 ** -4);//10^-4を足して窓除去時のゼロ除算回避
+        }
+
+        function draw_graphs() {
+            if (current_tab == "acc") {
+                x_wave = x_acc_DCR;
+                y_wave = y_acc_DCR;
+                z_wave = z_acc_DCR;
+                r_wave = r_acc_DCR;
+            } else if (current_tab == "raw") {
+                x_wave = x_acc;
+                y_wave = y_acc;
+                z_wave = z_acc;
+                r_wave = r_acc;
+            } else if (current_tab == "spd") {
+                x_wave = x_speed;
+                y_wave = y_speed;
+                z_wave = z_speed;
+                r_wave = r_speed;
+            } else return;
+
+            var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
+            var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+
+            var data_start_date = prev_received - (sample_num / 100 * 1000);
+            var data_end_date = prev_received;
+
+            var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num)
+            var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num))
+
+            document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp")
+            document.getElementById("date_range").innerText = `Δt=${Math.round((end_date - start_date) / 1000)}s`
+            document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP")
+
+            //グラフの縦軸範囲自動決定
+            if (document.getElementById("auto-v-max").checked) {
+                var max_amp = 0.000001;
+                x_wave.concat(y_wave, z_wave, r_wave)
+                    .slice(-sample_num * xzoomfactor)
+                    .forEach(function (val) {
+                        if (max_amp < Math.abs(val)) max_amp = Math.abs(val);
+                    });
+                set_vertical_max(max_amp);
+            }
+
+            document.querySelectorAll(".graph_unit").forEach(function (el) {
+                if (current_tab == "acc" || current_tab == "raw") var unit = "[gal]";
+                else if (current_tab == "spd") var unit = "[cm/s]"
+                else var unit = "";
+                el.innerText = unit
+            })
+
+            draw_waveform(x_wave, canvas_x, ctx_x);
+            draw_waveform(y_wave, canvas_y, ctx_y);
+            draw_waveform(z_wave, canvas_z, ctx_z);
+            draw_waveform(r_wave, canvas_r, ctx_r);
+        }
+
+        var xzoomfactor = 1;
+        var x_scroll = 0.5;
+        function draw_waveform(xyz_acc, canvas, ctx) {
+            if (!xyz_acc) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawScale(canvas, ctx);
+
+            ctx.lineWidth = 3;
+            ctx.lineJoin = "round";
+            ctx.strokeStyle = "#FFF";
+            ctx.beginPath(); // 新しいパスを開始する
+
+
+            var start_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll));
+            var end_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+            var trimed_data = [];
+            var i2 = 0;
+            for (let i = start_index; i < end_index; i++) {
+                trimed_data[i2] = xyz_acc[i];
+                i2++;
+            }
+
+            //var x_origin = Math.min(xyz_acc.length * xzoomfactor, xyz_acc.length - 10);
+            for (let i = 0; i < trimed_data.length; i++) {
+                const x = (i / (trimed_data.length - 1)) * canvas.width;
+                const y = ((-trimed_data[i] / (vertical_max * 2) + 0.5) * canvas.height);
+
+                if (i == 0) ctx.moveTo(x, y); // 座標(x, y)の点に移動する
+                else ctx.lineTo(x, y); // 現在の点から座標(x, y)の点までの直線を引く
+            }
+            ctx.stroke(); // 描画を実行する
+        }
+
+
+        function drawScale(canvas, ctx) {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#3f3f42";
+
+            var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
+            var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+
+            var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
+
+            var freq;//sec
+            if (range > 30) freq = 2;
+            else if (range > 15) freq = 1;
+            else if (range > 7.5) freq = 0.5;
+            else freq = 0.25;
+
+            for (let i = start_index; i < end_index + 1; i++) {
+                if (i % (10 * sampling_freq) == 0 || (freq < 1 && i % (1 * sampling_freq) == 0)) ctx.lineWidth = 4;
+                else ctx.lineWidth = 2;
+
+                if (i % (freq * sampling_freq) == 0) {
+                    var x = ((i - start_index) / (end_index - start_index)) * canvas.width;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvas.height);
+                    ctx.closePath();
+                    ctx.stroke();
+                }
+            }
+            //縦軸目盛
+            var line_count = GetMaxDigit(vertical_max);
+            ctx.lineWidth = 2;
+            var freq = line_count > 4 ? 2 : 1;//10本以上なら一個とばしに
+            for (let i = 0; i <= line_count; i += freq) {
+                var y = (canvas.height * 0.5) + (i / line_count / 2) * canvas.height;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.closePath();
+                ctx.stroke();
+            }
+            for (let i = 0; i <= line_count; i += freq) {
+                var y = (canvas.height * 0.5) - (i / line_count / 2) * canvas.height;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.closePath();
+                ctx.stroke();
+            }
+        }
+
+
+        function DCRemoval(data) {
+            data = Array.from(data);
+            var start_num = 0;
+            for (var i = 0; i < data.length; i++) {
+                if (data[i] != 0) {
+                    start_num = i;
+                    break;
+                }
+            }
+
+            var mean = 0;
+            for (var i = start_num; i < data.length; i++) {
+                mean += data[i];
+            }
+            mean /= (data.length - start_num);
+            for (var i = start_num; i < data.length; i++) {
+                if (data[i] !== 0) data[i] -= mean;
+            }
+
+            return data;
+        }
+
+        function MathCeilToMaxDigit(a) {
+            if (a == 0) return 0;
+            var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
+            return Math.ceil(a / c) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
+        }
+        function GetMaxDigit(a) {
+            if (a == 0) return 0;
+            var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
+            return Math.floor(a / c);
+        }
+
+        //FFT IFFT
+        function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
+        function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
+        function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
+        function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
+        function isum(cs) { return cs.reduce((s, c) => iadd(s, c), [0, 0]); }
+        function fftrec(c, T, N, s = 0, w = 1) {
+            if (N === 1) return [c[s]];
+            const Nh = N / 2, Td = T * 2, wd = w * 2;
+            const rec = fftrec(c, Td, Nh, s, wd).concat(fftrec(c, Td, Nh, s + w, wd));
+            for (let i = 0; i < Nh; i++) {
+                const l = rec[i], re = imul(rec[i + Nh], expi(T * i));
+                [rec[i], rec[i + Nh]] = [iadd(l, re), isub(l, re)];
+            }
+            return rec;
+        }
+        function fft(f) {
+            const N = f.length, T = -2 * Math.PI / N;
+            return fftrec(f, T, N);
+        }
+        function ifft(F) {
+            const N = F.length, T = 2 * Math.PI / N;
+            return fftrec(F, T, N).map(([r, i]) => [r / N, i / N]);
+        }
+        function throttle(func, limit) {
+            let inThrottle = false;
+            return function (...args) {
+                if (!inThrottle) {
+                    func.apply(this, args);
+                    inThrottle = true;
+                    setTimeout(() => inThrottle = false, limit);
+                }
+            };
+        }
+    </script>
+</body>
+
+</html>

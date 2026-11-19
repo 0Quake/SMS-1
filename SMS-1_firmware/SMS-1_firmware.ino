@@ -1,0 +1,680 @@
+#include <M5Unified.h>
+#include "kiss_fft.h"
+#include <SPI.h>
+#include <SD.h>
+#include <Wire.h>
+#pragma GCC optimize ("O3")
+#include <WiFi.h>
+#include <ESPmDNS.h>
+#include <AsyncTCP.h>
+#include <ESPAsyncWebServer.h>
+
+M5Canvas canvas(&M5.Display);
+
+#define SD_SPI_SCK_PIN  36
+#define SD_SPI_MISO_PIN 35
+#define SD_SPI_MOSI_PIN 37
+#define SD_SPI_CS_PIN   4
+
+AsyncWebServer server(80);
+static AsyncWebSocketMessageHandler wsHandler;
+static AsyncWebSocket ws("/ws", wsHandler.eventHandler());
+
+const char MDNS_NAME[] = "seismometer";   //domain name
+#define WIFI_SSID "SMS-1 Seismometer AP"  //Wi-Fi SSID
+#define WIFI_PWD "drZ21Y8U9qaT"           //Wi-Fi Password
+const IPAddress ip(192, 168, 4, 1);       //LocalIP
+const IPAddress subnet(255, 255, 255, 0); //SubnetMask
+
+
+const int sample_num = 6000;
+const int FFT_num = 8192;
+const float SAMPLING_FREQUENCY = 100;
+kiss_fft_cfg fft_cfg = NULL;
+kiss_fft_cfg ifft_cfg = NULL;
+kiss_fft_cpx* fft_in = NULL;
+kiss_fft_cpx* fft_out = NULL;
+
+float *Filter_const;//FFTした後の値にかけるフィルタ値用の変数(震度計算に特有のフィルタ値)
+float *result;//ベクトル合成後の加速度を格納する変数
+
+volatile int current_index = -1;
+volatile uint32_t write_seq = 0;
+SemaphoreHandle_t i2cMutex = NULL;
+portMUX_TYPE indexMux = portMUX_INITIALIZER_UNLOCKED;
+float *x_hist0;
+float *y_hist0;
+const float invFFT = 1.0f / FFT_num;
+float *z_hist0;
+float *x_hist1;
+float *y_hist1;
+float *z_hist1;
+
+float *x_highpass;
+float *y_highpass;
+float *z_highpass;
+
+float *X_tmp;
+float *Y_tmp;
+float *Z_tmp;
+
+int last_index0 = -1;
+int last_index1 = -1;
+
+int BatteryLevel = 0;
+
+bool builtin_calc = true;
+volatile uint8_t current_brightness = 255;
+
+struct AccData {
+    float x;
+    float y;
+    float z;
+};
+
+#define MAX_SEND_SAMPLES 200
+struct WSPacket {
+    uint8_t sensorId;    // 0 or 1
+    uint8_t dt[7]; //西暦上2桁、下2桁、月～秒
+    uint8_t sequence; //循環する通し番号
+    uint8_t pad[3]; //余白
+    AccData data[MAX_SEND_SAMPLES];
+};
+WSPacket Packet_Sensor0;
+WSPacket Packet_Sensor1;
+
+struct ShindoStruct {
+  const char* grade;
+  uint16_t color;
+  uint16_t background;
+};
+
+TaskHandle_t sensorTaskHandle;
+void sensorTask(void *pvParameters) {
+  const TickType_t xFrequency = pdMS_TO_TICKS(10);//10msのtick数を計算
+  TickType_t xLastWakeTime = xTaskGetTickCount();  // 実行時刻保持
+
+
+    byte bs5_0[9];
+    byte bs5_1[9];
+  while (true) {
+    bool i2cSuccess = false;
+    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(5)) == pdTRUE) {
+      Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
+      Wire.write(0x08);            // 読み取りレジスタアドレス指定して書き込み
+      Wire.endTransmission(true);       // 書き込み完了
+      Wire1.beginTransmission(0x53); // デバイスアドレスを指定して通信開始
+      Wire1.write(0x08);            // 読み取りレジスタアドレス指定して書き込み
+      Wire1.endTransmission(true);       // 書き込み完了
+
+      Wire.requestFrom(0x1D, 9); // 受信データリクエスト（I2Cアドレスと受信バイト数指定）
+      Wire1.requestFrom(0x53, 9); // 受信データリクエスト（I2Cアドレスと受信バイト数指定）
+      // データ受信（読み取り）
+      for (int i=0; i < 9; i++){
+        bs5_0[i] = Wire.read();
+        bs5_1[i] = Wire1.read();
+      }
+      xSemaphoreGive(i2cMutex);
+      i2cSuccess = true;
+    }
+
+    if (i2cSuccess) {
+      int32_t xRaw0 = ((int32_t)bs5_0[0] << 12) | ((int32_t)bs5_0[1] << 4) | ((int32_t)bs5_0[2] >> 4);
+      int32_t yRaw0 = ((int32_t)bs5_0[3] << 12) | ((int32_t)bs5_0[4] << 4) | ((int32_t)bs5_0[5] >> 4);
+      int32_t zRaw0 = ((int32_t)bs5_0[6] << 12) | ((int32_t)bs5_0[7] << 4) | ((int32_t)bs5_0[8] >> 4);
+      xRaw0 = (xRaw0 << 12) >> 12;
+      yRaw0 = (yRaw0 << 12) >> 12;
+      zRaw0 = (zRaw0 << 12) >> 12;
+
+      int32_t xRaw1 = ((int32_t)bs5_1[0] << 12) | ((int32_t)bs5_1[1] << 4) | ((int32_t)bs5_1[2] >> 4);
+      int32_t yRaw1 = ((int32_t)bs5_1[3] << 12) | ((int32_t)bs5_1[4] << 4) | ((int32_t)bs5_1[5] >> 4);
+      int32_t zRaw1 = ((int32_t)bs5_1[6] << 12) | ((int32_t)bs5_1[7] << 4) | ((int32_t)bs5_1[8] >> 4);
+      xRaw1 = (xRaw1 << 12) >> 12;
+      yRaw1 = (yRaw1 << 12) >> 12;
+      zRaw1 = (zRaw1 << 12) >> 12;
+
+      int next_index;
+      portENTER_CRITICAL(&indexMux);
+      if(current_index >= sample_num - 1){
+        next_index = 0;  
+      }else{
+        next_index = current_index + 1;  
+      }
+      write_seq++; // 奇数にする（書き込み中フラグ）
+      portEXIT_CRITICAL(&indexMux);
+
+      x_hist0[next_index] = xRaw0 * 0.003831f;//ほんとは / 256.0 * 0.1 * 9.80665
+      y_hist0[next_index] = yRaw0 * -0.003831f;//反転取り付けのためマイナス
+      z_hist0[next_index] = zRaw0 * -0.003831f;//反転取り付けのためマイナス
+      x_hist1[next_index] = xRaw1 * 0.003831f;
+      y_hist1[next_index] = yRaw1 * -0.003831f;//反転取り付けのためマイナス
+      z_hist1[next_index] = zRaw1 * -0.003831f;//反転取り付けのためマイナス
+
+      portENTER_CRITICAL(&indexMux);
+      current_index = next_index;
+      write_seq++; // 偶数にする（書き込み完了フラグ）
+      portEXIT_CRITICAL(&indexMux);
+    }
+
+    //100hz実行のためのdelay
+    vTaskDelayUntil(&xLastWakeTime, xFrequency);
+  }
+}
+
+TaskHandle_t wsTaskHandle;
+uint8_t sequence_Sensor0 = 0;
+uint8_t sequence_Sensor1 = 0;
+void wsTask(void *pvParameters){
+  const TickType_t xDelay = pdMS_TO_TICKS(600);
+
+  while (true) {//600msごとに
+    vTaskDelay(xDelay);
+
+    int local_current_index;
+    portENTER_CRITICAL(&indexMux);
+    local_current_index = current_index;
+    portEXIT_CRITICAL(&indexMux);
+
+    send_ws_packet(0, x_hist0, y_hist0, z_hist0, last_index0, &Packet_Sensor0, sequence_Sensor0, local_current_index); 
+    send_ws_packet(1, x_hist1, y_hist1, z_hist1, last_index1, &Packet_Sensor1, sequence_Sensor1, local_current_index); 
+  }
+}
+
+TaskHandle_t touchTaskHandle;
+volatile unsigned long lastTouchTime = 0;
+volatile bool sleeping = false;
+void TouchTask(void *pvParameters){
+  lastTouchTime = millis();
+  const TickType_t xDelay = pdMS_TO_TICKS(60);
+  while (true) {//30msごとに
+    vTaskDelay(xDelay);
+    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+      M5.update();
+      xSemaphoreGive(i2cMutex);
+    }
+    if (M5.Touch.getCount() > 0) {
+      if(sleeping){
+        if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+          M5.Display.setBrightness(current_brightness);
+          M5.Display.wakeup();
+          xSemaphoreGive(i2cMutex);
+        }
+        sleeping = false;
+      }
+      lastTouchTime = millis();
+    }
+
+    if (!sleeping && millis() - lastTouchTime > 60000) {
+      if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+        M5.Display.setBrightness(0);
+        M5.Display.sleep();
+        xSemaphoreGive(i2cMutex);
+      }
+      sleeping = true;
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  auto cfg = M5.config();
+  cfg.internal_imu = false; // 内臓IMUを初期化しない
+  cfg.internal_spk = false; // スピーカーを初期化しない
+  M5.begin(cfg);
+  M5.Power.begin();
+
+  M5.Display.setBrightness(current_brightness);
+  M5.Display.fillScreen(0x31a7);
+  M5.Display.setTextColor(WHITE, 0x31a7);
+  M5.Display.setTextSize(1);     
+  M5.Display.setTextDatum(4);
+  M5.Display.drawCentreString("SMS-1 Seismometer", 160, 100, &fonts::lgfxJapanGothicP_28); // (文字列, x座標, y座標, フォント番号)
+  M5.Display.drawCentreString("Booting...", 160, 138, &fonts::lgfxJapanGothicP_12); // (文字列, x座標, y座標, フォント番号)
+  M5.Display.setTextDatum(0);
+
+    // メモリ描画領域の初期設定（スプライト）
+  canvas.createSprite(M5.Display.width(), M5.Display.height());
+
+  //↓メモリ確保
+  x_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
+  y_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
+  z_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
+  x_hist1 = (float*) ps_calloc( sample_num, sizeof(float) );
+  y_hist1 = (float*) ps_calloc( sample_num, sizeof(float) );
+  z_hist1 = (float*) ps_calloc( sample_num, sizeof(float) );
+
+  x_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
+  y_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
+  z_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
+
+  X_tmp = (float*) ps_calloc( FFT_num, sizeof(float) );
+  Y_tmp = (float*) ps_calloc( FFT_num, sizeof(float) );
+  Z_tmp = (float*) ps_calloc( FFT_num, sizeof(float) );
+  
+  fft_cfg = kiss_fft_alloc(FFT_num, 0, NULL, NULL);
+  ifft_cfg = kiss_fft_alloc(FFT_num, 1, NULL, NULL);
+  fft_in = (kiss_fft_cpx*) ps_calloc(FFT_num, sizeof(kiss_fft_cpx));
+  fft_out = (kiss_fft_cpx*) ps_calloc(FFT_num, sizeof(kiss_fft_cpx));
+
+  result = (float*) ps_calloc( FFT_num, sizeof(float) );
+  Filter_const = (float*) ps_calloc( FFT_num, sizeof(float) );
+  //↑メモリ確保
+
+  pinMode(1, INPUT_PULLUP);
+  pinMode(2, INPUT_PULLUP);
+  pinMode(11, INPUT_PULLUP);
+  pinMode(12, INPUT_PULLUP);
+
+  i2cMutex = xSemaphoreCreateMutex();
+
+  Wire.begin(2, 1); // I2C通信端子指定(SDA, SCL)
+  Wire.setTimeOut(50); // タイムアウト 50ms
+  //Wire.setClock(400000); // Wireバスを400kHz(はやい)に
+
+  Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
+  Wire.write(0x28);             // 書き込みレジスタアドレス指定して書き込み
+  Wire.write(0x05);                // データ書き込み（複数の場合はfor文等で連続指定）
+  Wire.endTransmission(true);       // 書き込み完了
+
+  Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
+  Wire.write(0x2D);             // 書き込みレジスタアドレス指定して書き込み
+  Wire.write(0x00);                // データ書き込み（複数の場合はfor文等で連続指定）
+  Wire.endTransmission(true);       // 書き込み完了
+
+  Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
+  Wire.write(0x2C);             // 書き込みレジスタアドレス指定して書き込み
+  Wire.write(0x01);                // データ書き込み（複数の場合はfor文等で連続指定）
+  Wire.endTransmission(true);       // 書き込み完了
+
+  Wire1.begin(12, 11); // I2C通信端子指定(SDA, SCL)
+  Wire1.setTimeOut(50); // タイムアウト 50ms
+  //Wire1.setClock(400000); // Wireバスを400kHz(はやい)に
+
+  Wire1.beginTransmission(0x53); // デバイスアドレスを指定して通信開始
+  Wire1.write(0x28);             // 書き込みレジスタアドレス指定して書き込み
+  Wire1.write(0x05);                // データ書き込み（複数の場合はfor文等で連続指定）
+  Wire1.endTransmission(true);       // 書き込み完了
+
+  Wire1.beginTransmission(0x53); // デバイスアドレスを指定して通信開始
+  Wire1.write(0x2D);             // 書き込みレジスタアドレス指定して書き込み
+  Wire1.write(0x00);                // データ書き込み（複数の場合はfor文等で連続指定）
+  Wire1.endTransmission(true);       // 書き込み完了
+
+  Wire1.beginTransmission(0x53); // デバイスアドレスを指定して通信開始
+  Wire1.write(0x2C);             // 書き込みレジスタアドレス指定して書き込み
+  Wire1.write(0x01);                // データ書き込み（複数の場合はfor文等で連続指定）
+  Wire1.endTransmission(true);       // 書き込み完了
+
+  SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
+  SD.begin(SD_SPI_CS_PIN, SPI, 25000000);
+
+  calc_Filter_const();
+	xTaskCreatePinnedToCore(//センサータスク
+    sensorTask,
+    "SensorTask",
+    4096,
+    NULL,
+    5,//高優先度
+    &sensorTaskHandle,
+    0
+  );
+
+  // アクセスポイント設定
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(WIFI_SSID, WIFI_PWD);
+  WiFi.softAPConfig(ip, ip, subnet); // IPアドレス、ゲートウェイ、サブネットマスクの設定
+
+  while (!MDNS.begin(MDNS_NAME)) {
+    delay(100);
+  }
+
+  server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
+    AsyncWebServerResponse *response = request->beginResponse(SD, "/index.html.gz", "text/html");
+    response->addHeader("Content-Encoding", "gzip");
+    request->send(response);
+  });
+  server.on("/download.html", HTTP_GET, [](AsyncWebServerRequest *request) {
+    AsyncWebServerResponse *response = request->beginResponse(SD, "/download.html.gz", "text/html");
+    response->addHeader("Content-Encoding", "gzip");
+    request->send(response);
+  });
+  wsHandler.onMessage([](AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
+    String message = (char *)data;
+    if(message == "disable_BCalc"){
+      builtin_calc = false;
+
+      canvas.setTextColor(WHITE, 0x2104);
+      canvas.drawRightString("     Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
+      canvas.fillRect(0, 25, 320, 135, 0x31a7);
+
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+      canvas.setTextColor(WHITE, 0x31a7);
+      canvas.setCursor(0, 40);
+      canvas.fillRoundRect(85, 160, 150, 70, 7, 0x31a7);  //下部の震度階級をけす
+      canvas.print("<内部演算 停止中>");
+      canvas.pushSprite(&M5.Display, 0, 0); 
+      ws.textAll("BCalc_D");
+    } else if(message == "enable_BCalc") {
+      builtin_calc = true;
+      ws.textAll("BCalc_E");
+    } else if(message.startsWith("bri_")) {
+      current_brightness = message.substring(4).toInt();
+      if(!sleeping) M5.Display.setBrightness(current_brightness);
+    } else if(message.startsWith("CALIBTIME") && message.length() == 23){
+      int year, month, day, hour, minute, second;
+
+      //頭9文字無視、各変数に代入
+      sscanf(message.c_str() + 9, "%4d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &minute, &second);
+
+      // RTCに設定
+      M5.Rtc.setDateTime({ { year, month, day, 0 }, { hour, minute, second } });
+    } 
+  });
+  wsHandler.onConnect([](AsyncWebSocket *server, AsyncWebSocketClient *client) {
+    if(builtin_calc) client->text("BCalc_E");
+    else client->text("BCalc_D");
+
+    client->text("Bri_"+String(current_brightness));
+  });
+
+  server.addHandler(&ws);
+  server.begin();
+
+  canvas.fillScreen(0x31a7);
+
+  canvas.fillRect(0, 0, 320, 24, 0x2104);
+  canvas.setTextSize(1);              // テキストサイズ倍率(整数で指定)
+  canvas.setTextColor(WHITE, 0x2104);
+  canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
+
+  canvas.fillRect(20, 172, 45, 45, 0xffff);
+  canvas.qrcode("WIFI:T:WPA;S:"+ String(WIFI_SSID)+";P:"+String(WIFI_PWD)+";;", 22, 174, 41, 6);
+  canvas.fillRect(255, 172, 45, 45, 0xffff);
+  canvas.qrcode("http://"+String(MDNS_NAME)+".local",257,174,41,6);
+
+  xTaskCreatePinnedToCore(
+    wsTask,
+    "WSTask",
+    4096,
+    NULL,
+    1,//中優先度
+    &wsTaskHandle,
+    0                 // 実行するコア（0 = PRO_CPU）
+  );
+  xTaskCreatePinnedToCore(
+    TouchTask,
+    "TouchTask",
+    8192,
+    NULL,
+    2,//低優先度
+    &touchTaskHandle,
+    0                 // 実行するコア（0 = PRO_CPU）
+  );
+}
+
+void loop() {
+  int local_battery = 0;
+  if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+    local_battery = M5.Power.getBatteryLevel();
+    xSemaphoreGive(i2cMutex);
+  }
+  BatteryLevel = local_battery;
+
+  if(builtin_calc && !sleeping){
+    int local_current_index;
+    uint32_t seq1, seq2;
+
+    do {
+      seq1 = write_seq;
+
+      portENTER_CRITICAL(&indexMux);
+      local_current_index = current_index;
+      portEXIT_CRITICAL(&indexMux);
+
+      //加速度配列を時刻歴に並び替え
+      form_acc_array(x_hist0, x_highpass, sample_num, local_current_index);
+      form_acc_array(y_hist0, y_highpass, sample_num, local_current_index);
+      form_acc_array(z_hist0, z_highpass, sample_num, local_current_index);
+
+      seq2 = write_seq;
+    } while ((seq1 & 1) || (seq1 != seq2));
+
+    //直流成分除去
+    DCRemoval(x_highpass,6000);
+    DCRemoval(y_highpass,6000);
+    DCRemoval(z_highpass,6000);
+
+    float PGA = 0;
+    for (int i = sample_num - 1000; i < sample_num; i++) {
+      float GA = x_highpass[i]*x_highpass[i] + y_highpass[i]*y_highpass[i] + z_highpass[i]*z_highpass[i];//ベクトル合成のsqrt()はあとでやる
+      if(PGA < GA) { PGA = GA; }
+    }
+    PGA = sqrt(PGA);
+
+    float shindo_n = calc_shindo(x_highpass,y_highpass,z_highpass);
+    ShindoStruct shindo = get_shindo(shindo_n);
+
+    if(builtin_calc) {//上の計算中にフラグが変わった時のために再度分岐
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_20);
+      canvas.fillRect(0, 25, 320, 135, 0x31a7);
+      canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
+      canvas.setCursor(6, 40);              // テキスト表示座標(x座標, y座標)
+      canvas.printf("PGA(10s): %.2fgal", PGA);
+      canvas.setCursor(6, 60);              // テキスト表示座標(x座標, y座標)
+      canvas.printf("計測震度: %.1f", shindo_n);
+  
+      canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
+      canvas.fillRoundRect(85, 160, 150, 70, 7, shindo.background);  //Disp:240x320
+
+      canvas.setCursor(100, 185);             // テキスト表示座標(x座標, y座標)
+      canvas.print("震度");
+
+      canvas.drawCentreString(shindo.grade, 185, 175, &fonts::lgfxJapanGothicP_40); // (文字列, x座標, y座標, フォント番号)
+    }
+  }
+
+  canvas.setTextColor(WHITE, 0x2104);
+  canvas.drawRightString("     Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
+  canvas.pushSprite(&M5.Display, 0, 0); 
+
+  // WebSocketのクリーンアップ処理を安全なスレッドコンテキストであるloop内で実行
+  ws.cleanupClients();
+
+  delay(600);
+}
+
+
+
+/*
+    Serial.println("c");
+
+  auto dt = M5.Rtc.getDateTime();
+  Serial.println("d");
+
+  Serial.printf("RTC   UTC  :%04d/%02d/%02d  %02d:%02d:%02d\r\n"
+               , dt.date.year
+               , dt.date.month
+               , dt.date.date
+               , dt.time.hours
+               , dt.time.minutes
+               , dt.time.seconds
+               );
+
+  Serial.println("e");
+
+
+  Serial.println(int(dt.date.year)*10000000000+int(dt.date.month)*100000000+int(dt.date.date)*1000000+int(dt.time.hours)*10000+int(dt.time.minutes)*100+int(dt.time.seconds));
+  Serial.println("f");*/
+
+void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
+    packet->sensorId = sensorId;
+
+    sequence++;
+
+    int count = 0;
+    //前回送信位置から数え上げ、最新データまで
+    for (int i = last_i + 1; (i - 1) != local_current_index; i++) {
+        if(i >= sample_num) i = 0;//6000までいったら0にもどる
+        if (count >= MAX_SEND_SAMPLES) break;//オーバーフロー防止
+
+        packet->data[count] = { x[i], y[i], z[i] };
+        count++;
+    }
+    
+    if (count == 0) return;
+    
+    //発報時刻を含める
+    m5::rtc_datetime_t rt;
+    memset(&rt, 0, sizeof(rt));
+    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+      rt = M5.Rtc.getDateTime(); 
+      xSemaphoreGive(i2cMutex);
+    }
+    packet->dt[0] = (uint8_t)(rt.date.year / 100);//西暦上2桁
+    packet->dt[1] = (uint8_t)(rt.date.year % 100);//西暦下2桁
+    packet->dt[2] = rt.date.month;
+    packet->dt[3] = rt.date.date;
+    packet->dt[4] = rt.time.hours;
+    packet->dt[5] = rt.time.minutes;
+    packet->dt[6] = rt.time.seconds;
+
+    packet->sequence = sequence;
+
+    last_i = local_current_index;
+    size_t packetSize = 12 + (count * sizeof(AccData));//送信バイト数計算
+    ws.binaryAll((uint8_t*)packet, packetSize);
+}
+
+ShindoStruct get_shindo(float shindo) {
+  if (shindo < 0.5) return {"0",  0xc618, 0x528a};
+  if (shindo < 1.5) return {"1",  0x3a0b, 0x9d78};
+  if (shindo < 2.5) return {"2",  0x0861, 0x5bd5};
+  if (shindo < 3.5) return {"3",  0xc63c, 0x4250};
+  if (shindo < 4.5) return {"4",  0x4a49, 0xdeac};
+  if (shindo < 5.0) return {"5-", 0x2945, 0xe4e0};
+  if (shindo < 5.5) return {"5+", 0x0000, 0xeae2};
+  if (shindo < 6.0) return {"6-", 0xffff, 0xc0c0};
+  if (shindo < 6.5) return {"6+", 0xffff, 0x8002};
+  return {"7", 0xffff, 0xa018};
+}
+
+
+void calc_Filter_const(void){
+  for(int i=0;i<FFT_num;i++){
+    int i_tmp=i;
+    if (i>FFT_num/2){//ナイキスト周波数以降の値は折り返し
+      i_tmp=FFT_num-i;
+    }
+    if(i==0){//直流成分は除去する(後述のFCがZeroDivisionにならないよう、例外処理する)
+      Filter_const[i]=0.0;
+    }
+    else{
+      float freq=i_tmp*SAMPLING_FREQUENCY/(float)FFT_num;
+      float FH=1/sqrt(1+0.694*pow(freq/10,2.0)+0.241*pow(freq/10,4.0)+0.0557*pow(freq/10,6.0)+0.009664*pow(freq/10,8.0)+0.00134*pow(freq/10,10.0)+0.000155*pow(freq/10,12.0));
+      float FL=sqrt(1-exp(-pow(freq/0.5,3.0)));
+      float FC=sqrt(1/freq);
+      Filter_const[i]=FH*FL*FC;
+    }
+  }
+}
+
+void DCRemoval(float *vData, uint16_t samples) {
+  float *p = vData;
+  float *end = vData + samples;
+
+  // 1. 最初の非ゼロ要素までポインタを直接進める（ループ内のif文を排除）
+  while (p < end && *p == 0.0f) {
+    p++;
+  }
+
+  uint16_t valid_samples = end - p;
+  if (valid_samples == 0) return;//データが空（ぜんぶ0）
+
+  //合計計算
+  float *p_sum = p;
+  float mean = 0.0f;
+  while (p_sum < end) {
+    mean += *p_sum++;
+  }
+  
+  mean /= valid_samples;
+
+  while (p < end) {
+    *p++ -= mean;//平均を引く
+  }
+}
+
+
+
+
+
+
+
+
+//加速度をフーリエ変換して、フィルタをかけて、逆変換する関数
+IRAM_ATTR void FFT_IFFT(float *data,float *res) {
+  // 入力データを直接 fft_in に書き込む（コピーとゼロ埋めを同時に実行）
+  for (int i = 0; i < FFT_num; i++) {
+    fft_in[i].r = (i < sample_num) ? data[i] : 0.0f;
+    fft_in[i].i = 0.0f;
+  }
+
+  // 正方向 FFT
+  kiss_fft(fft_cfg, fft_in, fft_out);
+
+  // フィルタ適用（同時にスケーリングは IFFT 後に実施）
+  for (int i = 0; i < FFT_num; i++) {
+    fft_out[i].r *= Filter_const[i];
+    fft_out[i].i *= Filter_const[i];
+  }
+
+  // 逆方向 FFT
+  kiss_fft(ifft_cfg, fft_out, fft_in);
+
+  // IFFT のスケーリング（1/N）
+  for (int i = 0; i < FFT_num; i++) {
+    res[i] = fft_in[i].r * invFFT;
+  }
+}
+
+float calc_shindo(float *data_X,float *data_Y,float *data_Z){
+  FFT_IFFT(data_X,X_tmp);
+  FFT_IFFT(data_Y,Y_tmp);
+  FFT_IFFT(data_Z,Z_tmp);
+
+  //ベクトル合成
+  for (int i = 0; i < FFT_num; i++) {
+    result[i]=X_tmp[i]*X_tmp[i] + Y_tmp[i]*Y_tmp[i] + Z_tmp[i]*Z_tmp[i];//ベクトル合成のsqrt()はあとでやる（計算量削減）
+  }
+
+  int target_index = int(SAMPLING_FREQUENCY * 0.3);//0.3秒目
+  
+  std::nth_element(result, result + target_index, result + FFT_num, std::greater<float>());//降順ソートのかわり
+
+
+  // ターゲット値の取り出しと平方根
+  float target_val = sqrt(result[target_index]);//0.3秒目の1データにのみベクトル合成のsqrt()をやる
+  float shindo = log10(target_val)*2.0f+0.94f;
+  shindo = float(int(round(shindo * 100.0f) / 10.0f))/10.0f;
+
+
+  return shindo;
+}
+
+/*void form_acc_array(float *arr, float *b, int length, int current_i){
+    for (int i = current_i + 1; i < length; i++) {
+        b[i - (current_i + 1)] = arr[i];
+    }
+    for (int i = 0; i <= current_i; i++) {
+        b[i + length - (current_i + 1)] = arr[i];
+    }
+}*/
+
+void form_acc_array(float *arr, float *b, int length, int current_i) {
+    int len1 = length - (current_i + 1);
+    int len2 = current_i + 1;
+    
+    memcpy(b, arr + current_i + 1, len1 * sizeof(float));    
+    memcpy(b + len1, arr, len2 * sizeof(float));
+}

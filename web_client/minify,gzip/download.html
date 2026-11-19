@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang=ja>
+<head>
+<meta charset=UTF-8>
+<meta content="width=device-width,initial-scale=1" name=viewport>
+<meta content=dark name=color-scheme>
+<title>SMS-1地震計 ダウンロード</title>
+<style>body,html{width:100%;height:100%;margin:0;padding:0;background:#363639}*{box-sizing:border-box;accent-color:#CCC}button{border-radius:4px;border:solid 1px #62626c;background:#3f3f42;box-shadow:2px 1px 2px rgba(0,0,0,.3);font-size:15px;padding:.2em .8em;margin:5px 0;transition:.1s}button:hover{background:#454548}button:active{background:#363639;box-shadow:0 0 0 #000}header{text-align:center;padding:20px;margin:0;background:#222225;border-bottom:solid 1px #3f3f42}section{padding:5px}h1{margin:0;font-size:30px}h1 span{display:inline-block;white-space:nowrap}.d_title{font-family:ui-monospace,monospace}.record_item{height:34px;padding:5px 12px;border-radius:4px}.record_item:nth-child(odd){background:#3f3f42}.record_item button{margin:0 3px;height:24px;font-size:12px;padding:4px 7px;float:right}.maxInt{display:inline-block;border:4px;width:33px;border-radius:4px;text-align:center;font-size:14px;line-height:20px;margin:0 5px;border:1px solid rgba(0,0,0,.4)}.cvs_wrap{width:100%;height:150px}dialog{background:#363639;border-radius:5px;box-shadow:3px 3px 6px 2px rgba(0,0,0,.4);border:none;padding:5px;width:80vw;height:80vh}dialog h1{text-align:center;font-weight:400;margin:8px 8px 0 8px;background:#181818;font-size:18px;border-radius:4px;padding:2px}details{margin:0 8px 8px 8px}summary{color:#999;font-size:14px}summary:hover{color:#fff}details div{font-size:14px;border:solid 1px #62626c;border-radius:4px;padding:4px}canvas{width:100%;height:150px;border:solid 1px #3f3f42}.wf_wrap{display:flex;background:#181818;border-radius:4px;padding:3px 3px;margin:8px}#cvs_r_wrap{height:75px;overflow:hidden}#bottom-scale{border-radius:4px;padding:3px 3px;margin:8px;position:sticky;bottom:5px;background:#3f3f42;border:solid 1px #62626c;box-shadow:0 0 5px rgba(0,0,0,.5);text-align:center}#bottom-scale .wf_wrap{margin:0;padding:0;background:0 0}.wf_left{display:flex;width:40px;padding:0 2px;flex-direction:column;justify-content:space-between}.wf_left span{display:inline-block;writing-mode:sideways-rl;text-align:center;line-height:1}.graph_unit{font-size:10px;color:#ccc;margin:0 2px 0 0}.v_max,.v_min,.v_min_r{font-size:10px;text-align:right;color:#ccc}#controls{font-size:14px;padding:4px 0;margin:4px;text-align:left;border-top:solid 1px #62626c;border-bottom:solid 1px #62626c}#controls button{margin:10px 0}.zoom_wrap{display:flex}.zoom_wrap label,.zoom_wrap span{min-width:fit-content}.zoom_wrap input[type=range]{width:100%}#date_scale{display:flex;width:100%;justify-content:space-between}@media screen and (max-width:768px){main{flex-wrap:wrap}}</style>
+</head>
+<body>
+<header>
+<h1><span>SMS-1地震計</span> <span>ダウンロード</span></h1>
+</header>
+<main>
+<section id=items>
+</section>
+<template id=template1>
+<div class=record_item>
+<a href=javascript:void(0) class=d_link>
+<span class=d_title></span>
+<div class=maxInt>?</div>
+</a>
+<button class=d_dl aria-label=このデータを保存 title=このデータを保存>💾</button>
+<button class=d_del aria-label=このデータを削除 title=このデータを削除>🗑️</button>
+</div>
+</template>
+<section>
+<button id=removeAll>データ全削除</button>
+</section>
+<dialog id=waveform_view>
+<h1 id=view_ttl></h1>
+<details>
+<summary>詳細情報</summary>
+<div id=di_detail>
+
+</div></details>
+<div id=graph_wrap>
+<div class=wf_wrap>
+<div class=wf_left>
+<div class=v_max></div><span>NS<div class=graph_unit>[gal]</div></span>
+<div class=v_min></div>
+</div>
+<div class=cvs_wrap><canvas height=200 id=waveform_y width=400></canvas></div>
+</div>
+<div class=wf_wrap>
+<div class=wf_left>
+<div class=v_max></div><span>EW<div class=graph_unit>[gal]</div></span>
+<div class=v_min></div>
+</div>
+<div class=cvs_wrap><canvas height=200 id=waveform_x width=400></canvas></div>
+</div>
+<div class=wf_wrap>
+<div class=wf_left>
+<div class=v_max></div><span>UD<div class=graph_unit>[gal]</div></span>
+<div class=v_min></div>
+</div>
+<div class=cvs_wrap><canvas height=200 id=waveform_z width=400></canvas></div>
+</div>
+<div class=wf_wrap id=wf_r_wrap>
+<div class=wf_left>
+<div class=v_max></div><span>合成<div class=graph_unit>[gal]</div></span>
+<div class=v_min_r>0</div>
+</div>
+<div class=cvs_wrap id=cvs_r_wrap><canvas height=200 id=waveform_res width=400></canvas></div>
+</div>
+<div id=bottom-scale>
+<div class=wf_wrap>
+<div class=wf_left></div>
+<div id=date_scale><span id=date_start></span> <span id=date_range></span> <span id=date_end></span></div>
+</div>
+<div id=controls>
+<div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1> </div>
+<div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.001 value=0></div>
+</div>
+<button id=di_close>閉じる</button>
+</div>
+</div>
+</dialog>
+</main>
+<script>var waveform_to_draw,groupData_to_draw,sampling_freq=100;function loadWindow(){{const e=indexedDB.open("WaveformDatabase",2);e.onupgradeneeded=e=>{const t=e.target.result;if(t.onerror=e=>{console.warn("DB読み込み失敗",e)},!t.objectStoreNames.contains("Store1")){t.createObjectStore("Store1",{keyPath:"uid"}).transaction.oncomplete=function(e){}}},e.onsuccess=e=>{e.target.result.transaction(["Store1"]).objectStore("Store1").getAll().onsuccess=e=>{if(void 0!==e.target.result){const t=e.target.result;if(Array.isArray(t))return void drawItem(t)}console.warn("リスト取得失敗")}}}}function process_groups(e){var t={x:[],y:[],z:[],length:0,startDate:0,endDate:0,maxInt:-99};return e.packets.forEach((function(e){t.x.push(...e.decoded.x),t.y.push(...e.decoded.y),t.z.push(...e.decoded.z),e.int&&!Number.isNaN(e.int)&&(t.maxInt=Math.max(t.maxInt,e.int))})),t.length=t.x.length,t.startDate=e.packets.at(0).decoded.reportDate,t.endDate=e.packets.at(-1).decoded.reportDate,t}function decode_packet(e){let t=new DataView(e);var o=t.getUint8(0),r=100*t.getUint8(1)+t.getUint8(2),a=t.getUint8(3)-1,n=t.getUint8(4),d=t.getUint8(5),c=t.getUint8(6),l=t.getUint8(7);if(a<=12&&n<=31&&d<24&&c<60&&l<60)var i=new Date(r,a,n,d,c,l);var s=t.getUint8(8);const m=new Float32Array(e.slice(12)),u=m.length/3;var g=[],_=[],v=[];for(let e=0;e<u;e++)g.push(m[3*e+0]),_.push(m[3*e+1]),v.push(m[3*e+2]);return{sid:o,reportDate:i,sequence:s,length:u,x:g,y:_,z:v}}var sample_num=0;function drawItem(e){e=e.sort(((e,t)=>e.receiveDate-t.receiveDate));var t=[];e.forEach((function(o,r){o.decoded=decode_packet(o.body),o.prev_uid&&e[r-1]&&o.prev_uid==e[r-1].uid&&o.decoded.uid==e[r-1].decoded.uid?t[t.length-1].packets.push(o):t.push({packets:[o]})})),t.forEach((function(e){e.decoded=process_groups(e)})),document.getElementById("items").innerHTML="";var o="";t.reverse().forEach((function(e){var t=e.decoded.startDate.toLocaleDateString("ja-jp");if(o!=t){var r=document.createElement("h3");r.innerText=t,document.getElementById("items").appendChild(r),o=t}var a=document.getElementById("template1").content.cloneNode(!0),n=e.decoded.length/sampling_freq,d=`${Math.floor(n/60)}:${(n%60).toFixed(1).padStart(4,"0")}`;a.querySelector(".d_title").innerText=`${e.decoded.startDate.toLocaleTimeString("ja-jp")}～(${d})`,a.querySelector(".maxInt").innerText=e.decoded.maxInt.toPrecision(2);var c=shindoColor[shindo_kaikyu(e.decoded.maxInt)];a.querySelector(".maxInt").style.background=c.background,a.querySelector(".maxInt").style.color=c.color,a.querySelector(".d_del").addEventListener("click",(function(){if(confirm("削除しますか？")){{const t=indexedDB.open("WaveformDatabase",2);t.onupgradeneeded=e=>{const t=e.target.result;if(t.onerror=e=>{console.warn("DB読み込み失敗",e)},!t.objectStoreNames.contains("Store1")){t.createObjectStore("Store1",{keyPath:"uid"}).transaction.oncomplete=function(e){}}},t.onsuccess=t=>{const o=t.target.result.transaction(["Store1"],"readwrite").objectStore("Store1");e.packets.forEach((function(e){const t=o.delete(e.uid);t.onsuccess=e=>{console.warn("削除成功")},t.onerror=e=>{console.log("削除失敗 or 削除済")}}))}}loadWindow()}})),a.querySelector(".d_dl").addEventListener("click",(function(){var t=`SMS-1_AutoSaved_${e.decoded.startDate.toLocaleString("ja-jp").replaceAll("/","-").replaceAll(" ","-")}`,o=prompt("保存するファイル名を指定",t);if(o){var r=create_csv(e);this.dataset.key;let t=new Blob([r],{type:"text/csv"}),a=document.createElement("a");a.href=window.URL.createObjectURL(t),a.download=o,a.click()}})),a.querySelector(".d_link").addEventListener("click",(function(){sample_num=e.decoded.x.length,waveform_to_draw={x:DCRemoval(e.decoded.x),y:DCRemoval(e.decoded.y),z:DCRemoval(e.decoded.z),r:[]},groupData_to_draw=e;for(let e=0;e<waveform_to_draw.x.length;e++)waveform_to_draw.r.push(Math.sqrt(waveform_to_draw.x[e]**2+waveform_to_draw.y[e]**2+waveform_to_draw.z[e]**2));document.getElementById("set-h-zoom").value=0,document.getElementById("view_ttl").innerText=`波形ビュー：${e.decoded.startDate.toLocaleTimeString("ja-jp")}～(${d})`;var t=e.packets[0].decoded.sid;document.getElementById("di_detail").innerText=`記録時間：${e.decoded.startDate.toLocaleString("ja-jp")}～${e.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${e.decoded.length}\n最大震度：${e.decoded.maxInt}\nセンサーID：${t}\n直流成分を除去した加速度波形を、負荷軽減のために間引いて表示しています。`;var o=.001;[...waveform_to_draw.x,...waveform_to_draw.y,...waveform_to_draw.z,...waveform_to_draw.r].forEach((function(e){o<Math.abs(e)&&(o=Math.abs(e))})),set_vertical_max(o),draw_graphs(),document.getElementById("waveform_view").showModal()})),document.getElementById("items").appendChild(a)}))}function create_csv(e){try{var t=decode_packet(e.packets.at(0).body).reportDate,o=decode_packet(e.packets.at(-1).body).reportDate,r=`sensor_id:#${decode_packet(e.packets.at(0).body).sid}; sampling_frequency:${sampling_freq}Hz; data_length:${e.decoded.length}; data_start:${t.toLocaleString("ja-jp")}; data_end:${o.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${e.decoded.maxInt};,,\n`;r+="x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";for(let t=0;t<e.decoded.x.length;t++)r+=[e.decoded.x[t].toFixed(3),e.decoded.y[t].toFixed(3),e.decoded.z[t].toFixed(3)].join(",")+"\n";return r}catch(e){return alert("書き出しに失敗しました。"),"書き出しエラー"}}document.getElementById("di_close").addEventListener("click",(function(){document.getElementById("waveform_view").close()})),document.getElementById("removeAll").addEventListener("click",(function(){if(confirm("すべて削除しますか？")){const e=window.indexedDB.deleteDatabase("WaveformDatabase");e.onerror=e=>{console.error("削除エラー")},e.onsuccess=e=>{loadWindow()}}})),window.addEventListener("load",loadWindow);var shindoColor={"?":{background:"rgb(191, 191, 191)",color:"rgb(68, 68, 68)"},0:{background:"rgb(80, 81, 83)",color:"rgb(194, 195, 197)"},1:{background:"rgb(157, 175, 194)",color:"rgb(61, 64, 89)"},2:{background:"rgb(89, 123, 171)",color:"rgb(0, 1, 6)"},3:{background:"rgb(69, 72, 130)",color:"rgb(216, 217, 235)"},4:{background:"rgb(217, 215, 98)",color:"rgb(67, 67, 71)"},"5-":{background:"rgb(224, 157, 0)",color:"rgb(38, 38, 38)"},"5+":{background:"rgb(232, 93, 19)",color:"rgb(0, 0, 0)"},"6-":{background:"rgb(194, 26, 0)",color:"rgb(255, 255, 255)"},"6+":{background:"rgb(128, 0, 21)",color:"rgb(255, 255, 255)"},7:{background:"rgb(165, 0, 194)",color:"rgb(255, 255, 255)"}};function shindo_kaikyu(e){return e?e<.5?"0":e<1.5?"1":e<2.5?"2":e<3.5?"3":e<4.5?"4":e<5?"5-":e<5.5?"5+":e<6?"6-":e<6.5?"6+":6.5<=e?"7":"?":"?"}function draw_graphs(){var e=waveform_to_draw;if(e){var t=Math.round(sample_num*((1-xzoomfactor)*x_scroll)),o=Math.round(sample_num*((1-xzoomfactor)*x_scroll+xzoomfactor)),r=Number(groupData_to_draw.decoded.startDate),a=Number(groupData_to_draw.decoded.endDate),n=r+t/sample_num*(a-r),d=a-(sample_num-o)/sample_num*(a-r);document.getElementById("date_start").innerText=new Date(n).toLocaleTimeString("ja-jp"),document.getElementById("date_range").innerText=`Δt=${Math.round((d-n)/1e3)}s`,document.getElementById("date_end").innerText=new Date(d).toLocaleTimeString("ja-JP"),draw_waveform(e.x,canvas_x,ctx_x),draw_waveform(e.y,canvas_y,ctx_y),draw_waveform(e.z,canvas_z,ctx_z),draw_waveform(e.r,canvas_r,ctx_r)}}const canvas_x=document.getElementById("waveform_x"),canvas_y=document.getElementById("waveform_y"),canvas_z=document.getElementById("waveform_z"),canvas_r=document.getElementById("waveform_res"),ctx_x=canvas_x.getContext("2d"),ctx_y=canvas_y.getContext("2d"),ctx_z=canvas_z.getContext("2d"),ctx_r=canvas_r.getContext("2d");var vertical_max=1,xzoomfactor=1,x_scroll=.5;function draw_waveform(e,t,o){if(e){o.clearRect(0,0,t.width,t.height),drawScale(t,o),o.lineWidth=3,o.lineJoin="round",o.strokeStyle="#FFF",o.beginPath();var r=Math.round(e.length*((1-xzoomfactor)*x_scroll)),a=Math.round(e.length*((1-xzoomfactor)*x_scroll+xzoomfactor)),n=[],d=0;for(let t=r;t<a;t++)n[d]=e[t],d++;if(n.length>2e3){var c=Math.round(n.length/2e3),l=[];for(let e=0;e<n.length;e+=c)l.push(n[e]);n=l}for(let e=0;e<n.length;e++){const r=e/(n.length-1)*t.width,a=(-n[e]/(2*vertical_max)+.5)*t.height;0==e?o.moveTo(r,a):o.lineTo(r,a)}o.stroke()}}function drawScale(e,t){t.lineWidth=2,t.strokeStyle="#3f3f42";var o=Math.round(sample_num*((1-xzoomfactor)*x_scroll)),r=Math.round(sample_num*((1-xzoomfactor)*x_scroll+xzoomfactor)),a=(r-o)/sampling_freq;c=a>240?16:a>120?8:a>60?4:a>15?1:a>7.5?.5:.25;for(let a=o;a<r+1;a++)if(t.lineWidth=a%(10*sampling_freq)==0||c<1&&a%(1*sampling_freq)==0?4:2,a%(c*sampling_freq)==0){var n=(a-o)/(r-o)*e.width;t.beginPath(),t.moveTo(n,0),t.lineTo(n,e.height),t.closePath(),t.stroke()}var d=GetMaxDigit(vertical_max);t.lineWidth=2;var c=d>4?2:1;for(let o=0;o<=d;o+=c){var l=.5*e.height+o/d/2*e.height;t.beginPath(),t.moveTo(0,l),t.lineTo(e.width,l),t.closePath(),t.stroke()}for(let o=0;o<=d;o+=c){l=.5*e.height-o/d/2*e.height;t.beginPath(),t.moveTo(0,l),t.lineTo(e.width,l),t.closePath(),t.stroke()}}function MathCeilToMaxDigit(e){if(0==e)return 0;var t=10**Math.floor(Math.log10(Math.abs(e)));return Math.ceil(e/t)*t}function GetMaxDigit(e){if(0==e)return 0;var t=10**Math.floor(Math.log10(Math.abs(e)));return Math.floor(e/t)}function set_vertical_max(e){vertical_max=Math.max(MathCeilToMaxDigit(e),.001),document.getElementById("set-v-zoom").value=-Math.log10(vertical_max);var t=Number(vertical_max.toPrecision(1));document.querySelectorAll(".v_max").forEach((function(e){e.innerText="+"+t})),document.querySelectorAll(".v_min").forEach((function(e){e.innerText="-"+t}))}function DCRemoval(e){e=Array.from(e);for(var t=0,o=0;o<e.length;o++)if(0!=e[o]){t=o;break}var r=0;for(o=t;o<e.length;o++)r+=e[o];r/=e.length-t;for(o=t;o<e.length;o++)0!==e[o]&&(e[o]-=r);return e}function setVzoom(){set_vertical_max(10**-this.value),draw_graphs()}function setHzoom(){xzoomfactor=Math.max(2/sample_num,1-Number(this.value)),draw_graphs()}document.getElementById("set-v-zoom").addEventListener("input",throttle(setVzoom,50)),document.getElementById("set-v-zoom").addEventListener("change",setVzoom),document.getElementById("set-h-zoom").addEventListener("input",throttle(setHzoom,50)),document.getElementById("set-h-zoom").addEventListener("change",setHzoom);var current_tab="acc";function throttle(e,t){let o=!1;return function(...r){o||(e.apply(this,r),o=!0,setTimeout((()=>o=!1),t))}}document.getElementsByName("tab").forEach((function(e){e.addEventListener("change",(function(){current_tab=this.value,document.getElementById("graph_wrap").style.display="pref"==this.value?"none":"block",document.getElementById("pref_wrap").style.display="pref"==this.value?"block":"none",draw_graphs()}))}));var drag_startX=null,origin_scroll=0;function pointermove(e){if(null!==drag_startX&&1!==xzoomfactor){var t=document.querySelector(".cvs_wrap canvas"),o=e.clientX||e.touches[0].clientX,r=o-drag_startX;(x_scroll=Math.min(1,Math.max(0,origin_scroll-r/t.offsetWidth*1/(1-xzoomfactor)*xzoomfactor)))>1?(x_scroll=1,drag_startX=o):x_scroll<0&&(x_scrol=0,drag_startX=o),draw_graphs()}}document.querySelectorAll(".cvs_wrap canvas").forEach((e=>{e.addEventListener("pointerdown",(e=>{drag_startX=e.clientX,origin_scroll=x_scroll}))})),window.addEventListener("pointerup",(e=>{drag_startX=null})),window.addEventListener("touchmove",pointermove),window.addEventListener("mousemove",pointermove);const resizeObserver=new ResizeObserver((e=>{e.forEach((e=>{const{width:t,height:o}=e.contentRect;var r=window.devicePixelRatio||1;e.target.width=t*r*2,e.target.height=o*r*2,draw_graphs()}))}));document.querySelectorAll("canvas").forEach((function(e){resizeObserver.observe(e)}))</script>
+</body>
+</html>
