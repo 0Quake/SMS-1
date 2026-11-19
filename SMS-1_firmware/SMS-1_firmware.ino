@@ -170,23 +170,11 @@ void TouchTask(void *pvParameters){
       xSemaphoreGive(i2cMutex);
     }
     if (M5.Touch.getCount() > 0) {
-      if(sleeping){
-        if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-          M5.Display.setBrightness(current_brightness);
-          M5.Display.wakeup();
-          xSemaphoreGive(i2cMutex);
-        }
-        sleeping = false;
-      }
+      sleeping = false;
       lastTouchTime = millis();
     }
 
     if (!sleeping && millis() - lastTouchTime > 60000) {
-      if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-        M5.Display.setBrightness(0);
-        M5.Display.sleep();
-        xSemaphoreGive(i2cMutex);
-      }
       sleeping = true;
     }
   }
@@ -292,24 +280,12 @@ void setup() {
     msg[len] = '\0';//データ終わりをマーク
     if (strcmp(msg, "disable_BCalc") == 0) {
       builtin_calc = false;
-
-      canvas.setTextColor(WHITE, 0x2104);
-      canvas.drawRightString("     Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
-      canvas.fillRect(0, 25, 320, 135, 0x31a7);
-
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-      canvas.setTextColor(WHITE, 0x31a7);
-      canvas.setCursor(0, 40);
-      canvas.fillRoundRect(85, 160, 150, 70, 7, 0x31a7);  //下部の震度階級をけす
-      canvas.print("<内部演算 停止中>");
-      canvas.pushSprite(&M5.Display, 0, 0); 
       ws.textAll("BCalc_D");
     } else if(strcmp(msg, "enable_BCalc") == 0) {
       builtin_calc = true;
       ws.textAll("BCalc_E");
     } else if(strncmp(msg, "bri_", 4) == 0) {
       current_brightness = constrain(atoi(msg + 4), 0, 255);
-      if(!sleeping) M5.Display.setBrightness(current_brightness);
     } else if(strncmp(msg, "CALIBTIME",9) == 0 && len == 23){
       int year, month, day, hour, minute, second;
 
@@ -367,6 +343,38 @@ void setup() {
 }
 
 void loop() {
+  static bool applied_sleeping = false;
+  static uint8_t applied_brightness = current_brightness;
+  static bool applied_builtin_calc = true;
+
+  bool target_sleeping = sleeping;
+  uint8_t target_brightness = current_brightness;
+  bool target_builtin_calc = builtin_calc;
+  bool woke_up = false;
+
+  if (target_sleeping != applied_sleeping) {
+    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+      if (target_sleeping) {
+        M5.Display.setBrightness(0);
+        M5.Display.sleep();
+        applied_brightness = 0;
+      } else {
+        M5.Display.setBrightness(target_brightness);
+        M5.Display.wakeup();
+        applied_brightness = target_brightness;
+        woke_up = true;
+      }
+      xSemaphoreGive(i2cMutex);
+      applied_sleeping = target_sleeping;
+    }
+  } else if (!target_sleeping && target_brightness != applied_brightness) {
+    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+      M5.Display.setBrightness(target_brightness);
+      xSemaphoreGive(i2cMutex);
+      applied_brightness = target_brightness;
+    }
+  }
+
   int local_battery = 0;
   if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
     local_battery = M5.Power.getBatteryLevel();
@@ -374,7 +382,7 @@ void loop() {
   }
   BatteryLevel = local_battery;
 
-  if(builtin_calc && !sleeping){
+  if(target_builtin_calc && !target_sleeping){
     int local_current_index;
     uint32_t seq1, seq2;
 
@@ -425,16 +433,33 @@ void loop() {
 
       canvas.drawCentreString(shindo.grade, 185, 175, &fonts::lgfxJapanGothicP_40); // (文字列, x座標, y座標, フォント番号)
     }
+    applied_builtin_calc = true;
+  } else if (!target_builtin_calc && !target_sleeping) {
+    if (applied_builtin_calc || woke_up) {
+      canvas.fillRect(0, 25, 320, 135, 0x31a7);
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+      canvas.setTextColor(WHITE, 0x31a7);
+      canvas.setCursor(0, 40);
+      canvas.fillRoundRect(85, 160, 150, 70, 7, 0x31a7);  //下部の震度階級をけす
+      canvas.print("<内部演算 停止中>");
+      applied_builtin_calc = false;
+    }
   }
 
-  canvas.setTextColor(WHITE, 0x2104);
-  canvas.drawRightString("     Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
-  canvas.pushSprite(&M5.Display, 0, 0); 
+  if (!target_sleeping) {
+    canvas.setTextColor(WHITE, 0x2104);
+    canvas.drawRightString("     Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
+    canvas.pushSprite(&M5.Display, 0, 0);
+  }
 
   // WebSocketのクリーンアップ処理を安全なスレッドコンテキストであるloop内で実行
   ws.cleanupClients();
 
-  delay(600);
+  for (int i = 0; i < 12; i++) {
+    if (sleeping != applied_sleeping) break;
+    if (!sleeping && (current_brightness != applied_brightness || builtin_calc != applied_builtin_calc)) break;
+    delay(50);
+  }
 }
 
 
