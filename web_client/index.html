@@ -899,7 +899,14 @@
             var mmi_table = [null, "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"];
             var mmi_color = [null, ["rgb(80, 81, 83)", "rgb(194, 195, 197)",], ["rgb(157, 175, 194)", "rgb(61, 64, 89)",], ["rgb(89, 123, 171)", "rgb(0, 1, 6)",], ["rgb(69, 72, 130)", "rgb(216, 217, 235)",], ["rgb(217, 215, 98)", "rgb(67, 67, 71)",], ["rgb(224, 157, 0)", "rgb(38, 38, 38)",], ["rgb(232, 93, 19)", "rgb(0, 0, 0)",], ["rgb(194, 26, 0)", "rgb(255, 255, 255)",], ["rgb(128, 0, 21)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",],];
 
-            var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60) ^ 0.524);
+            var pgv60_h = 0;
+            for (let i = 100; i < vel_d.x.length; i++) {
+                var ax = Math.abs(vel_d.x[i]);
+                var ay = Math.abs(vel_d.y[i]);
+                if (ax > pgv60_h) pgv60_h = ax;
+                if (ay > pgv60_h) pgv60_h = ay;
+            }
+            var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60_h) ** 0.524);
             var mmi_index = Math.min(12, Math.max(1, Math.round(estimated_mmi)))
 
             document.getElementById("d_mmi").innerText = `${mmi_table[mmi_index]} (${Math.round(estimated_mmi * 10) / 10})`;
