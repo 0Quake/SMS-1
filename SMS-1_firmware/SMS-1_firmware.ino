@@ -629,7 +629,7 @@ IRAM_ATTR void FFT_IFFT(float *dataR, float *dataI, float *out_sq) {
   dsps_bit_rev_fc32(fft_buf, FFT_num);
 
   // IFFTのスケーリング（1/N）＋ 二乗和を直接蓄積
-  for (int i = 0; i < FFT_num; i++) {
+  for (int i = 0; i < sample_num; i++) {
     float r = fft_buf[2 * i] * invFFT;
     float sq = r * r;
     if (dataI != nullptr) {
@@ -641,13 +641,13 @@ IRAM_ATTR void FFT_IFFT(float *dataR, float *dataI, float *out_sq) {
 }
 
 float calc_shindo(float *data_X,float *data_Y,float *data_Z){
-  memset(result, 0, FFT_num * sizeof(float));
+  memset(result, 0, sample_num * sizeof(float));
   FFT_IFFT(data_X, data_Y, result);
   FFT_IFFT(data_Z, nullptr, result);
 
   int target_index = int(SAMPLING_FREQUENCY * 0.3) - 1;//0.3秒目
-  
-  std::nth_element(result, result + target_index, result + FFT_num, std::greater<float>());//降順ソートのかわり
+
+  std::nth_element(result, result + target_index, result + sample_num, std::greater<float>());//降順ソートのかわり
 
   // ターゲット値の取り出しと平方根
   float target_val = sqrt(result[target_index]);//0.3秒目の1データにのみベクトル合成のsqrt()をやる
