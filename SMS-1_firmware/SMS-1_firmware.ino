@@ -213,7 +213,9 @@ void setup() {
   M5.Display.setTextDatum(0);
 
     // メモリ描画領域の初期設定（スプライト）
-  canvas.createSprite(M5.Display.width(), M5.Display.height());
+  if (!canvas.createSprite(M5.Display.width(), M5.Display.height())) {
+    die("Error: Display Alloc Failed");
+  }
 
   //↓メモリ確保
   x_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
@@ -230,12 +232,20 @@ void setup() {
 
   result = (float*) ps_calloc( FFT_num, sizeof(float) );
   Filter_const = (float*) ps_calloc( FFT_num, sizeof(float) );
+  if (!x_hist0 || !y_hist0 || !z_hist0 ||
+      !x_highpass || !y_highpass || !z_highpass ||
+      !result || !Filter_const) {
+    die("Error: Memory Alloc Failed");
+  }
   //↑メモリ確保
 
   pinMode(1, INPUT_PULLUP);
   pinMode(2, INPUT_PULLUP);
 
   i2cMutex = xSemaphoreCreateMutex();
+  if (!i2cMutex) {
+    die("Error: Mutex Init Failed");
+  }
 
   Wire.begin(2, 1); // I2C通信端子指定(SDA, SCL)
   Wire.setTimeOut(50); // タイムアウト 50ms
@@ -285,12 +295,28 @@ void setup() {
   }
 
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
+    if (!SD.exists("/index.html.gz")) {
+      request->send(404, "text/plain", "404");
+      return;
+    }
     AsyncWebServerResponse *response = request->beginResponse(SD, "/index.html.gz", "text/html");
+    if (!response) {
+      request->send(500, "text/plain", "500");
+      return;
+    }
     response->addHeader("Content-Encoding", "gzip");
     request->send(response);
   });
   server.on("/download.html", HTTP_GET, [](AsyncWebServerRequest *request) {
+    if (!SD.exists("/download.html.gz")) {
+      request->send(404, "text/plain", "404");
+      return;
+    }
     AsyncWebServerResponse *response = request->beginResponse(SD, "/download.html.gz", "text/html");
+    if (!response) {
+      request->send(500, "text/plain", "500");
+      return;
+    }
     response->addHeader("Content-Encoding", "gzip");
     request->send(response);
   });
@@ -305,23 +331,31 @@ void setup() {
     } else if(strcmp(msg, "enable_BCalc") == 0) {
       builtin_calc = true;
       ws.textAll("BCalc_E");
-    } else if(strncmp(msg, "bri_", 4) == 0) {
+    } else if(strncmp(msg, "bri_", 4) == 0 && isdigit((unsigned char)msg[4])) {
       current_brightness = constrain(atoi(msg + 4), 0, 255);
     } else if(strncmp(msg, "CALIBTIME",9) == 0 && len == 23){
       int year, month, day, hour, minute, second;
 
       //頭9文字無視、各変数に代入
-      sscanf(msg + 9, "%4d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &minute, &second);
+      if (sscanf(msg + 9, "%4d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &minute, &second) == 6 &&
+          year >= 2020 && year <= 2099 && month >= 1 && month <= 12 && day >= 1 && day <= 31 &&
+          hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59) {
+        if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+          // RTCに設定
+          M5.Rtc.setDateTime({ { year, month, day, 0 }, { hour, minute, second } });
 
-      if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-        // RTCに設定
-        M5.Rtc.setDateTime({ { year, month, day, 0 }, { hour, minute, second } });
-
-        xSemaphoreGive(i2cMutex);
+          xSemaphoreGive(i2cMutex);
+        }
       }
     } 
   });
   wsHandler.onConnect([](AsyncWebSocket *server, AsyncWebSocketClient *client) {
+    constexpr size_t MAX_WS_CLIENTS = 5;
+    if (server->count() > MAX_WS_CLIENTS) {
+      client->close(1008, "Too many clients");
+      return;
+    }
+
     if(builtin_calc) client->text("BCalc_E");
     else client->text("BCalc_D");
 
@@ -338,7 +372,16 @@ void setup() {
   canvas.setTextColor(WHITE, 0x2104);
   canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
 
-  qrBtn.initButtonUL(&canvas, 185, 172, 110, 45, TFT_WHITE, 0x2104, TFT_WHITE, "QR");
+  qrBtn.initButtonUL(&canvas, 218, 172, 45, 45, 0x62626cU, 0x363639U, 0xccccccU, "QR");
+  qrBtn.setDrawCb([](LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool invert, const char* long_name) {
+    uint32_t fill = invert ? 0x62626cU : 0x363639U;
+    gfx->fillRoundRect(x, y, w, h, 7, fill);
+    gfx->drawRoundRect(x, y, w, h, 7, 0x62626cU);
+    gfx->setTextColor(0xccccccU, fill);
+    gfx->setTextDatum(MC_DATUM);
+    gfx->drawString(long_name ? long_name : "QR", x + w / 2, y + h / 2);
+    gfx->setTextDatum(0);
+  });
 
   xTaskCreatePinnedToCore(
     wsTask,
