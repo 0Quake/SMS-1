@@ -244,20 +244,11 @@ void setup() {
   Wire.setTimeOut(50); // タイムアウト 50ms
   //Wire.setClock(400000); // Wireバスを400kHz(はやい)に
 
-  Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
-  Wire.write(0x28);             // 書き込みレジスタアドレス指定して書き込み
-  Wire.write(0x05);                // データ書き込み（複数の場合はfor文等で連続指定）
-  Wire.endTransmission(true);       // 書き込み完了
-
-  Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
-  Wire.write(0x2D);             // 書き込みレジスタアドレス指定して書き込み
-  Wire.write(0x00);                // データ書き込み（複数の場合はfor文等で連続指定）
-  Wire.endTransmission(true);       // 書き込み完了
-
-  Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
-  Wire.write(0x2C);             // 書き込みレジスタアドレス指定して書き込み
-  Wire.write(0x01);                // データ書き込み（複数の場合はfor文等で連続指定）
-  Wire.endTransmission(true);       // 書き込み完了
+  writeADXL(0x2F, 0x52); // リセット（スタンバイ）
+  delay(2);              //リセット待ち
+  writeADXL(0x28, 0x05); // ODR 125Hz / LPF 31.25Hz
+  writeADXL(0x2C, 0x01); // ±2g レンジ
+  writeADXL(0x2D, 0x00); // 測定開始
 
   SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
   SD.begin(SD_SPI_CS_PIN, SPI, 25000000);
@@ -630,4 +621,11 @@ void form_acc_array(float *arr, float *b, int length, int current_i) {
     
     memcpy(b, arr + current_i + 1, len1 * sizeof(float));    
     memcpy(b + len1, arr, len2 * sizeof(float));
+}
+// ADXL355のレジスタに書き込み
+void writeADXL(uint8_t reg, uint8_t val) {
+  Wire.beginTransmission(0x1D);
+  Wire.write(reg);
+  Wire.write(val);
+  Wire.endTransmission(true);
 }
