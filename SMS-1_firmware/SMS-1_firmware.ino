@@ -125,8 +125,9 @@ void sensorTask(void *pvParameters) {
       write_seq++; // 奇数にする（書き込み中フラグ）
       portEXIT_CRITICAL(&indexMux);
 
-      x_hist0[next_index] = xRaw0 * 0.003831f;//ほんとは / 256.0 * 0.1 * 9.80665
-      y_hist0[next_index] = yRaw0 * -0.003831f;//反転取り付けのためマイナス
+      //-0.003831f = 256.0 * 0.1 * 9.80665
+      x_hist0[next_index] = xRaw0 * -0.003831f;//反転取り付けのためマイナス
+      y_hist0[next_index] = yRaw0 * 0.003831f;
       z_hist0[next_index] = zRaw0 * -0.003831f;//反転取り付けのためマイナス
 
       portENTER_CRITICAL(&indexMux);
