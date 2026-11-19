@@ -1125,7 +1125,7 @@
                     var acc_forInt = get_filterd_r(int_sensor)
                 }
                 var acc_s = acc_forInt.sort((a, b) => (a > b ? -1 : 1));
-                var a = acc_s[0.3 * sampling_freq];
+                var a = acc_s[0.3 * sampling_freq - 1];
                 var Int = 2 * Math.log10(a) + 0.94;
                 Int = Math.floor(((Math.round(Int * 100) / 100) * 10)) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
 
