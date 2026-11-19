@@ -1015,11 +1015,11 @@
 
 
             var pga_t = Math.max(...acc_tw.r.slice(100));//データはじめのスパイクを除外する為１秒分捨てる
-            if (pga_t <= 0.8) return "0";
-            else if (pga_t <= 2.5) return "1";
-            else if (pga_t <= 8.0) return "2";
-            else if (pga_t <= 25) return "3";
-            else if (pga_t <= 80) return "4";
+            if (pga_t < 0.8) return "0";
+            else if (pga_t < 2.5) return "1";
+            else if (pga_t < 8.0) return "2";
+            else if (pga_t < 25) return "3";
+            else if (pga_t < 80) return "4";
             else {
                 var vel_tw = {
                     x: acc2vel(acc_d[sensorID].x, true),
@@ -1037,12 +1037,12 @@
                 }
 
                 var pgv_t = Math.max(...vel_tw.r.slice(100));//データはじめのスパイクを除外する為１秒分捨てる
-                if (pgv_t <= 15) return "4";
-                else if (pgv_t <= 30) return "5-";
-                else if (pgv_t <= 50) return "5+";
-                else if (pgv_t <= 80) return "6-";
-                else if (pgv_t <= 140) return "6+";
-                else if (140 < pgv_t) return "7";
+                if (pgv_t < 15) return "4";
+                else if (pgv_t < 30) return "5-";
+                else if (pgv_t < 50) return "5+";
+                else if (pgv_t < 80) return "6-";
+                else if (pgv_t < 140) return "6+";
+                else if (140 <= pgv_t) return "7";
             }
             return "?";
         }
@@ -1183,14 +1183,16 @@
                 return FH * FL * FC;
             }
         }
-        //10HzLPF 矩形じゃうまくいかんから勝手に作った
+        //10HzLPF (3次バターワース, fc = 10Hz)
         function filterFunc_taiwan(freq) {
-            return 1 / Math.sqrt(1 + (freq ** 3 * 0.003) ** 2);
+            const u = (freq / 10) ** 3;
+            return 1 / Math.sqrt(1 + u * u);
             //矩形　return freq < 10 ? 1 : 0;
         }
-        //0.075HzHPF 矩形じゃうまくいかんから勝手に作った
+        //0.075HzHPF (3次バターワース, fc = 0.075Hz)
         function filterFunc2_taiwan(freq) {
-            return (7000 * freq ^ 3) / Math.sqrt(1 + (freq ^ 3 * 7000) ** 2);
+            const u = (freq / 0.075) ** 3;
+            return u / Math.sqrt(1 + u * u);
             //矩形　return 0.075 < freq ? 1 : 0;
         }
         //自作気象庁近似フィルタ：https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
