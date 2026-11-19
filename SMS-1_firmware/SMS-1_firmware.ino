@@ -505,6 +505,10 @@ void loop() {
       target_led_color = shindo.background;
     }
 
+    if(PGA > 10) {
+      sleeping = false;
+    }
+
     if(builtin_calc) {//上の計算中にフラグが変わった時のために再度分岐
       canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
       canvas.fillRect(0, 25, 320, 215, 0x31a7);
