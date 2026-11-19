@@ -606,11 +606,11 @@ void DCRemoval(float *vData, uint16_t samples) {
 
 
 //加速度をフーリエ変換して、フィルタをかけて、逆変換する関数
-IRAM_ATTR void FFT_IFFT(float *data,float *res) {
+IRAM_ATTR void FFT_IFFT(float *dataR,float *resR,float *dataI,float *resI) {
   // 入力データを直接 fft_in に書き込む（コピーとゼロ埋めを同時に実行）
   for (int i = 0; i < FFT_num; i++) {
-    fft_in[i].r = (i < sample_num) ? data[i] : 0.0f;
-    fft_in[i].i = 0.0f;
+    fft_in[i].r = (i < sample_num                    ) ? dataR[i] : 0.0f;
+    fft_in[i].i = (i < sample_num && dataI != nullptr) ? dataI[i] : 0.0f;
   }
 
   // 正方向 FFT
@@ -627,14 +627,16 @@ IRAM_ATTR void FFT_IFFT(float *data,float *res) {
 
   // IFFT のスケーリング（1/N）
   for (int i = 0; i < FFT_num; i++) {
-    res[i] = fft_in[i].r * invFFT;
+    resR[i] = fft_in[i].r * invFFT;
+    if (resI != nullptr) {
+      resI[i] = fft_in[i].i * invFFT;
+    }
   }
 }
 
 float calc_shindo(float *data_X,float *data_Y,float *data_Z){
-  FFT_IFFT(data_X,X_tmp);
-  FFT_IFFT(data_Y,Y_tmp);
-  FFT_IFFT(data_Z,Z_tmp);
+  FFT_IFFT(data_X,X_tmp,data_Y,Y_tmp);
+  FFT_IFFT(data_Z,Z_tmp,nullptr, nullptr);
 
   //ベクトル合成
   for (int i = 0; i < FFT_num; i++) {
