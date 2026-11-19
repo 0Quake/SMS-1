@@ -499,6 +499,12 @@ void loop() {
 void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
     packet->sensorId = sensorId;
 
+    //クライアントが居ないときはマーカーだけ更新して終了
+    if (ws.count() == 0) {
+      last_i = local_current_index;
+      return;
+    }
+
     int count = 0;
     //前回送信位置から数え上げ、最新データまで
     while(last_i != local_current_index && count < MAX_SEND_SAMPLES){
