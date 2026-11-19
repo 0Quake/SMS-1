@@ -491,12 +491,18 @@ void loop() {
       target_led_color = shindo.background;
     }
 
-    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+
+    if(PGA > 10) {
+      sleeping = false;
+      lastTouchTime = millis();
+    }
+
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
       canvas.fillRect(0, 25, 320, 215, 0x31a7);
       canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
       canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
       canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
-  
+
       canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
       canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
 
