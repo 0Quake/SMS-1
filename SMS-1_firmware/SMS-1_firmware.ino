@@ -46,9 +46,6 @@ float *x_hist0;
 float *y_hist0;
 const float invFFT = 1.0f / FFT_num;
 float *z_hist0;
-float *x_hist1;
-float *y_hist1;
-float *z_hist1;
 
 float *x_highpass;
 float *y_highpass;
@@ -59,7 +56,6 @@ float *Y_tmp;
 float *Z_tmp;
 
 int last_index0 = -1;
-int last_index1 = -1;
 
 int BatteryLevel = 0;
 
@@ -81,7 +77,6 @@ struct WSPacket {
     AccData data[MAX_SEND_SAMPLES];
 };
 WSPacket Packet_Sensor0;
-WSPacket Packet_Sensor1;
 
 struct ShindoStruct {
   const char* grade;
@@ -96,26 +91,19 @@ void sensorTask(void *pvParameters) {
 
 
     byte bs5_0[9];
-    byte bs5_1[9];
   while (true) {
     bool i2cSuccess = false;
-    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(5)) == pdTRUE) {
-      Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
-      Wire.write(0x08);            // 読み取りレジスタアドレス指定して書き込み
-      Wire.endTransmission(true);       // 書き込み完了
-      Wire1.beginTransmission(0x53); // デバイスアドレスを指定して通信開始
-      Wire1.write(0x08);            // 読み取りレジスタアドレス指定して書き込み
-      Wire1.endTransmission(true);       // 書き込み完了
+    Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
+    Wire.write(0x08);             // 読み取りレジスタアドレス指定して書き込み
 
-      Wire.requestFrom(0x1D, 9); // 受信データリクエスト（I2Cアドレスと受信バイト数指定）
-      Wire1.requestFrom(0x53, 9); // 受信データリクエスト（I2Cアドレスと受信バイト数指定）
-      // データ受信（読み取り）
-      for (int i=0; i < 9; i++){
-        bs5_0[i] = Wire.read();
-        bs5_1[i] = Wire1.read();
+    // データ受信（読み取り）
+    if (Wire.endTransmission(true) == 0 ) {// 書き込み完了、ステータス検証
+      if (Wire.requestFrom(0x1D, 9) == 9) { // 受信データリクエスト（I2Cアドレスと受信バイト数指定）、バイト数検証
+        for (int i=0; i < 9; i++){
+          bs5_0[i] = Wire.read();
+        }
+        i2cSuccess = true;
       }
-      xSemaphoreGive(i2cMutex);
-      i2cSuccess = true;
     }
 
     if (i2cSuccess) {
@@ -126,12 +114,6 @@ void sensorTask(void *pvParameters) {
       yRaw0 = (yRaw0 << 12) >> 12;
       zRaw0 = (zRaw0 << 12) >> 12;
 
-      int32_t xRaw1 = ((int32_t)bs5_1[0] << 12) | ((int32_t)bs5_1[1] << 4) | ((int32_t)bs5_1[2] >> 4);
-      int32_t yRaw1 = ((int32_t)bs5_1[3] << 12) | ((int32_t)bs5_1[4] << 4) | ((int32_t)bs5_1[5] >> 4);
-      int32_t zRaw1 = ((int32_t)bs5_1[6] << 12) | ((int32_t)bs5_1[7] << 4) | ((int32_t)bs5_1[8] >> 4);
-      xRaw1 = (xRaw1 << 12) >> 12;
-      yRaw1 = (yRaw1 << 12) >> 12;
-      zRaw1 = (zRaw1 << 12) >> 12;
 
       int next_index;
       portENTER_CRITICAL(&indexMux);
@@ -146,9 +128,6 @@ void sensorTask(void *pvParameters) {
       x_hist0[next_index] = xRaw0 * 0.003831f;//ほんとは / 256.0 * 0.1 * 9.80665
       y_hist0[next_index] = yRaw0 * -0.003831f;//反転取り付けのためマイナス
       z_hist0[next_index] = zRaw0 * -0.003831f;//反転取り付けのためマイナス
-      x_hist1[next_index] = xRaw1 * 0.003831f;
-      y_hist1[next_index] = yRaw1 * -0.003831f;//反転取り付けのためマイナス
-      z_hist1[next_index] = zRaw1 * -0.003831f;//反転取り付けのためマイナス
 
       portENTER_CRITICAL(&indexMux);
       current_index = next_index;
@@ -163,7 +142,6 @@ void sensorTask(void *pvParameters) {
 
 TaskHandle_t wsTaskHandle;
 uint8_t sequence_Sensor0 = 0;
-uint8_t sequence_Sensor1 = 0;
 void wsTask(void *pvParameters){
   const TickType_t xDelay = pdMS_TO_TICKS(600);
 
@@ -176,7 +154,6 @@ void wsTask(void *pvParameters){
     portEXIT_CRITICAL(&indexMux);
 
     send_ws_packet(0, x_hist0, y_hist0, z_hist0, last_index0, &Packet_Sensor0, sequence_Sensor0, local_current_index); 
-    send_ws_packet(1, x_hist1, y_hist1, z_hist1, last_index1, &Packet_Sensor1, sequence_Sensor1, local_current_index); 
   }
 }
 
@@ -240,9 +217,6 @@ void setup() {
   x_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
   y_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
   z_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
-  x_hist1 = (float*) ps_calloc( sample_num, sizeof(float) );
-  y_hist1 = (float*) ps_calloc( sample_num, sizeof(float) );
-  z_hist1 = (float*) ps_calloc( sample_num, sizeof(float) );
 
   x_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
   y_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
@@ -263,8 +237,6 @@ void setup() {
 
   pinMode(1, INPUT_PULLUP);
   pinMode(2, INPUT_PULLUP);
-  pinMode(11, INPUT_PULLUP);
-  pinMode(12, INPUT_PULLUP);
 
   i2cMutex = xSemaphoreCreateMutex();
 
@@ -286,25 +258,6 @@ void setup() {
   Wire.write(0x2C);             // 書き込みレジスタアドレス指定して書き込み
   Wire.write(0x01);                // データ書き込み（複数の場合はfor文等で連続指定）
   Wire.endTransmission(true);       // 書き込み完了
-
-  Wire1.begin(12, 11); // I2C通信端子指定(SDA, SCL)
-  Wire1.setTimeOut(50); // タイムアウト 50ms
-  //Wire1.setClock(400000); // Wireバスを400kHz(はやい)に
-
-  Wire1.beginTransmission(0x53); // デバイスアドレスを指定して通信開始
-  Wire1.write(0x28);             // 書き込みレジスタアドレス指定して書き込み
-  Wire1.write(0x05);                // データ書き込み（複数の場合はfor文等で連続指定）
-  Wire1.endTransmission(true);       // 書き込み完了
-
-  Wire1.beginTransmission(0x53); // デバイスアドレスを指定して通信開始
-  Wire1.write(0x2D);             // 書き込みレジスタアドレス指定して書き込み
-  Wire1.write(0x00);                // データ書き込み（複数の場合はfor文等で連続指定）
-  Wire1.endTransmission(true);       // 書き込み完了
-
-  Wire1.beginTransmission(0x53); // デバイスアドレスを指定して通信開始
-  Wire1.write(0x2C);             // 書き込みレジスタアドレス指定して書き込み
-  Wire1.write(0x01);                // データ書き込み（複数の場合はfor文等で連続指定）
-  Wire1.endTransmission(true);       // 書き込み完了
 
   SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
   SD.begin(SD_SPI_CS_PIN, SPI, 25000000);
