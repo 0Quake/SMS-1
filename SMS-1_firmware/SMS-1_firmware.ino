@@ -31,8 +31,8 @@ const IPAddress subnet(255, 255, 255, 0); //SubnetMask
 const int sample_num = 6000;
 const int FFT_num = 8192;
 const float SAMPLING_FREQUENCY = 100;
-float *fft_buf = NULL;
-float *fft_w   = NULL;
+alignas(16) float fft_buf[FFT_num * 2];
+alignas(16) float fft_w[FFT_num];
 
 float *Filter_const;//FFTした後の値にかけるフィルタ値用の変数(震度計算に特有のフィルタ値)
 float *result;//ベクトル合成後の加速度を格納する変数
@@ -49,10 +49,6 @@ float *z_hist0;
 float *x_highpass;
 float *y_highpass;
 float *z_highpass;
-
-float *X_tmp;
-float *Y_tmp;
-float *Z_tmp;
 
 int last_index0 = -1;
 
@@ -110,8 +106,9 @@ void sensorTask(void *pvParameters) {
       int32_t yRaw0 = ((int32_t)bs5_0[3] << 12) | ((int32_t)bs5_0[4] << 4) | ((int32_t)bs5_0[5] >> 4);
       int32_t zRaw0 = ((int32_t)bs5_0[6] << 12) | ((int32_t)bs5_0[7] << 4) | ((int32_t)bs5_0[8] >> 4);
 
+      xRaw0 = (xRaw0 << 12) >> 12;
+      yRaw0 = (yRaw0 << 12) >> 12;
       zRaw0 = (zRaw0 << 12) >> 12;
-
 
       int next_index;
       portENTER_CRITICAL(&indexMux);
@@ -213,14 +210,10 @@ void setup() {
   x_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
   y_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
   z_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
-
-  X_tmp = (float*) ps_calloc( FFT_num, sizeof(float) );
-  Y_tmp = (float*) ps_calloc( FFT_num, sizeof(float) );
-  Z_tmp = (float*) ps_calloc( FFT_num, sizeof(float) );
   
-  // FFTはアクセス多いので内部SRAMを割り当て
-  alignas(16) float fft_buf[FFT_num * 2];
-  alignas(16) float fft_w[FFT_num];
+  if (dsps_gen_w_r2_fc32(fft_w, FFT_num) != ESP_OK) {
+    die("Error: FFT Init Failed");
+  }
 
   result = (float*) ps_calloc( FFT_num, sizeof(float) );
   Filter_const = (float*) ps_calloc( FFT_num, sizeof(float) );
@@ -613,7 +606,7 @@ void DCRemoval(float *vData, uint16_t samples) {
 
 
 //加速度をフーリエ変換して、フィルタをかけて、逆変換する関数 (ESP-DSP SIMD版)
-IRAM_ATTR void FFT_IFFT(float *dataR,float *resR,float *dataI,float *resI) {
+IRAM_ATTR void FFT_IFFT(float *dataR, float *dataI, float *out_sq) {
   // データ書き込み、虚部空ならゼロ埋め
   for (int i = 0; i < FFT_num; i++) {
     fft_buf[2 * i    ] = (i < sample_num && dataR != nullptr) ? dataR[i] : 0.0f;
@@ -621,7 +614,7 @@ IRAM_ATTR void FFT_IFFT(float *dataR,float *resR,float *dataI,float *resI) {
   }
 
   // FFT
-  dsps_fft2r_fc32(fft_buf, FFT_num, fft_w);
+  dsps_fft2r_fc32_aes3_(fft_buf, FFT_num, fft_w);
   dsps_bit_rev_fc32(fft_buf, FFT_num);
 
   // フィルタ、IFFTのための共役計算
@@ -632,31 +625,29 @@ IRAM_ATTR void FFT_IFFT(float *dataR,float *resR,float *dataI,float *resI) {
   }
 
   // IFFT（共役をFFT）
-  dsps_fft2r_fc32(fft_buf, FFT_num, fft_w);
+  dsps_fft2r_fc32_aes3_(fft_buf, FFT_num, fft_w);
   dsps_bit_rev_fc32(fft_buf, FFT_num);
 
-  // IFFTのスケーリング（1/N）＋ 共役を戻す
+  // IFFTのスケーリング（1/N）＋ 二乗和を直接蓄積
   for (int i = 0; i < FFT_num; i++) {
-    resR[i] =  fft_buf[2 * i] * invFFT;
-    if (resI != nullptr) {
-      resI[i] = -fft_buf[2 * i + 1] * invFFT;
+    float r = fft_buf[2 * i] * invFFT;
+    float sq = r * r;
+    if (dataI != nullptr) {
+      float im = fft_buf[2 * i + 1] * invFFT;
+      sq += im * im;
     }
+    out_sq[i] += sq;//最終x^2+y^2+z^2をするので、入力（結果配列）に実部と虚部の二乗を足す
   }
 }
 
 float calc_shindo(float *data_X,float *data_Y,float *data_Z){
-  FFT_IFFT(data_X,X_tmp,data_Y,Y_tmp);
-  FFT_IFFT(data_Z,Z_tmp,nullptr, nullptr);
-
-  //ベクトル合成
-  for (int i = 0; i < FFT_num; i++) {
-    result[i]=X_tmp[i]*X_tmp[i] + Y_tmp[i]*Y_tmp[i] + Z_tmp[i]*Z_tmp[i];//ベクトル合成のsqrt()はあとでやる（計算量削減）
-  }
+  memset(result, 0, FFT_num * sizeof(float));
+  FFT_IFFT(data_X, data_Y, result);
+  FFT_IFFT(data_Z, nullptr, result);
 
   int target_index = int(SAMPLING_FREQUENCY * 0.3);//0.3秒目
   
   std::nth_element(result, result + target_index, result + FFT_num, std::greater<float>());//降順ソートのかわり
-
 
   // ターゲット値の取り出しと平方根
   float target_val = sqrt(result[target_index]);//0.3秒目の1データにのみベクトル合成のsqrt()をやる
