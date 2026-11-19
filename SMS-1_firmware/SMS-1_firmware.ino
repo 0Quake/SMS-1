@@ -1,4 +1,5 @@
 #include <M5Unified.h>
+#include <utility/led/LED_Strip_Class.hpp>
 #include "esp_dsp.h"
 #include "esp_heap_caps.h"
 #include <SPI.h>
@@ -202,6 +203,22 @@ void setup() {
   cfg.internal_spk = false; // スピーカーを初期化しない
   M5.begin(cfg);
   M5.Power.begin();
+
+  // M5GO Bottom2 RGB LED (GPIO 5, 10個)
+  auto busled = std::make_shared<m5::LedBus_RMT>();
+  auto buscfg = busled->getConfig();
+  buscfg.pin_data = 5;
+  busled->setConfig(buscfg);
+  auto led_strip = std::make_shared<m5::LED_Strip_Class>();
+  auto ledcfg = led_strip->getConfig();
+  ledcfg.led_count = 10;
+  ledcfg.byte_per_led = 3;
+  led_strip->setBus(busled);
+  led_strip->setConfig(ledcfg);
+  M5.Led.setLedInstance(led_strip);
+  M5.Led.begin();
+  M5.Led.setBrightness(40);
+  M5.Led.setAllColor((uint16_t)0);
 
   M5.Display.setBrightness(current_brightness);
   M5.Display.fillScreen(0x31a7);
@@ -445,6 +462,8 @@ void loop() {
   }
   BatteryLevel = local_battery;
 
+  uint16_t target_led_color = 0;
+
   if(target_builtin_calc && !target_sleeping){
     int local_current_index;
     uint32_t seq1, seq2;
@@ -482,6 +501,9 @@ void loop() {
 
     float shindo_n = calc_shindo(x_highpass,y_highpass,z_highpass);
     ShindoStruct shindo = get_shindo(shindo_n);
+    if (shindo_n >= 2.5f) {
+      target_led_color = shindo.background;
+    }
 
     if(builtin_calc) {//上の計算中にフラグが変わった時のために再度分岐
       canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
@@ -493,7 +515,7 @@ void loop() {
       canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
       canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
 
-      canvas.setCursor(24, 195);             // テキスト表示座標(x座標, y座標)
+      canvas.setCursor(24, 194);             // テキスト表示座標(x座標, y座標)
       canvas.print("震度");
       canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
       
@@ -558,6 +580,12 @@ void loop() {
       canvas.print("<内部演算 停止中>");
       applied_builtin_calc = false;
     }
+  }
+
+  static uint16_t applied_led_color = 0;
+  if (target_led_color != applied_led_color) {
+    M5.Led.setAllColor(target_led_color);
+    applied_led_color = target_led_color;
   }
 
   if (!target_sleeping) {
