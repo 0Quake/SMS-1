@@ -454,20 +454,19 @@ void loop() {
 void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
     packet->sensorId = sensorId;
 
-    sequence++;
-
     int count = 0;
     //前回送信位置から数え上げ、最新データまで
-    for (int i = last_i + 1; (i - 1) != local_current_index; i++) {
-        if(i >= sample_num) i = 0;//6000までいったら0にもどる
-        if (count >= MAX_SEND_SAMPLES) break;//オーバーフロー防止
-
-        packet->data[count] = { x[i], y[i], z[i] };
-        count++;
+    while(last_i != local_current_index && count < MAX_SEND_SAMPLES){
+      if(last_i == sample_num - 1) last_i = 0;
+      else last_i += 1;
+      packet->data[count] = { x[last_i], y[last_i], z[last_i] };
+      count++;
     }
-    
+
     if (count == 0) return;
-    
+
+    sequence++;
+
     //発報時刻を含める
     m5::rtc_datetime_t rt;
     memset(&rt, 0, sizeof(rt));
@@ -485,7 +484,6 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
 
     packet->sequence = sequence;
 
-    last_i = local_current_index;
     size_t packetSize = 12 + (count * sizeof(AccData));//送信バイト数計算
     ws.binaryAll((uint8_t*)packet, packetSize);
 }
