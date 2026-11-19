@@ -444,7 +444,7 @@
             _resArr.forEach(function (packet, i) {
                 packet.decoded = decode_packet(packet.body)
 
-                if (packet.prev_uid && _resArr[i - 1] && packet.prev_uid == _resArr[i - 1].uid && packet.decoded.uid == _resArr[i - 1].decoded.uid) {
+                if (packet.prev_uid && _resArr[i - 1] && packet.prev_uid == _resArr[i - 1].uid) {
                     groups[groups.length - 1].packets.push(packet)
                 } else {
                     groups.push({
@@ -550,8 +550,7 @@
                     document.getElementById("set-h-zoom").value = 0;
                     document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleTimeString("ja-jp")}～(${lenStr})`;
 
-                    var sid = group.packets[0].decoded.sid
-                    document.getElementById("di_detail").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n最大震度：${group.decoded.maxInt}\nセンサーID：${sid}\n直流成分を除去した加速度波形を、負荷軽減のために間引いて表示しています。`
+                    document.getElementById("di_detail").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n最大震度：${group.decoded.maxInt}\n直流成分を除去した加速度波形を、負荷軽減のために間引いて表示しています。`
 
                     //グラフの縦軸範囲自動決定
                     var max_amp = 0.001;

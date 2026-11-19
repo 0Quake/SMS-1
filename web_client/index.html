@@ -391,21 +391,6 @@
                 </div>
                 <div>
                     <h3>受信データ</h3>
-                    <div><label>メインセンサー
-                            <select id="main_sensor">
-                                <option value="0" selected>センサー1</option>
-                                <option value="1">センサー2</option>
-                            </select>
-                        </label>
-                        <label>計測震度用センサー
-                            <select id="int_sensor">
-                                <option value="9" selected>併用</option>
-                                <option value="0">センサー1</option>
-                                <option value="1">センサー2</option>
-                            </select>
-                        </label>
-                    </div>
-
                     <button id="pause">受信を一時停止</button><button id="download">CSVデータを保存</button>
                 </div>
                 <div>
@@ -481,8 +466,6 @@
         </section>
     </main>
     <script>
-        var sensorID = 0;
-        var int_sensor = 9;
         var record_threshold = 9;
 
         window.addEventListener("load", function () {
@@ -491,8 +474,8 @@
 
         setInterval(function () {
             document.getElementById("d_time").innerText = new Date().toLocaleTimeString("ja-JP")
-            if (last_repDate[sensorID]) var dt = last_repDate[sensorID]
-            else if (last_recDate[sensorID]) var dt = last_recDate[sensorID]
+            if (last_repDate) var dt = last_repDate
+            else if (last_recDate) var dt = last_recDate
             else return;
             document.getElementById("d_latency").innerText = ((new Date() - dt) / 1000).toFixed(1) + "秒";
         }, 100)
@@ -546,15 +529,6 @@
             setTimeout(function () {
                 alert("時刻を同期しました。")
             }, 300)
-        });
-        document.getElementById("main_sensor").addEventListener("change", function () {
-            sensorID = Number(this.value);
-            update_view();
-        });
-
-        document.getElementById("int_sensor").addEventListener("change", function () {
-            int_sensor = Number(this.value);
-            update_view();
         });
         document.getElementById("brightness_input").addEventListener("change", function () {
             socket.send(`bri_${this.value}`);
@@ -663,64 +637,57 @@
             });
         }
 
-        var last_repDate = [];
+        var last_repDate = null;
         function handleData(data) {
             if (paused) return;
 
-            var decoded_p = decode_packet(event.data)
+            var decoded_p = decode_packet(data)
 
-            var sid = decoded_p.sid;
-
-            last_repDate[sid] = decoded_p.reportDate;
+            last_repDate = decoded_p.reportDate;
 
             var sequence = decoded_p.sequence;
 
-            //float32arrayに（先頭8バイト（センサー識別用とデータ長用）をスキップ）
-            const floatArray = new Float32Array(event.data.slice(12));
+            //float32arrayに（先頭12バイトをスキップ）
+            const floatArray = new Float32Array(data.slice(12));
 
             //データ数を計算
             const length = floatArray.length / 3;
 
-
-
-            if (!packBuff[sid]) packBuff[sid] = [];
-            if (sequence != (last_seq[sid] + 1) % 256 && last_recDate[sid]) {//%256でuint8のオーバーフローを再現
+            if (sequence != (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
                 //データ欠損の際はデータクリア
-                packBuff[sid] = [];
+                packBuff = [];
             }
 
+            last_recDate = new Date();
+            last_seq = sequence;
 
-            last_recDate[sid] = new Date();
-            last_seq[sid] = sequence;
-
-            if (packBuff[sid].length > 0 && packBuff[sid].at(-1).uid) {
-                var prev_uid = packBuff[sid].at(-1).uid;
+            if (packBuff.length > 0 && packBuff.at(-1).uid) {
+                var prev_uid = packBuff.at(-1).uid;
             } else var prev_uid = null;
 
-            packBuff[sid].push({
+            packBuff.push({
                 uid: Number(new Date()) * 1000 + Math.floor(Math.random() * 1000),
                 prev_uid: prev_uid,
                 receiveDate: new Date(),
                 recorded: false,
-                body: event.data,
+                body: data,
                 length: length,
                 int: current_int
             });
 
             var newBuff = [];
 
-
             //ウィンドウ幅を超えるパケットを削除
-            var i = packBuff[sid].length - 1;
+            var i = packBuff.length - 1;
             var sum_length = 0;
             while (i >= 0 && sum_length < sample_num) {
-                sum_length += packBuff[sid][i].length;
-                newBuff.unshift(packBuff[sid][i]);
+                sum_length += packBuff[i].length;
+                newBuff.unshift(packBuff[i]);
                 i--;
             }
-            packBuff[sid] = newBuff;
+            packBuff = newBuff;
 
-            sensor_status(sid, `最終記録 ${last_repDate[sid].getHours()}:${last_repDate[sid].getMinutes()}:${last_repDate[sid].getSeconds()} (データ長:${length})`)
+            sensor_status(`最終記録 ${last_repDate.getHours()}:${last_repDate.getMinutes()}:${last_repDate.getSeconds()} (データ長:${length})`)
 
             update_view();
         }
@@ -729,16 +696,8 @@
             document.getElementById("connection_status").innerText = `${str} (${new Date().getHours()}:${new Date().getMinutes()}:${new Date().getSeconds()}.${Math.floor(new Date().getMilliseconds() / 10)})`;
         }
 
-        var sensor_status_arr = []
-        function sensor_status(sid, status) {
-            sensor_status_arr[sid] = status
-            var status_str = "";
-            sensor_status_arr
-                .sort((a, b) => a.sid - b.sid)
-                .forEach(function (st, sid) {
-                    status_str += `センサー${sid}：${st}\n`
-                });
-            document.getElementById("sensor_status").innerText = status_str;
+        function sensor_status(status) {
+            document.getElementById("sensor_status").innerText = status;
         }
 
 
@@ -796,8 +755,8 @@
 
         var packBuff = [];
 
-        var last_recDate = [];
-        var last_seq = [];
+        var last_recDate = null;
+        var last_seq = null;
 
 
         const canvas_x = document.getElementById("waveform_x");
@@ -810,50 +769,46 @@
         const ctx_r = canvas_r.getContext("2d");
         var vertical_max = 1;
 
-        var acc = [];
-        var acc_d = [];
+        var acc = null;
+        var acc_d = null;
         var vel_d = {};
         function update_view() {
-            acc = [];
-            packBuff.forEach(function (packets, sid) {
-                if (!packets) return;
-                packets.forEach(function (packet) {
+            acc = null;
+            if (packBuff.length > 0) {
+                acc = { x: [], y: [], z: [], r: [] };
+                packBuff.forEach(function (packet) {
                     var data = decode_packet(packet.body);
-                    if (!acc[sid]) acc[sid] = { x: [], y: [], z: [], r: [] };
-                    acc[sid].x.push(...data.x);
-                    acc[sid].y.push(...data.y);
-                    acc[sid].z.push(...data.z);
+                    acc.x.push(...data.x);
+                    acc.y.push(...data.y);
+                    acc.z.push(...data.z);
 
                     for (let i = 0; i < data.x.length; i++) {
-                        acc[sid].r.push(Math.sqrt(data.x[i] ** 2 + data.y[i] ** 2 + data.z[i] ** 2));
+                        acc.r.push(Math.sqrt(data.x[i] ** 2 + data.y[i] ** 2 + data.z[i] ** 2));
                     }
-                })
-            });
-
+                });
+            }
 
             //各軸&合成 加速度DC除去
-            acc_d = [];
-            acc.forEach(function (data, sid) {
-                if (!data) return;
-
-                if (!acc_d[sid]) acc_d[sid] = {}
-                acc_d[sid].x = DCRemoval(data.x);
-                acc_d[sid].y = DCRemoval(data.y);
-                acc_d[sid].z = DCRemoval(data.z);
-
-                acc_d[sid].r = [];
-                for (let i = 0; i < data.x.length; i++) {
-                    acc_d[sid].r.push(Math.sqrt(acc_d[sid].x[i] ** 2 + acc_d[sid].y[i] ** 2 + acc_d[sid].z[i] ** 2));
+            acc_d = null;
+            if (acc) {
+                acc_d = {
+                    x: DCRemoval(acc.x),
+                    y: DCRemoval(acc.y),
+                    z: DCRemoval(acc.z),
+                    r: []
+                };
+                for (let i = 0; i < acc.x.length; i++) {
+                    acc_d.r.push(Math.sqrt(acc_d.x[i] ** 2 + acc_d.y[i] ** 2 + acc_d.z[i] ** 2));
                 }
-            })
+            }
 
             //各軸&合成 速度の計算
-            if (acc_d[sensorID]) {
-                var original_len = acc_d[sensorID].x.length;
+            if (acc_d) {
+                var original_len = acc_d.x.length;
                 vel_d = {
-                    x: DCRemoval(acc2vel(acc_d[sensorID].x)).slice(0, original_len),//積分で伸びるので元の長さに切る
-                    y: DCRemoval(acc2vel(acc_d[sensorID].y)).slice(0, original_len),
-                    z: DCRemoval(acc2vel(acc_d[sensorID].z)).slice(0, original_len),
+                    x: DCRemoval(acc2vel(acc_d.x)).slice(0, original_len),//積分で伸びるので元の長さに切る
+                    y: DCRemoval(acc2vel(acc_d.y)).slice(0, original_len),
+                    z: DCRemoval(acc2vel(acc_d.z)).slice(0, original_len),
                     r: []
                 };
                 for (let i = 0; i < vel_d.x.length; i++) {
@@ -865,12 +820,12 @@
             //各種グラフ描画
             draw_graphs();
 
-            if (last_recDate[sensorID]) update_representative_value();
+            if (last_recDate) update_representative_value();
 
-            if (acc[sensorID]) {
+            if (acc && acc.x.length > 0) {
                 var gauge_max = 5;//deg
-                var xx = Math.asin(Math.max(-1, Math.min(1, acc[sensorID].x.at(-1) / 980.665))) * 180 / Math.PI;
-                var yy = -Math.asin(Math.max(-1, Math.min(1, acc[sensorID].y.at(-1) / 980.665))) * 180 / Math.PI;
+                var xx = Math.asin(Math.max(-1, Math.min(1, acc.x.at(-1) / 980.665))) * 180 / Math.PI;
+                var yy = -Math.asin(Math.max(-1, Math.min(1, acc.y.at(-1) / 980.665))) * 180 / Math.PI;
                 var rr = Math.sqrt(xx ** 2 + yy ** 2);
                 if (rr > gauge_max) {
                     xx = xx / rr * gauge_max;
@@ -887,12 +842,12 @@
             //各種代表値
             var Int = calc_shindo();
             document.getElementById("d_obsint").innerText = Int ? Int.toFixed(1) : "-";
-            var pga10 = Math.max(...acc_d[sensorID].r.slice(-1000));
+            var pga10 = Math.max(...acc_d.r.slice(-1000));
             document.getElementById("d_pga10").innerText = Math.round(pga10 * 100) / 100;
             var pgv10 = Math.max(...vel_d.r.slice(100).slice(-1000));
             document.getElementById("d_pgv10").innerText = Math.round(pgv10 * 100) / 100;
 
-            var pga60 = Math.max(...acc_d[sensorID].r)
+            var pga60 = Math.max(...acc_d.r)
             document.getElementById("d_pga60").innerText = Math.round(pga60 * 100) / 100;
             var pgv60 = Math.max(...vel_d.r.slice(100))
             document.getElementById("d_pgv60").innerText = Math.round(pgv60 * 100) / 100;
@@ -937,15 +892,15 @@
 
         function create_csv() {
             try {
-                var wf = acc[sensorID];
+                var wf = acc;
                 wf.x = wf.x.slice(-6000);
                 wf.y = wf.y.slice(-6000);
                 wf.z = wf.z.slice(-6000);
 
-                var stDate = decode_packet(packBuff[sensorID].at(0).body).reportDate
-                var endDate = decode_packet(packBuff[sensorID].at(-1).body).reportDate
+                var stDate = decode_packet(packBuff.at(0).body).reportDate
+                var endDate = decode_packet(packBuff.at(-1).body).reportDate
 
-                var csv = `sensor_id:#${sensorID}; sampling_frequency:${sampling_freq}Hz; data_length:${wf.x.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:${current_int};MaxIntensity:-;,,\n`;
+                var csv = `sensor_id:#0; sampling_frequency:${sampling_freq}Hz; data_length:${wf.x.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:${current_int};MaxIntensity:-;,,\n`;
                 csv += "x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";
 
                 for (let i = 0; i < wf.x.length; i++) {
@@ -959,7 +914,7 @@
         }
 
         function idb_add() {
-            var dataToRec = packBuff[sensorID].filter(function (p) {
+            var dataToRec = packBuff.filter(function (p) {
                 return !p.recorded
             })
             if (dataToRec.length == 0) return;
@@ -1011,9 +966,9 @@
 
         function calcTWInt() {
             var acc_tw = {
-                x: filter_wave(acc_d[sensorID].x, filterFunc_taiwan),
-                y: filter_wave(acc_d[sensorID].y, filterFunc_taiwan),
-                z: filter_wave(acc_d[sensorID].z, filterFunc_taiwan),
+                x: filter_wave(acc_d.x, filterFunc_taiwan),
+                y: filter_wave(acc_d.y, filterFunc_taiwan),
+                z: filter_wave(acc_d.z, filterFunc_taiwan),
                 r: []
             }
             for (let i = 0; i < acc_tw.x.length; i++) {
@@ -1029,9 +984,9 @@
             else if (pga_t < 80) return "4";
             else {
                 var vel_tw = {
-                    x: acc2vel(acc_d[sensorID].x, true),
-                    y: acc2vel(acc_d[sensorID].y, true),
-                    z: acc2vel(acc_d[sensorID].z, true),
+                    x: acc2vel(acc_d.x, true),
+                    y: acc2vel(acc_d.y, true),
+                    z: acc2vel(acc_d.z, true),
                 }
 
                 vel_tw.x = filter_wave(vel_tw.x, filterFunc2_taiwan);
@@ -1099,39 +1054,17 @@
 
         function calc_shindo() {
             try {
-                function get_filterd_r(sid) {
-                    var acc_f = {
-                        x: filter_wave(acc_d[sid].x, filterFunc_jmaint),
-                        y: filter_wave(acc_d[sid].y, filterFunc_jmaint),
-                        z: filter_wave(acc_d[sid].z, filterFunc_jmaint),
-                        r: []
-                    }
-                    for (let i = 0; i < acc_f.x.length; i++) {
-                        acc_f.r.push(Math.sqrt(acc_f.x[i] ** 2 + acc_f.y[i] ** 2 + acc_f.z[i] ** 2));
-                    }
-                    return acc_f.r;
+                if (!acc_d) return NaN;
+                var acc_f = {
+                    x: filter_wave(acc_d.x, filterFunc_jmaint),
+                    y: filter_wave(acc_d.y, filterFunc_jmaint),
+                    z: filter_wave(acc_d.z, filterFunc_jmaint),
+                    r: []
                 }
-
-
-                if (int_sensor == 9) {
-                    var filterd_r = []
-                    acc_d.forEach(function (a, sid) {
-                        filterd_r.push(get_filterd_r(sid));
-                    })
-                    if (filterd_r.length == 0) return;
-                    var mean_filtered_r = []
-                    for (let i = 0; i < filterd_r[0].length; i++) {
-                        var sum = 0;
-                        for (let a = 0; a < filterd_r.length; a++) {
-                            sum += filterd_r[a][i]
-                        }
-                        mean_filtered_r.push(sum / filterd_r.length);
-                    }
-                    var acc_forInt = mean_filtered_r;
-                } else {
-                    var acc_forInt = get_filterd_r(int_sensor)
+                for (let i = 0; i < acc_f.x.length; i++) {
+                    acc_f.r.push(Math.sqrt(acc_f.x[i] ** 2 + acc_f.y[i] ** 2 + acc_f.z[i] ** 2));
                 }
-                var acc_s = acc_forInt.sort((a, b) => (a > b ? -1 : 1));
+                var acc_s = acc_f.r.sort((a, b) => (a > b ? -1 : 1));
                 var a = acc_s[0.3 * sampling_freq - 1];
                 var Int = 2 * Math.log10(a) + 0.94;
                 Int = Math.floor(((Math.round(Int * 100) / 100) * 10)) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
@@ -1214,9 +1147,9 @@
         function draw_graphs() {
             var waveform;
             if (current_tab == "acc") {
-                waveform = acc_d[sensorID];
+                waveform = acc_d;
             } else if (current_tab == "raw") {
-                waveform = acc[sensorID];
+                waveform = acc;
             } else if (current_tab == "spd") {
                 waveform = vel_d;
             }
@@ -1227,8 +1160,8 @@
             var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
             var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
 
-            var data_start_date = last_repDate[sensorID] - (sample_num / 100 * 1000);
-            var data_end_date = last_repDate[sensorID];
+            var data_start_date = last_repDate - (sample_num / 100 * 1000);
+            var data_end_date = last_repDate;
 
             var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num)
             var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num))
