@@ -246,7 +246,7 @@ void setup() {
   }
 
   writeADXL(0x28, 0x05); // ODR 125Hz / LPF 31.25Hz
-  writeADXL(0x2C, 0x01); // ±2g レンジ
+  writeADXL(0x2C, 0x02); // ±4g レンジ
   writeADXL(0x2D, 0x00); // 測定開始
 
   SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
