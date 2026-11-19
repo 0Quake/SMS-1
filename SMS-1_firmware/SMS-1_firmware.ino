@@ -162,9 +162,8 @@ volatile unsigned long lastTouchTime = 0;
 volatile bool sleeping = false;
 void TouchTask(void *pvParameters){
   lastTouchTime = millis();
-  const TickType_t xDelay = pdMS_TO_TICKS(60);
-  while (true) {//30msごとに
-    vTaskDelay(xDelay);
+  while (true) {
+    vTaskDelay(pdMS_TO_TICKS(sleeping ? 150 : 40));
     if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
       M5.update();
       xSemaphoreGive(i2cMutex);
@@ -234,6 +233,18 @@ void setup() {
 
   writeADXL(0x2F, 0x52); // リセット（スタンバイ）
   delay(2);              //リセット待ち
+
+  Wire.beginTransmission(0x1D);
+  Wire.write(0x00);
+  uint8_t err = Wire.endTransmission(false);
+  uint8_t devId = 0;
+  if (err == 0 && Wire.requestFrom(0x1D, 1) == 1) {
+    devId = Wire.read();
+  }
+  if (devId != 0xAD) {
+    die("Error: Sensor Unavailable");
+  }
+
   writeADXL(0x28, 0x05); // ODR 125Hz / LPF 31.25Hz
   writeADXL(0x2C, 0x01); // ±2g レンジ
   writeADXL(0x2D, 0x00); // 測定開始
@@ -660,4 +671,12 @@ void writeADXL(uint8_t reg, uint8_t val) {
   Wire.write(reg);
   Wire.write(val);
   Wire.endTransmission(true);
+}
+//エラー表示して処理終了
+void die(const char* msg) {
+  M5.Display.fillScreen(BLACK);
+  M5.Display.setTextColor(RED, BLACK);
+  M5.Display.setTextDatum(4);
+  M5.Display.drawCentreString(msg, 160, 110, &fonts::lgfxJapanGothicP_20);
+  while (true) delay(1000);
 }
