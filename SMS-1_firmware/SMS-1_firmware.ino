@@ -20,7 +20,7 @@ AsyncWebServer server(80);
 static AsyncWebSocketMessageHandler wsHandler;
 static AsyncWebSocket ws("/ws", wsHandler.eventHandler());
 
-const char MDNS_NAME[] = "seismometer";   //domain name
+const char MDNS_NAME[] = "sms1";          //domain name
 #define WIFI_SSID "SMS-1 Seismometer AP"  //Wi-Fi SSID
 #define WIFI_PWD "drZ21Y8U9qaT"           //Wi-Fi Password
 const IPAddress ip(192, 168, 4, 1);       //LocalIP
