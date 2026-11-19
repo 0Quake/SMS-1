@@ -269,8 +269,10 @@ void setup() {
   WiFi.softAP(WIFI_SSID, WIFI_PWD);
   WiFi.softAPConfig(ip, ip, subnet); // IPアドレス、ゲートウェイ、サブネットマスクの設定
 
-  while (!MDNS.begin(MDNS_NAME)) {
+  int dns_retry = 0;
+  while (!MDNS.begin(MDNS_NAME) && dns_retry < 10) {
     delay(100);
+    dns_retry++;
   }
 
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -284,8 +286,11 @@ void setup() {
     request->send(response);
   });
   wsHandler.onMessage([](AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
-    String message = (char *)data;
-    if(message == "disable_BCalc"){
+    if (len == 0 || len >= 32) return; // 不正データをはじく
+    char msg[32];
+    memcpy(msg, data, len);
+    msg[len] = '\0';//データ終わりをマーク
+    if (strcmp(msg, "disable_BCalc") == 0) {
       builtin_calc = false;
 
       canvas.setTextColor(WHITE, 0x2104);
@@ -299,20 +304,24 @@ void setup() {
       canvas.print("<内部演算 停止中>");
       canvas.pushSprite(&M5.Display, 0, 0); 
       ws.textAll("BCalc_D");
-    } else if(message == "enable_BCalc") {
+    } else if(strcmp(msg, "enable_BCalc") == 0) {
       builtin_calc = true;
       ws.textAll("BCalc_E");
-    } else if(message.startsWith("bri_")) {
-      current_brightness = message.substring(4).toInt();
+    } else if(strncmp(msg, "bri_", 4) == 0) {
+      current_brightness = constrain(atoi(msg + 4), 0, 255);
       if(!sleeping) M5.Display.setBrightness(current_brightness);
-    } else if(message.startsWith("CALIBTIME") && message.length() == 23){
+    } else if(strncmp(msg, "CALIBTIME",9) == 0 && len == 23){
       int year, month, day, hour, minute, second;
 
       //頭9文字無視、各変数に代入
-      sscanf(message.c_str() + 9, "%4d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &minute, &second);
+      sscanf(msg + 9, "%4d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &minute, &second);
 
-      // RTCに設定
-      M5.Rtc.setDateTime({ { year, month, day, 0 }, { hour, minute, second } });
+      if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+        // RTCに設定
+        M5.Rtc.setDateTime({ { year, month, day, 0 }, { hour, minute, second } });
+
+        xSemaphoreGive(i2cMutex);
+      }
     } 
   });
   wsHandler.onConnect([](AsyncWebSocket *server, AsyncWebSocketClient *client) {
