@@ -124,9 +124,15 @@ void sensorTask(void *pvParameters) {
       portEXIT_CRITICAL(&indexMux);
 
       //-0.003831f = 256.0 * 0.1 * 9.80665
-      x_hist0[next_index] = xRaw0 * -0.003831f;//反転取り付けのためマイナス
-      y_hist0[next_index] = yRaw0 * 0.003831f;
-      z_hist0[next_index] = zRaw0 * -0.003831f;//反転取り付けのためマイナス
+
+      //係数は：重力加速度[gal] / 感度[LSB/g]
+      //±2g: 980.665f / 256000.0f = 0.00383072265f
+      //±4g: 980.665f / 128000.0f = 0.00766144531f
+      //±8g: 980.665f / 64000.0f =0.01532289062f
+
+      x_hist0[next_index] = xRaw0 * -0.007661f;//反転取り付けのためマイナス
+      y_hist0[next_index] = yRaw0 * 0.007661f;
+      z_hist0[next_index] = zRaw0 * -0.007661f;//反転取り付けのためマイナス
 
       portENTER_CRITICAL(&indexMux);
       current_index = next_index;
