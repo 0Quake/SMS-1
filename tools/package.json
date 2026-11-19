@@ -1,0 +1,9 @@
+{
+  "name": "sms1-html-minify-gzip",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "html-minifier-terser": "^7.2.0"
+  }
+}
