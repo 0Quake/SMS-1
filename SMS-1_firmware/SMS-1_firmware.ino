@@ -645,7 +645,7 @@ float calc_shindo(float *data_X,float *data_Y,float *data_Z){
   FFT_IFFT(data_X, data_Y, result);
   FFT_IFFT(data_Z, nullptr, result);
 
-  int target_index = int(SAMPLING_FREQUENCY * 0.3);//0.3秒目
+  int target_index = int(SAMPLING_FREQUENCY * 0.3) - 1;//0.3秒目
   
   std::nth_element(result, result + target_index, result + FFT_num, std::greater<float>());//降順ソートのかわり
 
