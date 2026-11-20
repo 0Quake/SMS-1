@@ -37,7 +37,8 @@ constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操
 
 const int sample_num = 6000;
 const int FFT_num = 8192;
-const float SAMPLING_FREQUENCY = 100;
+constexpr float SAMPLING_FREQUENCY = 100;
+constexpr int WAVE_SAMPLES = (int)SAMPLING_FREQUENCY * 10; // 直近10秒のサンプル数
 alignas(16) float fft_buf[FFT_num * 2];
 alignas(16) float fft_w[FFT_num];
 
@@ -390,7 +391,6 @@ void loop() {
   static uint8_t applied_brightness = current_brightness;
   static bool applied_showing_qr = false;
   static int BatteryLevel = 0;
-  static bool shindo_bypass = false;
 
   bool target_sleeping = sleeping;
   uint8_t target_brightness = current_brightness;
@@ -425,71 +425,36 @@ void loop() {
 
 
   uint16_t target_led_color = 0;
-  if(!target_sleeping){
-    int local_current_index;
-    uint32_t seq1, seq2;
+  if(!target_sleeping) {
+    if (target_showing_qr) {
+      drawMenu();
+    } else {
+      int local_current_index;
+      uint32_t seq1, seq2;
 
-    do {
-      seq1 = write_seq;
+      do {
+        seq1 = write_seq;
 
-      portENTER_CRITICAL(&indexMux);
-      local_current_index = current_index;
-      portEXIT_CRITICAL(&indexMux);
+        portENTER_CRITICAL(&indexMux);
+        local_current_index = current_index;
+        portEXIT_CRITICAL(&indexMux);
 
-      //加速度配列を時刻歴に並び替え
-      form_acc_array(x_hist0, x_highpass, sample_num, local_current_index);
-      form_acc_array(y_hist0, y_highpass, sample_num, local_current_index);
-      form_acc_array(z_hist0, z_highpass, sample_num, local_current_index);
+        //加速度配列を時刻歴に並び替え
+        form_acc_array(x_hist0, x_highpass, sample_num, local_current_index);
+        form_acc_array(y_hist0, y_highpass, sample_num, local_current_index);
+        form_acc_array(z_hist0, z_highpass, sample_num, local_current_index);
 
-      seq2 = write_seq;
-    } while ((seq1 & 1) || (seq1 != seq2));
+        seq2 = write_seq;
+      } while ((seq1 & 1) || (seq1 != seq2));
 
-    //直流成分除去
-    DCRemoval(x_highpass, sample_num);
-    DCRemoval(y_highpass, sample_num);
-    DCRemoval(z_highpass, sample_num);
-    
-    float PGA = 0;
-    float PGA_z = 0;
-    for (int i = sample_num - (SAMPLING_FREQUENCY * 10); i < sample_num; i++) {
-      float GA = x_highpass[i]*x_highpass[i] + y_highpass[i]*y_highpass[i] + z_highpass[i]*z_highpass[i];//ベクトル合成のsqrt()はあとでやる
-      float GA_z = z_highpass[i]*z_highpass[i];
-      if(PGA < GA) { PGA = GA; }
-      if(PGA_z < GA_z) { PGA_z = GA_z; }
-    }
-    PGA = sqrt(PGA);
-    PGA_z = sqrt(PGA_z);
-
-    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-    canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
-    canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
-    canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
-    canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
-
-    //震度の計算（間引く）
-    static float shindo_n = -99.0f;
-    if(!shindo_bypass || (!target_showing_qr && applied_showing_qr)){
-      shindo_n = calc_shindo(x_highpass, y_highpass, z_highpass);
-    }
-    shindo_bypass = !shindo_bypass;
-
-    ShindoStruct shindo = get_shindo(shindo_n);
-    if (shindo_n >= 2.5f) {
-      target_led_color = shindo.background;
+      target_led_color = drawSummary(!target_showing_qr && applied_showing_qr);
     }
 
-    canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
-    canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
-
-    canvas.drawString("震度", 24, 194);
-    canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
-        
-    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-    canvas.setCursor(119, 195);              // テキスト表示座標(x座標, y座標)
-    canvas.printf("(%.1f)", shindo_n);
-
-
-    drawWaveform(z_highpass, PGA_z, "UD");
+    drawTitleBar(BatteryLevel);
+    canvas.pushSprite(&M5.Display, 0, 0);
+    applied_showing_qr = target_showing_qr;
+  } else {
+    applied_showing_qr = false;
   }
 
   static uint16_t applied_led_color = 0;
@@ -498,40 +463,7 @@ void loop() {
     applied_led_color = target_led_color;
   }
 
-  if (!target_sleeping) {
-    if (target_showing_qr) {
-      canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
-
-      // 左 (Wi-Fi, V4, 99x99）
-      canvas.fillRect(22, 50, 120, 120, WHITE);
-      canvas.qrcode("WIFI:T:WPA;S:" + String(WIFI_SSID) + ";P:" + String(WIFI_PWD) + ";;", 32, 60, 99, 4);
-
-      // 右 (URL, V2, 100x100）
-      canvas.fillRect(178, 50, 120, 120, WHITE);
-      canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
-
-      // 真ん中の右矢印
-      canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
-      canvas.drawCentreString("→", 160, 102, &fonts::lgfxJapanGothicP_16);
-
-      // 下部ヒント
-      canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
-      canvas.drawCentreString("画面タップで戻る", 160, 208, &fonts::lgfxJapanGothicP_12);
-    } else {
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-      qrBtn.drawButton();
-    }
-    canvas.setTextColor(WHITE, COLOR_DarkBG);
-    canvas.setTextPadding(80);//桁数変化で左に残るのを防止
-    canvas.drawRightString("Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
-    canvas.setTextPadding(0);
-    canvas.pushSprite(&M5.Display, 0, 0);
-    applied_showing_qr = target_showing_qr;
-  } else {
-    applied_showing_qr = false;
-  }
-
-  // WebSocketのクリーンアップ処理を安全なスレッドコンテキストであるloop内で実行
+  // WebSocketのクリーンアップ
   ws.cleanupClients();
 
   for (int i = 0; i < 5; i++) {
@@ -539,6 +471,92 @@ void loop() {
     if (!sleeping && (current_brightness != applied_brightness || showing_qr != applied_showing_qr)) break;
     delay(50);
   }
+}
+
+void drawTitleBar(int batteryLevel) {
+  canvas.setTextColor(WHITE, COLOR_DarkBG);
+  canvas.setTextPadding(80);//桁数変化で左に残るのを防止
+  canvas.drawRightString("Bat."+String(batteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
+  canvas.setTextPadding(0);
+}
+
+//サマリー画面
+uint16_t drawSummary(bool force_shindo) {
+  static bool shindo_bypass = false;
+
+  //直流成分除去
+  DCRemoval(x_highpass, sample_num);
+  DCRemoval(y_highpass, sample_num);
+  DCRemoval(z_highpass, sample_num);
+      
+  //PGA(3d,UD)計算
+  float PGA   = 0;
+  float PGA_z = 0;
+  for (int i = sample_num - WAVE_SAMPLES; i < sample_num; i++) {
+    float GA   = x_highpass[i]*x_highpass[i] + y_highpass[i]*y_highpass[i] + z_highpass[i]*z_highpass[i];//ベクトル合成のsqrt()はあとでやる
+    float GA_z = z_highpass[i]*z_highpass[i];
+    if(PGA   < GA  ) { PGA   = GA; }
+    if(PGA_z < GA_z) { PGA_z = GA_z; }
+  }
+  PGA   = sqrt(PGA);
+  PGA_z = sqrt(PGA_z);
+
+  //詳細情報
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+  canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
+  canvas.setTextColor(WHITE);
+  canvas.setCursor(10, 130);
+  canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
+
+  //震度の計算（間引く）
+  static float shindo_n = -99.0f;
+  if(!shindo_bypass || force_shindo){
+    shindo_n = calc_shindo(x_highpass, y_highpass, z_highpass);
+  }
+  shindo_bypass = !shindo_bypass;
+
+  ShindoStruct shindo = get_shindo(shindo_n);
+
+  //震度カード
+  canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);
+  canvas.setTextColor(shindo.color);
+
+  canvas.drawString("震度", 24, 194);
+  canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b);
+          
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+  canvas.setCursor(119, 195);
+  canvas.printf("(%.1f)", shindo_n);
+
+  //波形エリア
+  drawWaveform(z_highpass, PGA_z, "UD");
+
+  //操作ボタン類
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+  qrBtn.drawButton();
+
+  return (shindo_n >= 2.5f) ? shindo.background : 0;
+}
+
+//メニュー描画
+void drawMenu() {
+  canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
+
+  // 左 (Wi-Fi, V4, 99x99）
+  canvas.fillRect(22, 50, 120, 120, WHITE);
+  canvas.qrcode("WIFI:T:WPA;S:" + String(WIFI_SSID) + ";P:" + String(WIFI_PWD) + ";;", 32, 60, 99, 4);
+
+  // 右 (URL, V2, 100x100）
+  canvas.fillRect(178, 50, 120, 120, WHITE);
+  canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
+
+  // 真ん中の右矢印
+  canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
+  canvas.drawCentreString("→", 160, 102, &fonts::lgfxJapanGothicP_16);
+
+  // 下部ヒント
+  canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
+  canvas.drawCentreString("画面タップで戻る", 160, 208, &fonts::lgfxJapanGothicP_12);
 }
 
 //波形表示
@@ -563,7 +581,7 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   float scale = max(10.0f, powf(10.0f, ceilf(log10f(Peak))));//対数を切り上げでスケール算出
 
   for (int i = 0; i < 250; i++) {
-    float *p = &waveform[sample_num - (SAMPLING_FREQUENCY * 10) + i * 4];
+    float *p = &waveform[sample_num - WAVE_SAMPLES + i * 4];
     float peak = p[0];
     if (fabsf(p[1]) > fabsf(peak)) peak = p[1];
     if (fabsf(p[2]) > fabsf(peak)) peak = p[2];
@@ -644,12 +662,11 @@ ShindoStruct get_shindo(float shindo) {
   if (shindo < 3.5) return {"3",  0xc63c, 0x4250};
   if (shindo < 4.5) return {"4",  0x4a49, 0xdeac};
   if (shindo < 5.0) return {"5-", 0x2945, 0xe4e0};
-  if (shindo < 5.5) return {"5+", BLACK, 0xeae2};
-  if (shindo < 6.0) return {"6-", WHITE, 0xc0c0};
-  if (shindo < 6.5) return {"6+", WHITE, 0x8002};
+  if (shindo < 5.5) return {"5+", BLACK,  0xeae2};
+  if (shindo < 6.0) return {"6-", WHITE,  0xc0c0};
+  if (shindo < 6.5) return {"6+", WHITE,  0x8002};
   return {"7", WHITE, 0xa018};
 }
-
 
 void calc_Filter_const(void){
   for(int i=0;i<FFT_num;i++){
@@ -700,7 +717,7 @@ void DCRemoval(float *vData, uint16_t samples) {
 }
 
 //加速度をフーリエ変換して、フィルタをかけて、逆変換する関数 (ESP-DSP SIMD版)
-IRAM_ATTR void FFT_IFFT(float *dataR, float *dataI, float *out_sq) {
+IRAM_ATTR void Apply_Filter_FFT(float *dataR, float *dataI, float *out_sq) {
   // データ書き込み、虚部空ならゼロ埋め
   for (int i = 0; i < FFT_num; i++) {
     fft_buf[2 * i    ] = (i < sample_num && dataR != nullptr) ? dataR[i] : 0.0f;
@@ -736,8 +753,8 @@ IRAM_ATTR void FFT_IFFT(float *dataR, float *dataI, float *out_sq) {
 
 float calc_shindo(float *data_X,float *data_Y,float *data_Z){
   memset(result, 0, sample_num * sizeof(float));
-  FFT_IFFT(data_X, data_Y, result);
-  FFT_IFFT(data_Z, nullptr, result);
+  Apply_Filter_FFT(data_X, data_Y, result);
+  Apply_Filter_FFT(data_Z, nullptr, result);
 
   int target_index = int(SAMPLING_FREQUENCY * 0.3) - 1;//0.3秒目
 
