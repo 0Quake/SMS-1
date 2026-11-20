@@ -79,7 +79,9 @@ struct ShindoStruct {
   uint16_t background;
 };
 
-static float z_dc = -99999f;//スリープ解除判定用のUD軸DC成分
+volatile unsigned long lastInteractionTime = 0;
+volatile bool sleeping = false;
+static float z_dc = -99999.0f;//スリープ解除判定用のUD軸DC成分
 TaskHandle_t sensorTaskHandle;
 void sensorTask(void *pvParameters) {
   const TickType_t xFrequency = pdMS_TO_TICKS(10);//10msのtick数を計算
@@ -136,13 +138,13 @@ void sensorTask(void *pvParameters) {
       portEXIT_CRITICAL(&indexMux);
 
       //揺れ検知によるスリープ解除
-      float z_gal = zRaw0 * -0.007661f;
-      if(z_dc == -99999f) z_dc = z_gal;//初回はDC成分を初期化
+      float z_gal = z_hist0[next_index];
+      if(z_dc == -99999.0f) z_dc = z_gal;//初回はDC成分を初期化
       z_dc = z_dc * 0.98f + z_gal * 0.02f;//DC成分の更新
 
       if (sleeping && fabsf(z_gal - z_dc) > 10.0f) {
         sleeping = false;
-        lastTouchTime = millis();
+        lastInteractionTime = millis();
       }
     }
 
@@ -170,11 +172,9 @@ void wsTask(void *pvParameters){
 
 TaskHandle_t touchTaskHandle;
 LGFX_Button qrBtn;
-volatile unsigned long lastTouchTime = 0;
-volatile bool sleeping = false;
 volatile bool showing_qr = false;
 void TouchTask(void *pvParameters){
-  lastTouchTime = millis();
+  lastInteractionTime = millis();
   while (true) {
     vTaskDelay(pdMS_TO_TICKS(sleeping ? 150 : 40));
     if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
@@ -194,10 +194,10 @@ void TouchTask(void *pvParameters){
 
     if (M5.Touch.getCount() > 0) {
       sleeping = false;
-      lastTouchTime = millis();
+      lastInteractionTime = millis();
     }
 
-    if (!sleeping && (long)(millis() - lastTouchTime) > 30000) {
+    if (!sleeping && (long)(millis() - lastInteractionTime) > 30000) {
       sleeping = true;
     }
   }
@@ -503,7 +503,7 @@ void loop() {
 
     if(PGA > 10) {
       sleeping = false;
-      lastTouchTime = millis();
+      lastInteractionTime = millis();
     }
 
     canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
