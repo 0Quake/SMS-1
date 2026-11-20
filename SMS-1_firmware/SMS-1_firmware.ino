@@ -234,11 +234,11 @@ void setup() {
   canvas.setTextColor(WHITE, COLOR_DarkBG);
   canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
 
-  qrBtn.initButtonUL(&canvas, 218, 172, 45, 45, COLOR_GrayText, COLOR_LightBG, COLOR_GrayText, "QR");
+  qrBtn.initButtonUL(&canvas, 10, 160, 63, 70, COLOR_GrayText, COLOR_LightBG, COLOR_GrayText, "QR");
   qrBtn.setDrawCb([](LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool invert, const char* long_name) {
     uint16_t fill = invert ? COLOR_GrayText : COLOR_LightBG;
-    gfx->fillRoundRect(x, y, w, h, 7, fill);
-    gfx->drawRoundRect(x, y, w, h, 7, COLOR_GrayText);
+    gfx->fillRoundRect(x, y, w, h, 4, fill);
+    gfx->drawRoundRect(x, y, w, h, 4, COLOR_GrayText);
     gfx->setTextColor(invert ? COLOR_LightBG : COLOR_GrayText, fill);
     gfx->setTextDatum(MC_DATUM);
     gfx->drawString(long_name ? long_name : "QR", x + w / 2, y + h / 2);
@@ -302,7 +302,7 @@ void loop() {
 
     //メニューまたはサマリーの描画
     if (new_showing_qr) {
-      if(!curr_showing_qr) drawMenu();
+      if(!curr_showing_qr) drawQR();
     } else {
       new_led_color = drawSummary(curr_showing_qr);
     }
@@ -379,14 +379,14 @@ uint16_t drawSummary(bool force_shindo) {
   ShindoStruct shindo = convert_shindo(shindo_n);
 
   //震度カード
-  canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);
+  canvas.fillRoundRect(81, 160, 158, 70, 7, shindo.background);
   canvas.setTextColor(shindo.color);
 
-  canvas.drawString("震度", 24, 194);
-  canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b);
+  canvas.drawString("震度", 95, 194);
+  canvas.drawCentreString(shindo.grade, 160, 175, &fonts::FreeSansBold24pt7b);
           
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-  canvas.setCursor(119, 195);
+  canvas.setCursor(190, 195);
   canvas.printf("(%.1f)", shindo_n);
 
   //波形エリア
@@ -399,8 +399,8 @@ uint16_t drawSummary(bool force_shindo) {
   return (shindo_n >= 2.5f) ? shindo.background : 0;
 }
 
-//メニュー描画の描画
-void drawMenu() {
+//QR画面の描画
+void drawQR() {
   canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
 
   // 左 (Wi-Fi, V4, 99x99）
