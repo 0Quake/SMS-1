@@ -235,13 +235,10 @@ void setup() {
   M5.Display.setBrightness(current_brightness);
   M5.Display.fillScreen(0x31a7);
   M5.Display.setTextColor(WHITE, 0x31a7);
-  M5.Display.setTextSize(1);     
-  M5.Display.setTextDatum(4);
   M5.Display.setTextSize(0.5f);
   M5.Display.drawCentreString("SMS-1 Seismometer", 160, 100, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
   M5.Display.setTextSize(1.0f);
   M5.Display.drawCentreString("Booting...", 160, 138, &fonts::lgfxJapanGothicP_12); // (文字列, x座標, y座標, フォント番号)
-  M5.Display.setTextDatum(0);
 
     // メモリ描画領域の初期設定（スプライト）
   if (!canvas.createSprite(M5.Display.width(), M5.Display.height())) {
@@ -520,8 +517,7 @@ void loop() {
     canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
     canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
 
-    canvas.setCursor(24, 194);             // テキスト表示座標(x座標, y座標)
-    canvas.print("震度");
+    canvas.drawString("震度", 24, 194);
     canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
         
     canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
@@ -550,19 +546,13 @@ void loop() {
       canvas.fillRect(178, 50, 120, 120, 0xffff);
       canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
 
-      canvas.setTextDatum(MC_DATUM);
-
       // 真ん中の右矢印
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
       canvas.setTextColor(0xbdd7, 0x31a7);
-      canvas.drawString("→", 160, 110);
+      canvas.drawCentreString("→", 160, 102, &fonts::lgfxJapanGothicP_16);
 
       // 下部ヒント
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
       canvas.setTextColor(0x9cf3, 0x31a7);
-      canvas.drawString("画面タップで戻る", 160, 214);
-
-      canvas.setTextDatum(0);
+      canvas.drawCentreString("画面タップで戻る", 160, 208, &fonts::lgfxJapanGothicP_12);
     } else {
       canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
       qrBtn.drawButton();
@@ -812,7 +802,6 @@ void writeADXL(uint8_t reg, uint8_t val) {
 void die(const char* msg) {
   M5.Display.fillScreen(BLACK);
   M5.Display.setTextColor(RED, BLACK);
-  M5.Display.setTextDatum(4);
   M5.Display.drawCentreString(msg, 160, 110, &fonts::lgfxJapanGothicP_16);
   while (true) delay(1000);
 }
