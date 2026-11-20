@@ -220,7 +220,7 @@ void setup() {
   strip->setConfig({ .led_count = 10 });
   M5.Led.setLedInstance(strip);
   M5.Led.begin();
-  M5.Led.setBrightness(100);
+  M5.Led.setBrightness(50);
   M5.Led.setAllColor((uint16_t)0);//既に光ってるかもしれないのでリセット
 
   M5.Display.setBrightness(current_brightness);
@@ -420,7 +420,7 @@ void loop() {
     } else {
       target_led_color = drawSummary(!target_showing_qr && applied_showing_qr);
     }
-    
+
     canvas.pushSprite(&M5.Display, 0, 0);
     applied_showing_qr = target_showing_qr;
   } else {
@@ -472,7 +472,7 @@ void drawTitleBar(int batteryLevel) {
 uint16_t drawSummary(bool force_shindo) {
   static bool shindo_bypass = false;
 
-  prepareWaveforms()
+  prepareWaveforms();
       
   //PGA(3d,UD)計算
   float PGA   = 0;
