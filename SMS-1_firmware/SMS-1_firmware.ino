@@ -176,7 +176,7 @@ volatile bool showing_qr = false;
 void TouchTask(void *pvParameters){
   lastInteractionTime = millis();
   while (true) {
-    vTaskDelay(pdMS_TO_TICKS(sleeping ? 150 : 40));
+    vTaskDelay(pdMS_TO_TICKS(sleeping ? 150 : 20));
     if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
       M5.update();
       xSemaphoreGive(i2cMutex);
@@ -425,12 +425,15 @@ void setup() {
   );
 }
 
+int shindo_bypass = false;
 void loop() {
   static bool applied_sleeping = false;
   static uint8_t applied_brightness = current_brightness;
+  static bool applied_showing_qr = false;
 
   bool target_sleeping = sleeping;
   uint8_t target_brightness = current_brightness;
+  bool target_showing_qr = showing_qr;
   
   if (target_sleeping != applied_sleeping) {
     if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
@@ -484,7 +487,7 @@ void loop() {
     DCRemoval(x_highpass,6000);
     DCRemoval(y_highpass,6000);
     DCRemoval(z_highpass,6000);
-
+    
     float PGA = 0;
     float PGA_z = 0;
     for (int i = sample_num - 1000; i < sample_num; i++) {
@@ -496,34 +499,35 @@ void loop() {
     PGA = sqrt(PGA);
     PGA_z = sqrt(PGA_z);
 
-    float shindo_n = calc_shindo(x_highpass,y_highpass,z_highpass);
-    ShindoStruct shindo = get_shindo(shindo_n);
-    if (shindo_n >= 2.5f) {
-      target_led_color = shindo.background;
+    if(!shindo_bypass || (!target_showing_qr && applied_showing_qr)){
+      float shindo_n = calc_shindo(x_highpass,y_highpass,z_highpass);
+      ShindoStruct shindo = get_shindo(shindo_n);
+      if (shindo_n >= 2.5f) {
+        target_led_color = shindo.background;
+      }
+
+      if(PGA > 10) {
+        sleeping = false;
+        lastInteractionTime = millis();
+      }
+
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+      canvas.fillRect(0, 25, 320, 215, 0x31a7);
+      canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
+      canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
+      canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
+
+      canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
+      canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
+
+      canvas.setCursor(24, 194);             // テキスト表示座標(x座標, y座標)
+      canvas.print("震度");
+      canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
+        
+      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+      canvas.setCursor(119, 195);              // テキスト表示座標(x座標, y座標)
+      canvas.printf("(%.1f)", shindo_n);
     }
-
-
-    if(PGA > 10) {
-      sleeping = false;
-      lastInteractionTime = millis();
-    }
-
-    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-    canvas.fillRect(0, 25, 320, 215, 0x31a7);
-    canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
-    canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
-    canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
-
-    canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
-    canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
-
-    canvas.setCursor(24, 194);             // テキスト表示座標(x座標, y座標)
-    canvas.print("震度");
-    canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
-      
-    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-    canvas.setCursor(119, 195);              // テキスト表示座標(x座標, y座標)
-    canvas.printf("(%.1f)", shindo_n);
 
 
     canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);  //Disp:240x320
@@ -573,6 +577,8 @@ void loop() {
     canvas.setTextDatum(0);               // 基準を戻す
   }
 
+  shindo_bypass = !shindo_bypass;//震度の計算を間引く
+
   static uint16_t applied_led_color = 0;
   if (target_led_color != applied_led_color) {
     M5.Led.setAllColor(target_led_color);
@@ -580,7 +586,7 @@ void loop() {
   }
 
   if (!target_sleeping) {
-    if (showing_qr) {
+    if (target_showing_qr) {
       canvas.fillRect(0, 25, 320, 215, 0x31a7);
 
       // 左：Wi-Fi QR（Version 4: 99x99）
@@ -611,14 +617,17 @@ void loop() {
     canvas.setTextColor(WHITE, 0x2104);
     canvas.drawRightString("     Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
     canvas.pushSprite(&M5.Display, 0, 0);
+    applied_showing_qr = target_showing_qr;
+  } else {
+    applied_showing_qr = false;
   }
 
   // WebSocketのクリーンアップ処理を安全なスレッドコンテキストであるloop内で実行
   ws.cleanupClients();
 
-  for (int i = 0; i < 12; i++) {
+  for (int i = 0; i < 5; i++) {
     if (sleeping != applied_sleeping) break;
-    if (!sleeping && current_brightness != applied_brightness) break;
+    if (!sleeping && (current_brightness != applied_brightness || showing_qr != applied_showing_qr)) break;
     delay(50);
   }
 }
