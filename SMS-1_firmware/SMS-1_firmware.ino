@@ -525,9 +525,11 @@ void loop() {
 
 
     canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);  //Disp:240x320
-    //35 75 115
+    //縦範囲：35～中心75～115
+    //横範囲：35～中心160～285
 
-    canvas.setColor(0x39E8);
+    canvas.setColor(0x4208);
+    canvas.drawLine(35, 75, 285, 75);
     for (int i = 0; i <= 10; i++) {
       int x = 35 + i * (250 / 10);
       canvas.drawLine(x, 35+5, x, 115-5);
