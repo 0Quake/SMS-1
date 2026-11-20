@@ -182,8 +182,9 @@ void TouchTask(void *pvParameters){
       xSemaphoreGive(i2cMutex);
     }
     auto t = M5.Touch.getDetail();
-    
-    if (!sleeping) {
+    static bool Ignore_touch = false;
+
+    if (!sleeping && !Ignore_touch) {
       qrBtn.press(t.isPressed() && qrBtn.contains(t.x, t.y));
       if (showing_qr && t.wasPressed()) showing_qr = false; // 表示中にタップで閉じる
       else if (qrBtn.justPressed())     showing_qr = true;  // 通常時にボタンで開く
@@ -193,8 +194,11 @@ void TouchTask(void *pvParameters){
     }
 
     if (M5.Touch.getCount() > 0) {
+      if (sleeping) Ignore_touch = true;
       sleeping = false;
       lastInteractionTime = millis();
+    } else {
+      Ignore_touch = false;
     }
 
     if (!sleeping && (long)(millis() - lastInteractionTime) > 30000) {
