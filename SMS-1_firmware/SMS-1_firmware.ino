@@ -665,8 +665,7 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
     sequence++;
 
     //発報時刻を含める
-    m5::rtc_datetime_t rt;
-    memset(&rt, 0, sizeof(rt));
+    static m5::rtc_datetime_t rt = {};
     if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
       rt = M5.Rtc.getDateTime(); 
       xSemaphoreGive(i2cMutex);
