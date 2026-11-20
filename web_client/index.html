@@ -387,46 +387,35 @@
                     <h3>接続状態</h3>
                     <div id="connection_status">未接続</div>
                     <div id="sensor_status"></div>
-                    <button id="connect">再接続</button>
+                    <button id="connect">再接続</button><button id="disconnect">切断</button>
                 </div>
                 <div>
-                    <h3>受信データ</h3>
-                    <button id="pause">受信を一時停止</button><button id="download">CSVデータを保存</button>
-                </div>
-                <div>
-                    <h3>本体の操作</h3>
+                    <h3>校正</h3>
+                    <div id="calib_wrap">
+                        <h4>水平調整</h4>
+                        <div id="meter_circle">
+                            <svg width="200" height="200" viewBox="0 0 200 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+                                <circle cx="100" cy="100" r="3" fill="#fff" />
+                                <circle cx="100" cy="100" r="10" fill="none" stroke="#62626C" />
+                                <circle cx="100" cy="100" r="20" fill="none" stroke="#62626C" />
+                                <circle cx="100" cy="100" r="30" fill="none" stroke="#62626C" />
+                                <circle cx="100" cy="100" r="40" fill="none" stroke="#62626C" />
+                                <circle cx="100" cy="100" r="50" fill="none" stroke="#62626C" />
+                                <circle cx="100" cy="100" r="60" fill="none" stroke="#62626C" />
+                                <circle cx="100" cy="100" r="70" fill="none" stroke="#62626C" />
+                                <circle cx="100" cy="100" r="80" fill="none" stroke="#62626C" />
+                                <circle cx="100" cy="100" r="90" fill="none" stroke="#62626C" />
+                            </svg>
+                            <div id="bubble"></div>
+                        </div>
+                        <div>目盛1本 = 0.5°<br>現在の傾き : <span id="show_katamuki">-</span>°</div>
+                    </div>
                     <button id="rtc_sync">内部時計の同期</button>
-                    <div>
-                        <label>画面輝度<input type="range" min="0" max="255" value="255" step="1" id="brightness_input"></label>
-                    </div>
                 </div>
                 <div>
-                    <h3>自動記録機能</h3>
-                    <label>
-                        震度<input type="number" id="threshold_input" min="-3" max="99" step="0.1" value="99"> <span></span>
-                        <button id="change_threshold">閾値変更</button>
-                    </label>
-                    <div><a href="./download.html" target="_blank">記録データを管理</a></div>
-                </div>
-                <h3>校正</h3>
-                <div id="calib_wrap">
-                    <h4>水平調整</h4>
-                    <div id="meter_circle">
-                        <svg width="200" height="200" viewBox="0 0 200 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
-                            <circle cx="100" cy="100" r="3" fill="#fff" />
-                            <circle cx="100" cy="100" r="10" fill="none" stroke="#62626C" />
-                            <circle cx="100" cy="100" r="20" fill="none" stroke="#62626C" />
-                            <circle cx="100" cy="100" r="30" fill="none" stroke="#62626C" />
-                            <circle cx="100" cy="100" r="40" fill="none" stroke="#62626C" />
-                            <circle cx="100" cy="100" r="50" fill="none" stroke="#62626C" />
-                            <circle cx="100" cy="100" r="60" fill="none" stroke="#62626C" />
-                            <circle cx="100" cy="100" r="70" fill="none" stroke="#62626C" />
-                            <circle cx="100" cy="100" r="80" fill="none" stroke="#62626C" />
-                            <circle cx="100" cy="100" r="90" fill="none" stroke="#62626C" />
-                        </svg>
-                        <div id="bubble"></div>
-                    </div>
-                    <div>目盛1本 = 0.5°<br>現在の傾き : <span id="show_katamuki">-</span>°</div>
+                    <h3>データ・記録</h3>
+                    <a href="data.html">データ管理</a><br>
+                    <a href="logger.html">データロガー</a>
                 </div>
             </div>
         </section>
@@ -439,22 +428,22 @@
                     <th>計測震度
                     <td><span id=d_obsint>-.-</span>
                 <tr>
-                    <th>PGA(10s)
-                    <td><span id=d_pga10>-</span> gal
+                    <th>PGA<sub>10s</sub>
+                    <td><span id=d_pga10>-</span> cm/s<sup>2</sup>
                 <tr>
-                    <th>PGA(60s)
-                    <td><span id=d_pga60>-</span> gal
+                    <th>PGA<sub>60s</sub>
+                    <td><span id=d_pga60>-</span> cm/s<sup>2</sup>
                 <tr>
-                    <th>PGV(10s)
+                    <th>PGV<sub>10s</sub>
                     <td><span id=d_pgv10>-</span> cm/s
                 <tr>
-                    <th>PGV(60s)
+                    <th>PGV<sub>60s</sub>
                     <td><span id=d_pgv60>-</span> cm/s
                 <tr>
                     <th>推定MMI
                     <td><span id=d_mmi>-</span>
                 <tr>
-                    <th>地震震度分級(台湾)
+                    <th>台湾 地震震度分級
                     <td><span id=d_twInt>-</span>
                 <tr>
                     <th>現在時刻
@@ -466,8 +455,6 @@
         </section>
     </main>
     <script>
-        var record_threshold = 9;
-
         window.addEventListener("load", function () {
             wsConnect();
         })
@@ -497,25 +484,6 @@
 
         document.getElementById("auto-v-max").addEventListener("change", function () {
             document.getElementById("set-v-zoom").disabled = this.checked;
-        })
-        var paused = false;
-        document.getElementById("pause").addEventListener("click", function () {
-            paused = !paused;
-            this.innerText = paused ? "受信を再開" : "受信を一時停止"
-        })
-        document.getElementById("download").addEventListener("click", function () {
-            var dateStr = new Date().toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(":", "-").replaceAll(" ", "-");
-            var fileName = prompt("保存するファイル名を指定", "Seismometer-Data-" + dateStr);
-
-            if (fileName) {
-                var csv = create_csv();
-
-                let blob = new Blob([csv], { type: "text/csv" });
-                let link = document.createElement("a");
-                link.href = window.URL.createObjectURL(blob);
-                link.download = fileName;
-                link.click();
-            }
         });
         document.getElementById("rtc_sync").addEventListener("click", function () {
             var d = new Date();
@@ -529,9 +497,6 @@
             setTimeout(function () {
                 alert("時刻を同期しました。")
             }, 300)
-        });
-        document.getElementById("brightness_input").addEventListener("change", function () {
-            socket.send(`bri_${this.value}`);
         });
 
         function setVzoom() {
@@ -557,8 +522,16 @@
         });
 
         document.getElementById("connect").addEventListener("click", function () {
-            if (socket) socket.close();
+            manual_disconnect = false;
+            if (reconnect_timer) clearTimeout(reconnect_timer);
+            if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
             else wsConnect();
+        });
+        document.getElementById("disconnect").addEventListener("click", function () {
+            manual_disconnect = true;
+            if (reconnect_timer) clearTimeout(reconnect_timer);
+            if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
+            else connection_status("切断");
         });
         var drag_startX = null;
         var origin_scroll = 0;
@@ -604,8 +577,10 @@
 
         var socket;
         var reconnect_timer;
+        var manual_disconnect = false;
         //WebSocket接続
         function wsConnect() {
+            manual_disconnect = false;
             socket = new WebSocket("ws://192.168.4.1:80/ws");
             socket.binaryType = 'arraybuffer';
             connection_status("接続試行中...");
@@ -620,20 +595,15 @@
                 }
                 connection_status("切断");
                 if (reconnect_timer) clearTimeout(reconnect_timer)
-                reconnect_timer = setTimeout(wsConnect, 1000)
+                if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000)
             });
             socket.addEventListener("error", (event) => {
                 connection_status("エラー");
                 if (reconnect_timer) clearTimeout(reconnect_timer)
-                reconnect_timer = setTimeout(wsConnect, 1000)
+                if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000)
             });
             socket.addEventListener("message", (event) => {
-                if (typeof event.data === 'string') {
-                    //テキストの場合
-                    if (event.data.startsWith("Bri_")) {
-                        document.getElementById("brightness_input").value = event.data.split("_")[1];
-                    }
-                } else if (event.data instanceof ArrayBuffer) {
+                if (event.data instanceof ArrayBuffer) {
                     //バイナリの場合
                     handleData(event.data);
                 }
@@ -643,8 +613,6 @@
 
         var last_repDate = null;
         function handleData(data) {
-            if (paused) return;
-
             var decoded_p = decode_packet(data)
 
             last_repDate = decoded_p.reportDate;
@@ -673,7 +641,6 @@
                 uid: Number(new Date()) * 1000 + Math.floor(Math.random() * 1000),
                 prev_uid: prev_uid,
                 receiveDate: new Date(),
-                recorded: false,
                 body: data,
                 length: length,
                 int: current_int
@@ -887,10 +854,6 @@
 
             current_int = Int;
 
-            if (Int >= record_threshold) {
-                idb_add()
-            }
-
         }, 300)
 
 
@@ -916,57 +879,6 @@
                 return "書き出しエラー"
             }
         }
-
-        function idb_add() {
-            var dataToRec = packBuff.filter(function (p) {
-                return !p.recorded
-            })
-            if (dataToRec.length == 0) return;
-
-            const openRequest = indexedDB.open("WaveformDatabase", 2);
-            openRequest.onupgradeneeded = (e) => {
-                const _db = e.target.result;
-                _db.onerror = (e) => {
-                    console.warn("DB読み込み失敗", e);
-                }
-                if (!_db.objectStoreNames.contains("Store1")) {
-                    const objectStore = _db.createObjectStore("Store1", { keyPath: "uid" });
-                    objectStore.transaction.oncomplete = function (_e) {
-                        //console.log("ObjectStore 作成完了");
-                    }
-                }
-            }
-
-            openRequest.onerror = (e) => {
-                console.error(e);
-            }
-
-            openRequest.onsuccess = (_e1) => {
-                const _iDB = _e1.target.result;
-                _iDB.onversionchange = () => {
-                    db.close();
-                    alert("DBが更新されたためクローズした。");
-                };
-
-                addSomeRecord(_iDB);
-            }
-
-            function addSomeRecord(_iDb) {
-                const _objStr = _iDb.transaction(["Store1"], "readwrite").objectStore("Store1");
-
-                dataToRec.forEach(function (_addObj) {
-                    _addObj.recorded = true
-                    const _dbReq = _objStr.add(_addObj);
-                    _dbReq.onsuccess = (_e) => {/* console.log(_e); console.log(`登録成功:${_addObj.uid}`);*/ };
-                    _dbReq.onerror = (_e) => { /*console.log("保存失敗 or 保存済", _e); */ };
-                })
-            }
-        }
-
-        document.getElementById("change_threshold").addEventListener("click", function () {
-            record_threshold = Number(document.getElementById("threshold_input").value)
-        })
-
 
         function calcTWInt() {
             var acc_tw = {

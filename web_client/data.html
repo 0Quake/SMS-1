@@ -5,7 +5,7 @@
     <meta charset=UTF-8>
     <meta content="width=device-width,initial-scale=1" name=viewport>
     <meta content=dark name=color-scheme>
-    <title>SMS-1地震計 ダウンロード</title>
+    <title>SMS-1地震計 データ管理</title>
     <style>
         body,
         html {
@@ -67,14 +67,26 @@
             font-family: ui-monospace, monospace;
         }
 
+        .right_block {
+            float: right;
+        }
+
         .record_item {
             height: 34px;
             padding: 5px 12px;
             border-radius: 4px;
+            outline: solid 0px transparent;
+            transition: 0.1s;
         }
 
-        .record_item:nth-child(odd) {
+        .record_item:nth-child(even) {
             background: #3f3f42;
+        }
+
+        .record_item:hover,
+        .record_item:active,
+        .record_item:focus {
+            outline: solid 2px #666;
         }
 
         .record_item button {
@@ -82,13 +94,12 @@
             height: 24px;
             font-size: 12px;
             padding: 4px 7px;
-            float: right;
         }
 
         .maxInt {
             display: inline-block;
             border: 4px;
-            width: 33px;
+            width: 60px;
             border-radius: 4px;
             text-align: center;
             font-size: 14px;
@@ -108,39 +119,63 @@
             border-radius: 5px;
             box-shadow: 3px 3px 6px 2px rgba(0, 0, 0, .4);
             border: none;
-            padding: 5px;
+            padding: 0;
             width: 80vw;
             height: 80vh;
+            border: solid 1px #666;
         }
 
-        dialog h1 {
+        dialog::backdrop {
+            background-color: rgba(20, 20, 20, 0.6);
+            backdrop-filter: blur(10px);
+        }
+
+        dialog main {
+            padding: 5px;
+        }
+
+        dialog header {
+            position: sticky;
+            top: 0;
+            padding: 0;
             text-align: center;
-            font-weight: normal;
-            margin: 8px 8px 0 8px;
-            background: #181818;
+            background: #222225;
+            color: #CCC;
+            height: 35px;
+            line-height: 35px;
+            border-bottom: solid 1px #666;
+        }
+
+        dialog header h1 {
+            display: inline-block;
             font-size: 18px;
-            border-radius: 4px;
-            padding: 2px;
+            font-weight: normal;
         }
 
-        details {
+        dialog header button {
+            float: right;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            margin: 2.5px;
+            padding: 0;
+            font-size: 20px;
+        }
+
+        #detail {
             margin: 0 8px 8px 8px;
-        }
-
-        summary {
-            color: #999;
-            font-size: 14px;
-        }
-
-        summary:hover {
-            color: #FFF;
-        }
-
-        details div {
             font-size: 14px;
             border: solid 1px #62626C;
             border-radius: 4px;
             padding: 4px;
+        }
+
+        #detail h3 {
+            margin: 0;
+        }
+
+        #detail small {
+            color: #CCC;
         }
 
         canvas {
@@ -253,75 +288,80 @@
 
 <body>
     <header>
-        <h1><span>SMS-1地震計</span> <span>ダウンロード</span></h1>
+        <h1><span>SMS-1地震計</span> <span>データ管理</span></h1>
     </header>
     <main>
-        <section id="items">
-        </section>
-        <template id="template1">
-            <div class="record_item">
-                <a href="javascript:void(0)" class="d_link">
-                    <span class="d_title"></span>
-                    <div class="maxInt">?</div>
-                </a>
-                <button class="d_dl" aria-label="このデータを保存" title="このデータを保存">💾</button>
-                <button class="d_del" aria-label="このデータを削除" title="このデータを削除">🗑️</button>
-            </div>
-        </template>
-
         <section>
             <button id="removeAll">データ全削除</button>
         </section>
 
-        <dialog id="waveform_view">
-            <h1 id="view_ttl"></h1>
-            <details>
-                <summary>詳細情報</summary>
-                <div id="di_detail">
-                    </detail>
-            </details>
-
-            <div id="graph_wrap">
-                <div class=wf_wrap>
-                    <div class=wf_left>
-                        <div class=v_max></div><span>NS<div class="graph_unit">[gal]</div></span>
-                        <div class=v_min></div>
-                    </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_y width=400></canvas></div>
-                </div>
-                <div class=wf_wrap>
-                    <div class=wf_left>
-                        <div class=v_max></div><span>EW<div class="graph_unit">[gal]</div></span>
-                        <div class=v_min></div>
-                    </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_x width=400></canvas></div>
-                </div>
-                <div class=wf_wrap>
-                    <div class=wf_left>
-                        <div class=v_max></div><span>UD<div class="graph_unit">[gal]</div></span>
-                        <div class=v_min></div>
-                    </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_z width=400></canvas></div>
-                </div>
-                <div class=wf_wrap id="wf_r_wrap">
-                    <div class=wf_left>
-                        <div class=v_max></div><span>合成<div class="graph_unit">[gal]</div></span>
-                        <div class=v_min_r>0</div>
-                    </div>
-                    <div class=cvs_wrap id="cvs_r_wrap"><canvas height=200 id=waveform_res width=400></canvas></div>
-                </div>
-                <div id=bottom-scale>
-                    <div class=wf_wrap>
-                        <div class=wf_left></div>
-                        <div id=date_scale><span id=date_start></span> <span id=date_range></span> <span id=date_end></span></div>
-                    </div>
-                    <div id=controls>
-                        <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1> </div>
-                        <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.001 value=0></div>
-                    </div>
-                    <button id="di_close">閉じる</button>
+        <section id="items">
+            データがありません。
+        </section>
+        <template id="template1">
+            <div class="record_item" tabindex="0">
+                <span class="d_title"></span>
+                <div class="maxInt">?</div>
+                <div class="right_block">
+                    <button class="d_dl" aria-label="このデータを保存" title="このデータを保存">💾</button>
+                    <button class="d_del" aria-label="このデータを削除" title="このデータを削除">🗑️</button>
                 </div>
             </div>
+        </template>
+
+        <dialog id="waveform_view">
+            <header>
+                <h1 id="view_ttl"></h1>
+                <button id="di_close" title="閉じる" aria-label="ダイアログを閉じる">×</button>
+            </header>
+
+            <main>
+                <div id="graph_wrap">
+                    <div class=wf_wrap>
+                        <div class=wf_left>
+                            <div class=v_max></div><span>NS<div class="graph_unit">[gal]</div></span>
+                            <div class=v_min></div>
+                        </div>
+                        <div class=cvs_wrap><canvas height=200 id=waveform_y width=400></canvas></div>
+                    </div>
+                    <div class=wf_wrap>
+                        <div class=wf_left>
+                            <div class=v_max></div><span>EW<div class="graph_unit">[gal]</div></span>
+                            <div class=v_min></div>
+                        </div>
+                        <div class=cvs_wrap><canvas height=200 id=waveform_x width=400></canvas></div>
+                    </div>
+                    <div class=wf_wrap>
+                        <div class=wf_left>
+                            <div class=v_max></div><span>UD<div class="graph_unit">[gal]</div></span>
+                            <div class=v_min></div>
+                        </div>
+                        <div class=cvs_wrap><canvas height=200 id=waveform_z width=400></canvas></div>
+                    </div>
+                    <div class=wf_wrap id="wf_r_wrap">
+                        <div class=wf_left>
+                            <div class=v_max></div><span>合成<div class="graph_unit">[gal]</div></span>
+                            <div class=v_min_r>0</div>
+                        </div>
+                        <div class=cvs_wrap id="cvs_r_wrap"><canvas height=200 id=waveform_res width=400></canvas></div>
+                    </div>
+                    <div id=bottom-scale>
+                        <div class=wf_wrap>
+                            <div class=wf_left></div>
+                            <div id=date_scale><span id=date_start></span> <span id=date_range></span> <span id=date_end></span></div>
+                        </div>
+                        <div id=controls>
+                            <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1> </div>
+                            <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.001 value=0></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="detail">
+                    <h3>詳細情報</h3>
+                    <div id="detail_content"></div>
+                    <small>直流成分を除去した加速度波形を、負荷軽減のために間引いて表示しています。震度はデータ長全体をウィンドウとした値です。</small>
+                </div>
+            </main>
         </dialog>
     </main>
     <script>
@@ -475,18 +515,19 @@
                 var clone = template.content.cloneNode(true);
 
                 var len = group.decoded.length / sampling_freq
-                var lenStr = `${Math.floor(len / 60)}:${(len % 60).toFixed(1).padStart(4, '0')}`;
+                var lenStr = `${Math.floor(len / 60)}m${String(Math.round(len % 60)).padStart(2, '0')}s`;
 
                 clone.querySelector(".d_title").innerText = `${group.decoded.startDate.toLocaleTimeString("ja-jp")}～(${lenStr})`
 
-                clone.querySelector(".maxInt").innerText = group.decoded.maxInt.toPrecision(2)
+                clone.querySelector(".maxInt").innerText = `震度${group.decoded.maxInt.toFixed(1)}`;
                 var c = shindoColor[shindo_kaikyu(group.decoded.maxInt)];
                 clone.querySelector(".maxInt").style.background = c.background
                 clone.querySelector(".maxInt").style.color = c.color
 
 
 
-                clone.querySelector(".d_del").addEventListener("click", function () {
+                clone.querySelector(".d_del").addEventListener("click", function (e) {
+                    e.stopPropagation();
                     if (confirm("削除しますか？")) {
                         {
                             const openRequest = indexedDB.open("WaveformDatabase", 2);
@@ -520,7 +561,8 @@
                     }
                 })
 
-                clone.querySelector(".d_dl").addEventListener("click", function () {
+                clone.querySelector(".d_dl").addEventListener("click", function (e) {
+                    e.stopPropagation();
                     var fileName_d = `SMS-1_AutoSaved_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-")}`
                     var fileName = prompt("保存するファイル名を指定", fileName_d);
                     if (fileName) {
@@ -534,7 +576,7 @@
                         link.click();
                     }
                 })
-                clone.querySelector(".d_link").addEventListener("click", function () {
+                clone.querySelector(".record_item").addEventListener("click", function () {
                     sample_num = group.decoded.x.length;
                     waveform_to_draw = {
                         x: DCRemoval(group.decoded.x),
@@ -550,7 +592,7 @@
                     document.getElementById("set-h-zoom").value = 0;
                     document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleTimeString("ja-jp")}～(${lenStr})`;
 
-                    document.getElementById("di_detail").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n最大震度：${group.decoded.maxInt}\n直流成分を除去した加速度波形を、負荷軽減のために間引いて表示しています。`
+                    document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${group.decoded.maxInt}`
 
                     //グラフの縦軸範囲自動決定
                     var max_amp = 0.001;

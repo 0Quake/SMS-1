@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width,initial-scale=1" name="viewport">
+    <meta content="dark" name="color-scheme">
+    <title>SMS-1地震計 データロガー</title>
+    <style>
+        body,
+        html {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: #363639;
+        }
+
+        * {
+            box-sizing: border-box;
+            accent-color: #CCC;
+        }
+
+        button {
+            border-radius: 4px;
+            border: solid 1px #62626c;
+            background: #363639;
+            box-shadow: 2px 1px 2px rgba(0, 0, 0, .3);
+            font-size: 15px;
+            padding: 0 .8em;
+            margin: 5px 5px 5px 0;
+            transition: 0.1s;
+            line-height: 1.5;
+        }
+
+        button:hover {
+            background: #3f3f42;
+        }
+
+        button:active {
+            background: #363639;
+            box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
+        }
+
+        header {
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+            background: #222225;
+            border-bottom: solid 1px #3f3f42;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 30px;
+        }
+
+        h1 span {
+            display: inline-block;
+            white-space: nowrap;
+        }
+
+        h3 {
+            margin: 2em 0 0.5em 0;
+        }
+
+        main {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 20px 16px;
+        }
+
+        table {
+            width: 100%;
+        }
+
+        th {
+            text-align: right;
+            font-size: 17px;
+            padding: .4em 1em .4em .4em;
+            width: 50%;
+        }
+
+        td {
+            font-family: ui-monospace, monospace;
+            width: 50%;
+        }
+
+        td span {
+            display: inline-block;
+            border-radius: 3px;
+            padding: .1em .4em;
+        }
+
+        #shindo_wrap {
+            text-align: center;
+        }
+
+        #shindo {
+            display: inline-block;
+            width: 170px;
+            border-radius: 5px;
+            height: 50px;
+            line-height: 48px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 700;
+            margin: 8px;
+            border: 1px solid rgba(0, 0, 0, .4);
+            background: rgb(191, 191, 191);
+            color: rgb(68, 68, 68);
+        }
+
+        #shindo_val {
+            font-size: 32px;
+            margin-left: 7px;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1><span>SMS-1地震計</span> <span>自動記録ロガー</span></h1>
+    </header>
+    <main>
+        <section>
+            <div id="shindo_wrap">
+                <div id="shindo"><span>震度</span> <span id="shindo_val">?</span></div>
+            </div>
+            <table>
+                <tr>
+                    <th>計測震度</th>
+                    <td><span id="d_obsint">-.-</span></td>
+                </tr>
+                <tr>
+                    <th>現在時刻</th>
+                    <td><span id="d_time">-</span></td>
+                </tr>
+                <tr>
+                    <th>遅延</th>
+                    <td><span id="d_latency">-</span></td>
+                </tr>
+            </table>
+        </section>
+        <section>
+            <div>
+                <h3>接続状態</h3>
+                <div id="connection_status">未接続</div>
+                <div id="sensor_status"></div>
+                <button id="connect">再接続</button><button id="disconnect">切断</button>
+            </div>
+            <div>
+                <h3>自動記録機能</h3>
+                <label>
+                    震度<input type="number" id="threshold_input" min="-3" max="99" step="0.1" value="99"> <span></span>
+                    <button id="change_threshold">閾値変更</button>
+                </label>
+                <div><a href="./data.html" target="_blank">記録データを管理</a></div>
+            </div>
+        </section>
+    </main>
+    <script>
+        var record_threshold = 9;
+
+        window.addEventListener("load", function () {
+            wsConnect();
+        })
+
+        setInterval(function () {
+            document.getElementById("d_time").innerText = new Date().toLocaleTimeString("ja-JP")
+            if (last_repDate) var dt = last_repDate
+            else if (last_recDate) var dt = last_recDate
+            else return;
+            document.getElementById("d_latency").innerText = ((new Date() - dt) / 1000).toFixed(1) + "秒";
+        }, 100)
+
+        document.getElementById("connect").addEventListener("click", function () {
+            manual_disconnect = false;
+            if (reconnect_timer) clearTimeout(reconnect_timer);
+            if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
+            else wsConnect();
+        });
+        document.getElementById("disconnect").addEventListener("click", function () {
+            manual_disconnect = true;
+            if (reconnect_timer) clearTimeout(reconnect_timer);
+            if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
+            else connection_status("切断");
+        });
+
+        var socket;
+        var reconnect_timer;
+        var manual_disconnect = false;
+        //WebSocket接続
+        function wsConnect() {
+            manual_disconnect = false;
+            socket = new WebSocket("ws://192.168.4.1:80/ws");
+            socket.binaryType = 'arraybuffer';
+            connection_status("接続試行中...");
+
+            socket.addEventListener("open", (event) => {
+                connection_status("接続確立");
+            });
+            socket.addEventListener("close", (event) => {
+                if (event.code === 1008) {
+                    connection_status("接続数上限");
+                    return alert("同時接続数制限に達しました。他の端末を切断してください。\n自動的に再接続を試行します。");
+                }
+                connection_status("切断");
+                if (reconnect_timer) clearTimeout(reconnect_timer)
+                if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000)
+            });
+            socket.addEventListener("error", (event) => {
+                connection_status("エラー");
+                if (reconnect_timer) clearTimeout(reconnect_timer)
+                if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000)
+            });
+            socket.addEventListener("message", (event) => {
+                if (event.data instanceof ArrayBuffer) {
+                    //バイナリの場合
+                    handleData(event.data);
+                }
+                connection_status("受信中");
+            });
+        }
+
+        var last_repDate = null;
+        function handleData(data) {
+
+            var decoded_p = decode_packet(data)
+
+            last_repDate = decoded_p.reportDate;
+
+            var sequence = decoded_p.sequence;
+
+            //float32arrayに（先頭12バイトをスキップ）
+            const floatArray = new Float32Array(data.slice(12));
+
+            //データ数を計算
+            const length = floatArray.length / 3;
+
+            if (sequence != (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
+                //データ欠損の際はデータクリア
+                packBuff = [];
+            }
+
+            last_recDate = new Date();
+            last_seq = sequence;
+
+            if (packBuff.length > 0 && packBuff.at(-1).uid) {
+                var prev_uid = packBuff.at(-1).uid;
+            } else var prev_uid = null;
+
+            packBuff.push({
+                uid: Number(new Date()) * 1000 + Math.floor(Math.random() * 1000),
+                prev_uid: prev_uid,
+                receiveDate: new Date(),
+                recorded: false,
+                body: data,
+                length: length,
+                int: current_int
+            });
+
+            var newBuff = [];
+
+            //ウィンドウ幅を超えるパケットを削除
+            var i = packBuff.length - 1;
+            var sum_length = 0;
+            while (i >= 0 && sum_length < sample_num) {
+                sum_length += packBuff[i].length;
+                newBuff.unshift(packBuff[i]);
+                i--;
+            }
+            packBuff = newBuff;
+
+            sensor_status(`最終記録 ${last_repDate.getHours()}:${last_repDate.getMinutes()}:${last_repDate.getSeconds()} (データ長:${length})`)
+
+            update_view();
+        }
+
+        function connection_status(str) {
+            document.getElementById("connection_status").innerText = `${str} (${new Date().getHours()}:${new Date().getMinutes()}:${new Date().getSeconds()}.${Math.floor(new Date().getMilliseconds() / 10)})`;
+        }
+
+        function sensor_status(status) {
+            document.getElementById("sensor_status").innerText = status;
+        }
+
+        function decode_packet(packet) {
+            let view = new DataView(packet);
+
+            // 0バイト目から uint8 として読み込む
+            var sid = view.getUint8(0);
+            var year = view.getUint8(1) * 100 + view.getUint8(2);
+            var month = view.getUint8(3) - 1;
+            var day = view.getUint8(4);
+            var hour = view.getUint8(5);
+            var minute = view.getUint8(6);
+            var second = view.getUint8(7);
+
+            if (month <= 12 && day <= 31 && hour < 24 && minute < 60 && second < 60) {
+                var reportDate = new Date(year, month, day, hour, minute, second);
+            } else {
+                var reportDate = new Date();
+            }
+
+            var sequence = view.getUint8(8);
+
+            //float32arrayに（先頭12バイト（センサー識別用とデータ長用）をスキップ）
+            const floatArray = new Float32Array(packet, 12);
+
+            //データ数を計算
+            const length = floatArray.length / 3;
+
+            var x = [];
+            var y = [];
+            var z = [];
+
+            for (let i = 0; i < length; i++) {
+                x.push(floatArray[i * 3 + 0]);
+                y.push(floatArray[i * 3 + 1]);
+                z.push(floatArray[i * 3 + 2]);
+            }
+
+            return {
+                sid: sid,
+                reportDate: reportDate,
+                sequence: sequence,
+                length: length,
+                x: x,
+                y: y,
+                z: z
+            }
+        }
+
+        var sampling_freq = 100;
+        var sample_num = 6000;
+        var FFT_num = 8192;
+
+        var packBuff = [];
+
+        var last_recDate = null;
+        var last_seq = null;
+
+        var acc = null;
+        var acc_d = null;
+        function update_view() {
+            acc = null;
+            if (packBuff.length > 0) {
+                acc = { x: [], y: [], z: [] };
+                packBuff.forEach(function (packet) {
+                    var data = decode_packet(packet.body);
+                    acc.x.push(...data.x);
+                    acc.y.push(...data.y);
+                    acc.z.push(...data.z);
+                });
+            }
+
+            //各軸 加速度DC除去
+            acc_d = null;
+            if (acc) {
+                acc_d = {
+                    x: DCRemoval(acc.x),
+                    y: DCRemoval(acc.y),
+                    z: DCRemoval(acc.z)
+                };
+            }
+
+            if (last_recDate) update_representative_value();
+        }
+
+        var current_int = -999;
+        var update_representative_value = throttle(function () {
+            var Int = calc_shindo();
+            document.getElementById("d_obsint").innerText = Int ? Int.toFixed(1) : "-";
+
+            //JMA震度計算
+            var kaikyu = shindo_kaikyu(Int);
+            document.getElementById("shindo_val").innerText = kaikyu
+            document.getElementById("shindo").style.background = shindoColor[kaikyu].background;
+            document.getElementById("shindo").style.color = shindoColor[kaikyu].color;
+
+            current_int = Int;
+
+            if (Int >= record_threshold) {
+                idb_add()
+            }
+        }, 300)
+
+        function idb_add() {
+            var dataToRec = packBuff.filter(function (p) {
+                return !p.recorded
+            })
+            if (dataToRec.length == 0) return;
+
+            const openRequest = indexedDB.open("WaveformDatabase", 2);
+            openRequest.onupgradeneeded = (e) => {
+                const _db = e.target.result;
+                _db.onerror = (e) => {
+                    console.warn("DB読み込み失敗", e);
+                }
+                if (!_db.objectStoreNames.contains("Store1")) {
+                    const objectStore = _db.createObjectStore("Store1", { keyPath: "uid" });
+                    objectStore.transaction.oncomplete = function (_e) {
+                        //console.log("ObjectStore 作成完了");
+                    }
+                }
+            }
+
+            openRequest.onerror = (e) => {
+                console.error(e);
+            }
+
+            openRequest.onsuccess = (_e1) => {
+                const _iDB = _e1.target.result;
+                _iDB.onversionchange = () => {
+                    db.close();
+                    alert("DBが更新されたためクローズした。");
+                };
+
+                addSomeRecord(_iDB);
+            }
+
+            function addSomeRecord(_iDb) {
+                const _objStr = _iDb.transaction(["Store1"], "readwrite").objectStore("Store1");
+
+                dataToRec.forEach(function (_addObj) {
+                    _addObj.recorded = true
+                    const _dbReq = _objStr.add(_addObj);
+                    _dbReq.onsuccess = (_e) => {/* console.log(_e); console.log(`登録成功:${_addObj.uid}`);*/ };
+                    _dbReq.onerror = (_e) => { /*console.log("保存失敗 or 保存済", _e); */ };
+                })
+            }
+        }
+
+        document.getElementById("change_threshold").addEventListener("click", function () {
+            record_threshold = Number(document.getElementById("threshold_input").value)
+        })
+
+        var shindoColor = {
+            "?": { background: "rgb(191, 191, 191)", color: "rgb(68, 68, 68)", },
+            0: { background: "rgb(80, 81, 83)", color: "rgb(194, 195, 197)", },
+            1: { background: "rgb(157, 175, 194)", color: "rgb(61, 64, 89)", },
+            2: { background: "rgb(89, 123, 171)", color: "rgb(0, 1, 6)", },
+            3: { background: "rgb(69, 72, 130)", color: "rgb(216, 217, 235)", },
+            4: { background: "rgb(217, 215, 98)", color: "rgb(67, 67, 71)", },
+            "5-": { background: "rgb(224, 157, 0)", color: "rgb(38, 38, 38)", },
+            "5+": { background: "rgb(232, 93, 19)", color: "rgb(0, 0, 0)", },
+            "6-": { background: "rgb(194, 26, 0)", color: "rgb(255, 255, 255)", },
+            "6+": { background: "rgb(128, 0, 21)", color: "rgb(255, 255, 255)", },
+            7: { background: "rgb(165, 0, 194)", color: "rgb(255, 255, 255)", },
+        }
+
+        function shindo_kaikyu(shindo) {
+            if (!shindo) return "?";
+            if (shindo < 0.5) return "0";
+            else if (shindo < 1.5) return "1";
+            else if (shindo < 2.5) return "2";
+            else if (shindo < 3.5) return "3";
+            else if (shindo < 4.5) return "4";
+            else if (shindo < 5.0) return "5-";
+            else if (shindo < 5.5) return "5+";
+            else if (shindo < 6.0) return "6-";
+            else if (shindo < 6.5) return "6+";
+            else if (6.5 <= shindo) return "7";
+            return "?";
+        }
+
+        function calc_shindo() {
+            try {
+                if (!acc_d) return NaN;
+                var acc_f = {
+                    x: filter_wave(acc_d.x, filterFunc_jmaint),
+                    y: filter_wave(acc_d.y, filterFunc_jmaint),
+                    z: filter_wave(acc_d.z, filterFunc_jmaint),
+                    r: []
+                }
+                for (let i = 0; i < acc_f.x.length; i++) {
+                    acc_f.r.push(Math.sqrt(acc_f.x[i] ** 2 + acc_f.y[i] ** 2 + acc_f.z[i] ** 2));
+                }
+                var acc_s = acc_f.r.sort((a, b) => (a > b ? -1 : 1));
+                var a = acc_s[0.3 * sampling_freq - 1];
+                var Int = 2 * Math.log10(a) + 0.94;
+                Int = Math.floor(((Math.round(Int * 100) / 100) * 10)) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
+
+                if (Int < -10 || 100 < Int) return NaN;
+                else return Int;
+            } catch (err) {
+                return NaN;
+            }
+        }
+
+        function filter_wave(acc, filter_func) {
+            var acc_complex = new Array(FFT_num).fill(0);
+            acc.forEach(function (val, i) {
+                acc_complex[i] = val;
+            })
+
+            acc_complex = acc_complex.map(r => [r, 0]);
+
+            var fft_r = fft(acc_complex);
+
+            fft_r.forEach(function (el, i) {
+                if (i > FFT_num / 2) {//ナイキスト周波数以降の値は折り返し
+                    i_tmp = FFT_num - i;
+                } else i_tmp = i
+
+                var freq = i_tmp * sampling_freq / FFT_num;
+                filter = filter_func(freq);
+                el[0] *= filter;
+                el[1] *= filter;
+            })
+
+            var ifft_r = ifft(fft_r);
+            ifft_r = ifft_r.map(([r]) => r);
+
+            return ifft_r.slice(0, sample_num);
+        }
+
+        function filterFunc_jmaint(freq) {
+            if (freq == 0) {//直流成分は除去する(後述のFCがZeroDivisionにならないよう、例外処理する)
+                return 0;
+            } else {
+                var FH = 1 / Math.sqrt(1 + 0.694 * (freq / 10) ** 2 + 0.241 * (freq / 10) ** 4 + 0.0557 * (freq / 10) ** 6 + 0.009664 * (freq / 10) ** 8 + 0.00134 * (freq / 10) ** 10 + 0.000155 * (freq / 10) ** 12);
+                var FL = Math.sqrt(1 - Math.exp(-((freq / 0.5) ** 3)));
+                var FC = Math.sqrt(1 / freq);
+                return FH * FL * FC;
+            }
+        }
+
+        function DCRemoval(data) {
+            data = Array.from(data);
+            var start_num = 0;
+            for (var i = 0; i < data.length; i++) {
+                if (data[i] != 0) {
+                    start_num = i;
+                    break;
+                }
+            }
+
+            var mean = 0;
+            for (var i = start_num; i < data.length; i++) {
+                mean += data[i];
+            }
+            mean /= (data.length - start_num);
+            for (var i = start_num; i < data.length; i++) {
+                if (data[i] !== 0) data[i] -= mean;
+            }
+
+            return data;
+        }
+
+        //FFT IFFT
+        function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
+        function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
+        function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
+        function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
+        function isum(cs) { return cs.reduce((s, c) => iadd(s, c), [0, 0]); }
+        function fftrec(c, T, N, s = 0, w = 1) {
+            if (N === 1) return [c[s]];
+            const Nh = N / 2, Td = T * 2, wd = w * 2;
+            const rec = fftrec(c, Td, Nh, s, wd).concat(fftrec(c, Td, Nh, s + w, wd));
+            for (let i = 0; i < Nh; i++) {
+                const l = rec[i], re = imul(rec[i + Nh], expi(T * i));
+                [rec[i], rec[i + Nh]] = [iadd(l, re), isub(l, re)];
+            }
+            return rec;
+        }
+        function fft(f) {
+            const N = f.length, T = -2 * Math.PI / N;
+            return fftrec(f, T, N);
+        }
+        function ifft(F) {
+            const N = F.length, T = 2 * Math.PI / N;
+            return fftrec(F, T, N).map(([r, i]) => [r / N, i / N]);
+        }
+        function throttle(func, limit) {
+            let inThrottle = false;
+            return function (...args) {
+                if (!inThrottle) {
+                    func.apply(this, args);
+                    inThrottle = true;
+                    setTimeout(() => inThrottle = false, limit);
+                }
+            };
+        }
+    </script>
+</body>
+
+</html>
