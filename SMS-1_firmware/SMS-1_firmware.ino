@@ -508,7 +508,7 @@ void loop() {
     //震度の計算（間引く）
     static float shindo_n = -99.0f;
     if(!shindo_bypass || (!target_showing_qr && applied_showing_qr)){
-      shindo_n = calc_shindo(x_highpass,y_highpass,z_highpass);
+      shindo_n = calc_shindo(x_highpass, y_highpass, z_highpass);
     }
     shindo_bypass = !shindo_bypass;
 
@@ -529,51 +529,7 @@ void loop() {
     canvas.printf("(%.1f)", shindo_n);
 
 
-    canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);  //Disp:240x320
-    //縦範囲：35～中心75～115
-    //横範囲：35～中心160～285
-
-    canvas.setColor(0x4208);
-    canvas.drawLine(35, 75, 285, 75);
-    for (int i = 0; i <= 10; i++) {
-      int x = 35 + i * (250 / 10);
-      canvas.drawLine(x, 35+5, x, 115-5);
-    }
-
-    canvas.setColor(WHITE);
-    int X0 = 0;
-    int Y0 = 0;
-    float scale = max(10.0f, powf(10.0f, ceilf(log10f(PGA_z))));
-    for (int i = 0; i < 250; i++) {
-      float *p = &z_highpass[sample_num - 1000 + i * 4];
-      float peak = p[0];
-      if (fabsf(p[1]) > fabsf(peak)) peak = p[1];
-      if (fabsf(p[2]) > fabsf(peak)) peak = p[2];
-      if (fabsf(p[3]) > fabsf(peak)) peak = p[3];
-  
-      int x = 35 + i;
-      int y = -int(peak / scale * 37) + 75;
-      if(0 < i) canvas.drawLine(X0, Y0, x, y);
-      X0 = x;
-      Y0 = y;
-    }
-
-
-    canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
-    canvas.setTextColor(0xbdd7, 0x18c3); // テキスト色(文字色, 文字背景)
-    canvas.setTextDatum(BL_DATUM);       // 左下基準
-    canvas.drawString("-10s", 38, 112);
-    canvas.setTextDatum(0);              // 基準を戻す
-
-    canvas.setTextColor(0xbdd7); // テキスト色(文字色, 文字背景)
-    canvas.setRotation(1);                // 90° 反時計回り（下→上）
-    canvas.setTextDatum(MC_DATUM);        // 中央基準にすると位置合わせが楽
-
-    canvas.drawString("UD", 75, 320 - 24);
-    canvas.drawString("±" + String(scale, 0) + "gal", 75, 320 - 296);
-
-    canvas.setRotation(0);
-    canvas.setTextDatum(0);               // 基準を戻す
+    drawWaveform(z_highpass, PGA_z, "UD");
   }
 
   static uint16_t applied_led_color = 0;
@@ -586,11 +542,11 @@ void loop() {
     if (target_showing_qr) {
       canvas.fillRect(0, 25, 320, 215, 0x31a7);
 
-      // 左：Wi-Fi QR（Version 4: 99x99）
+      // 左 (Wi-Fi, V4, 99x99）
       canvas.fillRect(22, 50, 120, 120, 0xffff);
       canvas.qrcode("WIFI:T:WPA;S:" + String(WIFI_SSID) + ";P:" + String(WIFI_PWD) + ";;", 32, 60, 99, 4);
 
-      // 右：URL QR（Version 2: 100x100）
+      // 右 (URL, V2, 100x100）
       canvas.fillRect(178, 50, 120, 120, 0xffff);
       canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
 
@@ -601,7 +557,7 @@ void loop() {
       canvas.setTextColor(0xbdd7, 0x31a7);
       canvas.drawString("→", 160, 110);
 
-      // 下部ヒント（薄めの色）
+      // 下部ヒント
       canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
       canvas.setTextColor(0x9cf3, 0x31a7);
       canvas.drawString("画面タップで戻る", 160, 214);
@@ -629,28 +585,57 @@ void loop() {
   }
 }
 
+//波形表示
+void drawWaveform(float *waveform, float Peak, const char* axis) {
+  //縦範囲：35～中心75～115
+  //横範囲：35～中心160～285
+  canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);
 
+  //縦横目盛り線描画
+  canvas.setColor(0x4208);
+  canvas.drawLine(35, 75, 285, 75);
+  for (int i = 0; i <= 10; i++) {
+    int x = 35 + i * (250 / 10);
+    canvas.drawLine(x, 35+5, x, 115-5);
+  }
 
-/*
-    Serial.println("c");
+  //波形描画
+  canvas.setColor(WHITE);
+  int X0 = 0;
+  int Y0 = 0;
+  float scale = max(10.0f, powf(10.0f, ceilf(log10f(Peak))));//対数を切り上げでスケール算出
 
-  auto dt = M5.Rtc.getDateTime();
-  Serial.println("d");
+  for (int i = 0; i < 250; i++) {
+    float *p = &waveform[sample_num - 1000 + i * 4];
+    float peak = p[0];
+    if (fabsf(p[1]) > fabsf(peak)) peak = p[1];
+    if (fabsf(p[2]) > fabsf(peak)) peak = p[2];
+    if (fabsf(p[3]) > fabsf(peak)) peak = p[3];
+    int x = 35 + i;
+    int y = -int(peak / scale * 37) + 75;
+    if(0 < i) canvas.drawLine(X0, Y0, x, y);
+    X0 = x;
+    Y0 = y;
+  }
 
-  Serial.printf("RTC   UTC  :%04d/%02d/%02d  %02d:%02d:%02d\r\n"
-               , dt.date.year
-               , dt.date.month
-               , dt.date.date
-               , dt.time.hours
-               , dt.time.minutes
-               , dt.time.seconds
-               );
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
 
-  Serial.println("e");
+  //左下キャプション
+  canvas.setTextColor(0xbdd7, 0x18c3);
+  canvas.setTextDatum(BL_DATUM);
+  canvas.drawString("-10s", 38, 112);
 
+  //左右キャプション
+  canvas.setRotation(1);
+  canvas.setTextDatum(MC_DATUM);//中央合わせ
+  canvas.setTextColor(0xbdd7);
+  canvas.drawString(axis, 75, 320 - 24);//"UD","NS"とか
+  canvas.drawString("±" + String(scale, 0) + "gal", 75, 320 - 296);
 
-  Serial.println(int(dt.date.year)*10000000000+int(dt.date.month)*100000000+int(dt.date.date)*1000000+int(dt.time.hours)*10000+int(dt.time.minutes)*100+int(dt.time.seconds));
-  Serial.println("f");*/
+  // 基準を戻す
+  canvas.setRotation(0);
+  canvas.setTextDatum(0);
+}
 
 void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
     packet->sensorId = sensorId;
@@ -756,13 +741,6 @@ void DCRemoval(float *vData, uint16_t samples) {
   }
 }
 
-
-
-
-
-
-
-
 //加速度をフーリエ変換して、フィルタをかけて、逆変換する関数 (ESP-DSP SIMD版)
 IRAM_ATTR void FFT_IFFT(float *dataR, float *dataI, float *out_sq) {
   // データ書き込み、虚部空ならゼロ埋め
@@ -815,15 +793,6 @@ float calc_shindo(float *data_X,float *data_Y,float *data_Z){
   if (shindo <= -99.0f) return -99.0f;//-Inf回避
   else return shindo;
 }
-
-/*void form_acc_array(float *arr, float *b, int length, int current_i){
-    for (int i = current_i + 1; i < length; i++) {
-        b[i - (current_i + 1)] = arr[i];
-    }
-    for (int i = 0; i <= current_i; i++) {
-        b[i + length - (current_i + 1)] = arr[i];
-    }
-}*/
 
 void form_acc_array(float *arr, float *b, int length, int current_i) {
     int len1 = length - (current_i + 1);
