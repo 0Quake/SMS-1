@@ -367,10 +367,38 @@
             justify-content: space-between
         }
 
-        @media screen and (max-width:768px) {
-            body>main {
-                flex-wrap: wrap
-            }
+        #rec_btn {
+            fill: #FFF;
+            background: none;
+            border: none;
+            box-shadow: none;
+            padding: 5px;
+        }
+
+        #rec_btn svg {
+            display: none;
+            width: 32px;
+        }
+
+        #rec_btn.rec:not(:hover) #icon_rec {
+            display: inline-block;
+        }
+
+        #rec_btn.pause:not(:hover) #icon_pause {
+            display: inline-block;
+        }
+
+        #rec_btn.stop:not(:hover) #icon_stop {
+            display: inline-block;
+        }
+
+        #rec_btn.rec:hover #icon_stop,
+        #rec_btn.pause:hover #icon_stop {
+            display: inline-block;
+        }
+
+        #rec_btn.stop:hover #icon_rec {
+            display: inline-block;
         }
     </style>
 </head>
@@ -482,15 +510,17 @@
                 <div>震度<span id="d_obsint">-.-</span> / 9999</div>
             </section>
             <section>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" id="icon_pause">
-                    <path d="M14,19V5h4V19H14ZM6,19V5h4V19H6Z" />
-                </svg>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" id="icon_rec">
-                    <path d="M15.54,15.54Q17,14.08 17,12q0-2.08-1.46-3.54T12,7Q9.93,7 8.46,8.46T7,12t1.46,3.54T12,17t3.54-1.46ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Z" />
-                </svg>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" id="icon_stop">
-                    <path d="M6,18V6H18V18H6Z" />
-                </svg>
+                <button id="rec_btn" class="stop">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_pause">
+                        <path d="M14,19V5h4V19H14ZM6,19V5h4V19H6Z" />
+                    </svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_rec">
+                        <path d="M15.54,15.54Q17,14.08 17,12q0-2.08-1.46-3.54T12,7Q9.93,7 8.46,8.46T7,12t1.46,3.54T12,17t3.54-1.46ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Z" />
+                    </svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_stop">
+                        <path d="M6,18V6H18V18H6Z" />
+                    </svg>
+                </button>
             </section>
         </main>
     </footer>
