@@ -97,9 +97,7 @@ void sensorTask(void *pvParameters) {
     // データ受信（読み取り）
     if (Wire.endTransmission(true) == 0 ) {// 書き込み完了、ステータス検証
       if (Wire.requestFrom(0x1D, 9) == 9) { // 受信データリクエスト（I2Cアドレスと受信バイト数指定）、バイト数検証
-        for (int i=0; i < 9; i++){
-          bs5_0[i] = Wire.read();
-        }
+        Wire.readBytes(bs5_0, 9);
         i2cSuccess = true;
       }
     }
@@ -115,11 +113,7 @@ void sensorTask(void *pvParameters) {
 
       int next_index;
       portENTER_CRITICAL(&indexMux);
-      if(current_index >= sample_num - 1){
-        next_index = 0;  
-      }else{
-        next_index = current_index + 1;  
-      }
+      next_index = (current_index + 1) % sample_num;//インクリメント＆sample_numで折り返す
       write_seq++; // 奇数にする（書き込み中フラグ）
       portEXIT_CRITICAL(&indexMux);
 
@@ -322,32 +316,7 @@ void setup() {
     dns_retry++;
   }
 
-  server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-    if (!SD.exists("/index.html.gz")) {
-      request->send(404, "text/plain", "404");
-      return;
-    }
-    AsyncWebServerResponse *response = request->beginResponse(SD, "/index.html.gz", "text/html");
-    if (!response) {
-      request->send(500, "text/plain", "500");
-      return;
-    }
-    response->addHeader("Content-Encoding", "gzip");
-    request->send(response);
-  });
-  server.on("/download.html", HTTP_GET, [](AsyncWebServerRequest *request) {
-    if (!SD.exists("/download.html.gz")) {
-      request->send(404, "text/plain", "404");
-      return;
-    }
-    AsyncWebServerResponse *response = request->beginResponse(SD, "/download.html.gz", "text/html");
-    if (!response) {
-      request->send(500, "text/plain", "500");
-      return;
-    }
-    response->addHeader("Content-Encoding", "gzip");
-    request->send(response);
-  });
+  server.serveStatic("/", SD, "/").setDefaultFile("index.html");
   wsHandler.onMessage([](AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
     if (len == 0 || len >= 32) return; // 不正データをはじく
     char msg[32];
@@ -639,8 +608,7 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
     int count = 0;
     //前回送信位置から数え上げ、最新データまで
     while(last_i != local_current_index && count < MAX_SEND_SAMPLES){
-      if(last_i == sample_num - 1) last_i = 0;
-      else last_i += 1;
+      last_i = (last_i + 1) % sample_num;//インクリメント＆sample_numで折り返す
       packet->data[count] = { x[last_i], y[last_i], z[last_i] };
       count++;
     }
