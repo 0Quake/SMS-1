@@ -96,24 +96,11 @@ void setup() {
   M5.begin(cfg);
   M5.Power.begin();
 
-  // M5GO Bottom2のRGBLED(GPIO5)を初期化
-  auto bus = std::make_shared<m5::LedBus_RMT>();
-  bus->setConfig({ .pin_data = 5 });
-  auto strip = std::make_shared<m5::LED_Strip_Class>();
-  strip->setBus(bus);
-  strip->setConfig({ .led_count = 10 });
-  M5.Led.setLedInstance(strip);
-  M5.Led.begin();
-  M5.Led.setBrightness(50);
-  M5.Led.setAllColor((uint16_t)0);//既に光ってるかもしれないのでリセット
-
   M5.Display.setBrightness(current_brightness);
-  M5.Display.fillScreen(COLOR_LightBG);
-  M5.Display.setTextColor(WHITE, COLOR_LightBG);
-  M5.Display.setTextSize(0.5f);
-  M5.Display.drawCentreString("SMS-1 Seismometer", 160, 100, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
-  M5.Display.setTextSize(1.0f);
-  M5.Display.drawCentreString("Booting...", 160, 138, &fonts::lgfxJapanGothicP_12); // (文字列, x座標, y座標, フォント番号)
+  show_sprite();
+
+  // M5GO Bottom2のLEDを初期化
+  init_Base();
 
   // メモリ描画領域の初期設定（スプライト）
   if (!canvas.createSprite(M5.Display.width(), M5.Display.height())) {
@@ -147,28 +134,9 @@ void setup() {
     die("Error: Mutex Init Failed");
   }
 
-  pinMode(1, INPUT_PULLUP);
-  pinMode(2, INPUT_PULLUP);
+  //センサー接続の初期化
+  init_ADXL();
 
-  Wire.begin(2, 1);     // I2C通信端子指定(SDA, SCL)
-  Wire.setTimeOut(50);  // タイムアウト 50ms
-
-  writeADXL(0x2F, 0x52); // リセット（スタンバイ）
-  delay(2);              //リセット待ち
-
-  //デバイスID確認（疎通確認）
-  if (readADXL(0x00) != 0xAD) {
-    die("Error: Sensor Unavailable");
-  }
-
-  writeADXL(0x28, 0x05); // ODR 125Hz / LPF 31.25Hz
-  writeADXL(0x2C, 0x02); // ±4g レンジ
-  writeADXL(0x2D, 0x00); // 測定開始
-
-  SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
-  SD.begin(SD_SPI_CS_PIN, SPI, 25000000);
-
-  calc_Filter_const();
 	xTaskCreatePinnedToCore(//センサータスク
     sensorTask,
     "SensorTask",
@@ -178,6 +146,12 @@ void setup() {
     NULL,
     1//コア1（loop()とセンサータスクのみ割り当てでジッター抑制）
   );
+
+  //SDとの通信初期化
+  SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
+  SD.begin(SD_SPI_CS_PIN, SPI, 25000000);
+
+  calc_Filter_const();
 
   // アクセスポイント設定
   WiFi.mode(WIFI_AP);
@@ -190,61 +164,13 @@ void setup() {
     dns_retry++;
   }
 
-  server.serveStatic("/", SD, "/").setDefaultFile("index.html");
-  wsHandler.onMessage([](AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
-    if (len == 0 || len >= 32) return; // 不正データをはじく
-    char msg[32];
-    memcpy(msg, data, len);
-    msg[len] = '\0';//データ終わりをマーク
-    if(strncmp(msg, "bri_", 4) == 0 && isdigit((unsigned char)msg[4])) {
-      current_brightness = constrain(atoi(msg + 4), 0, 255);
-    } else if(strncmp(msg, "CALIBTIME",9) == 0 && len == 23){
-      int year, month, day, hour, minute, second;
+  //サーバー(HTTP/WS)を初期化
+  init_svr();
 
-      //頭9文字無視、各変数に代入
-      if (sscanf(msg + 9, "%4d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &minute, &second) == 6 &&
-          year >= 2020 && year <= 2099 && month >= 1 && month <= 12 && day >= 1 && day <= 31 &&
-          hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59) {
-        if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-          // RTCに設定
-          M5.Rtc.setDateTime({ { year, month, day, 0 }, { hour, minute, second } });
+  //画面表示・イベントを初期化（スプライトを上書き）
+  init_display();
 
-          xSemaphoreGive(i2cMutex);
-        }
-      }
-    } 
-  });
-  wsHandler.onConnect([](AsyncWebSocket *server, AsyncWebSocketClient *client) {
-    constexpr size_t MAX_WS_CLIENTS = 5;
-    if (server->count() > MAX_WS_CLIENTS) {
-      client->close(1008, "Too many clients");
-      return;
-    }
-
-    client->text("Bri_"+String(current_brightness));
-  });
-
-  server.addHandler(&ws);
-  server.begin();
-
-  canvas.fillScreen(COLOR_LightBG);
-
-  canvas.fillRect(0, 0, 320, 24, COLOR_DarkBG);
-  canvas.setTextSize(1);              // テキストサイズ倍率(整数で指定)
-  canvas.setTextColor(WHITE, COLOR_DarkBG);
-  canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
-
-  qrBtn.initButtonUL(&canvas, 10, 160, 63, 70, COLOR_GrayText, COLOR_LightBG, COLOR_GrayText, "QR");
-  qrBtn.setDrawCb([](LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool invert, const char* long_name) {
-    uint16_t fill = invert ? COLOR_GrayText : COLOR_LightBG;
-    gfx->fillRoundRect(x, y, w, h, 4, fill);
-    gfx->drawRoundRect(x, y, w, h, 4, COLOR_GrayText);
-    gfx->setTextColor(invert ? COLOR_LightBG : COLOR_GrayText, fill);
-    gfx->setTextDatum(MC_DATUM);
-    gfx->drawString(long_name ? long_name : "QR", x + w / 2, y + h / 2);
-    gfx->setTextDatum(0);
-  });
-
+  //WebSocketタスクを登録
   xTaskCreatePinnedToCore(
     wsTask,
     "WSTask",
@@ -254,6 +180,8 @@ void setup() {
     NULL,
     0                 // 実行するコア（0 = PRO_CPU）
   );
+
+  //タッチ監視タスクを登録
   xTaskCreatePinnedToCore(
     TouchTask,
     "TouchTask",
@@ -298,7 +226,7 @@ void loop() {
   uint16_t new_led_color = 0;
   if(!new_sleeping) {
     //タイトルバーの描画
-    drawTitleBar(BatteryLevel);
+    drawBattery(BatteryLevel);
 
     //メニューまたはサマリーの描画
     if (new_showing_qr) {
@@ -333,11 +261,123 @@ void loop() {
 
 
 //
+//   初期化
+//
+
+//待機画面表示
+void show_sprite() {
+  M5.Display.fillScreen(COLOR_LightBG);
+  M5.Display.setTextColor(WHITE, COLOR_LightBG);
+  M5.Display.setTextSize(0.5f);
+  M5.Display.drawCentreString("SMS-1 Seismometer", 160, 100, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
+  M5.Display.setTextSize(1.0f);
+  M5.Display.drawCentreString("Booting...", 160, 138, &fonts::lgfxJapanGothicP_12); // (文字列, x座標, y座標, フォント番号)
+}
+
+// M5GO Bottom2のRGBLED(GPIO5)を初期化
+void init_Base() {
+  auto bus = std::make_shared<m5::LedBus_RMT>();
+  bus->setConfig({ .pin_data = 5 });
+  auto strip = std::make_shared<m5::LED_Strip_Class>();
+  strip->setBus(bus);
+  strip->setConfig({ .led_count = 10 });
+  M5.Led.setLedInstance(strip);
+  M5.Led.begin();
+  M5.Led.setBrightness(50);
+  M5.Led.setAllColor((uint16_t)0);//既に光ってるかもしれないのでリセット
+}
+
+//ADXL355の接続初期化
+void init_ADXL() {
+  pinMode(1, INPUT_PULLUP);
+  pinMode(2, INPUT_PULLUP);
+
+  Wire.begin(2, 1);     // I2C通信端子指定(SDA, SCL)
+  Wire.setTimeOut(50);  // タイムアウト 50ms
+
+  writeADXL(0x2F, 0x52); // リセット（スタンバイ）
+  delay(2);              //リセット待ち
+
+  //デバイスID確認（疎通確認）
+  if (readADXL(0x00) != 0xAD) {
+    die("Error: Sensor Unavailable");
+  }
+
+  writeADXL(0x28, 0x05); // ODR 125Hz / LPF 31.25Hz
+  writeADXL(0x2C, 0x02); // ±4g レンジ
+  writeADXL(0x2D, 0x00); // 測定開始
+}
+
+//サーバーの初期化
+void init_svr() {
+  //HTTPサーバー登録
+  server.serveStatic("/", SD, "/").setDefaultFile("index.html");
+
+  //WebSocket接続管理
+  wsHandler.onConnect([](AsyncWebSocket *server, AsyncWebSocketClient *client) {
+    //WS接続過多をブロック
+    constexpr size_t MAX_WS_CLIENTS = 5;
+    if (server->count() > MAX_WS_CLIENTS) {
+      client->close(1008, "Too many clients");
+      return;
+    }
+
+    //現在の画面輝度を配信
+    client->text("Bri_"+String(current_brightness));
+  });
+
+  //WebSocket受信イベント
+  wsHandler.onMessage([](AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
+    if (len == 0 || len >= 32) return; // 不正データをはじく
+    char msg[32];
+    memcpy(msg, data, len);
+    msg[len] = '\0';//データ終わりをマーク
+
+    if(strncmp(msg, "bri_", 4) == 0 && isdigit((unsigned char)msg[4])) {
+      current_brightness = constrain(atoi(msg + 4), 0, 255);
+    } else if(strncmp(msg, "CALIBTIME", 9) == 0 && len == 23){
+      int year, month, day, hour, minute, second;
+
+      //頭9文字無視、各変数に代入
+      if (sscanf(msg + 9, "%4d%2d%2d%2d%2d%2d", &year, &month, &day, &hour, &minute, &second) == 6) {
+        setRTC(year, month, day, hour, minute, second);
+      }
+    } 
+  });
+
+  server.addHandler(&ws);
+  server.begin();
+}
+
+void init_display() {
+  canvas.fillScreen(COLOR_LightBG);
+
+  //タイトルバー
+  canvas.fillRect(0, 0, 320, 24, COLOR_DarkBG);
+  canvas.setTextSize(1);              // テキストサイズ倍率(整数で指定)
+  canvas.setTextColor(WHITE, COLOR_DarkBG);
+  canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
+
+  //ボタンイベント
+  qrBtn.initButtonUL(&canvas, 10, 160, 63, 70, COLOR_GrayText, COLOR_LightBG, COLOR_GrayText, "QR");
+  qrBtn.setDrawCb([](LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool invert, const char* long_name) {
+    uint16_t fill = invert ? COLOR_GrayText : COLOR_LightBG;
+    gfx->fillRoundRect(x, y, w, h, 4, fill);
+    gfx->drawRoundRect(x, y, w, h, 4, COLOR_GrayText);
+    gfx->setTextColor(invert ? COLOR_LightBG : COLOR_GrayText, fill);
+    gfx->setTextDatum(MC_DATUM);
+    gfx->drawString(long_name ? long_name : "QR", x + w / 2, y + h / 2);
+    gfx->setTextDatum(0);
+  });
+}
+
+
+//
 //画面描画
 //
 
-//タイトルバーの描画
-void drawTitleBar(int batteryLevel) {
+//電池残量の描画
+void drawBattery(int batteryLevel) {
   canvas.setTextColor(WHITE, COLOR_DarkBG);
   canvas.setTextPadding(80);//桁数変化で左に残るのを防止
   canvas.drawRightString("Bat."+String(batteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
@@ -793,6 +833,24 @@ void sensorTask(void *pvParameters) {
   }
 }
 
+//RTCへの時刻の設定（曜日算出、Validation）
+void setRTC(int year, int month, int day, int hour, int minute, int second) {
+  //validationする
+  if (year >= 2020 && year <= 2099 && month >= 1 && month <= 12 && day >= 1 && day <= 31 &&
+    hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59) {
+  
+    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+      //曜日を取得（t.tm_wdayが曜日インデックスになる）
+      struct tm t = { second, minute, hour, day, month - 1, year - 1900 };
+      mktime(&t);
+
+      //RTCに設定
+      M5.Rtc.setDateTime({ { year, month, day, t.tm_wday }, { hour, minute, second } });
+        
+      xSemaphoreGive(i2cMutex);
+    }
+  }
+}
 
 //
 //   システム
