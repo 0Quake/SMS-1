@@ -805,8 +805,8 @@ float calc_shindo(float *data_X,float *data_Y,float *data_Z){
   float shindo = log10(target_val)*2.0f+0.94f;
   shindo = float(int(round(shindo * 100.0f) / 10.0f))/10.0f;
 
-
-  return shindo;
+  if (shindo <= -99.0f) return -99.0f;//-Inf回避
+  else return shindo;
 }
 
 /*void form_acc_array(float *arr, float *b, int length, int current_i){
