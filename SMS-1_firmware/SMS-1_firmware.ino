@@ -288,7 +288,9 @@ void loop() {
     }
 
     //電池残量更新
-    BatteryLevel = M5.Power.getBatteryLevel();
+    if (!new_sleeping) {
+      BatteryLevel = M5.Power.getBatteryLevel();
+    }
     
     xSemaphoreGive(i2cMutex);
   }
@@ -300,9 +302,9 @@ void loop() {
 
     //メニューまたはサマリーの描画
     if (new_showing_qr) {
-      drawMenu();
+      if(!curr_showing_qr) drawMenu();
     } else {
-      new_led_color = drawSummary(!new_showing_qr && curr_showing_qr);
+      new_led_color = drawSummary(curr_showing_qr);
     }
 
     canvas.pushSprite(&M5.Display, 0, 0);
@@ -658,7 +660,7 @@ void calc_Filter_const(void){
 IRAM_ATTR void Apply_Filter_FFT(float *dataR, float *dataI, float *out_sq) {
   // データ書き込み、虚部空ならゼロ埋め
   for (int i = 0; i < FFT_num; i++) {
-    fft_buf[2 * i    ] = (i < sample_num && dataR != nullptr) ? dataR[i] : 0.0f;
+    fft_buf[2 * i    ] = (i < sample_num                    ) ? dataR[i] : 0.0f;
     fft_buf[2 * i + 1] = (i < sample_num && dataI != nullptr) ? dataI[i] : 0.0f;
   }
 
