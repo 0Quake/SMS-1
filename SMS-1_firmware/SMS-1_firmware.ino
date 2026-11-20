@@ -133,7 +133,8 @@ void setup() {
   y_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
   z_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
   
-  if (dsps_gen_w_r2_fc32(fft_w, FFT_num) != ESP_OK) {
+  if (dsps_gen_w_r2_fc32(fft_w, FFT_num) != ESP_OK ||
+      dsps_bit_rev_fc32(fft_w, FFT_num >> 1) != ESP_OK) {
     die("Error: FFT Init Failed");
   }
 
