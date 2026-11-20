@@ -188,7 +188,7 @@ void TouchTask(void *pvParameters){
       lastTouchTime = millis();
     }
 
-    if (!sleeping && millis() - lastTouchTime > 30000) {
+    if (!sleeping && (long)(millis() - lastTouchTime) > 30000) {
       sleeping = true;
     }
   }
