@@ -462,8 +462,8 @@ void loop() {
     xSemaphoreGive(i2cMutex);
   }
 
-  uint16_t target_led_color = 0;
 
+  uint16_t target_led_color = 0;
   if(!target_sleeping){
     int local_current_index;
     uint32_t seq1, seq2;
@@ -499,41 +499,34 @@ void loop() {
     PGA = sqrt(PGA);
     PGA_z = sqrt(PGA_z);
 
+    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+    canvas.fillRect(0, 25, 320, 215, 0x31a7);
+    canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
+    canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
+    canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
+
+    //震度の計算（間引く）
+    static float shindo_n = -99.0f;
     if(!shindo_bypass || (!target_showing_qr && applied_showing_qr)){
-      float shindo_n = calc_shindo(x_highpass,y_highpass,z_highpass);
-      ShindoStruct shindo = get_shindo(shindo_n);
-      if (shindo_n >= 2.5f) {
-        target_led_color = shindo.background;
-      }
-
-      if(PGA > 10) {
-        sleeping = false;
-        lastInteractionTime = millis();
-      }
-
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-      canvas.fillRect(0, 25, 320, 215, 0x31a7);
-      canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
-      canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
-      canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
-
-      canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
-      canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
-
-      canvas.setCursor(24, 194);             // テキスト表示座標(x座標, y座標)
-      canvas.print("震度");
-      canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
-        
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-      canvas.setCursor(119, 195);              // テキスト表示座標(x座標, y座標)
-      canvas.printf("(%.1f)", shindo_n);
-
-      static uint16_t applied_led_color = 0;
-        if (target_led_color != applied_led_color) {
-        M5.Led.setAllColor(target_led_color);
-        applied_led_color = target_led_color;
-      }
+      shindo_n = calc_shindo(x_highpass,y_highpass,z_highpass);
     }
+    shindo_bypass = !shindo_bypass;
+
+    ShindoStruct shindo = get_shindo(shindo_n);
+    if (shindo_n >= 2.5f) {
+      target_led_color = shindo.background;
+    }
+
+    canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
+    canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
+
+    canvas.setCursor(24, 194);             // テキスト表示座標(x座標, y座標)
+    canvas.print("震度");
+    canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
+        
+    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+    canvas.setCursor(119, 195);              // テキスト表示座標(x座標, y座標)
+    canvas.printf("(%.1f)", shindo_n);
 
 
     canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);  //Disp:240x320
@@ -583,7 +576,11 @@ void loop() {
     canvas.setTextDatum(0);               // 基準を戻す
   }
 
-  shindo_bypass = !shindo_bypass;//震度の計算を間引く
+  static uint16_t applied_led_color = 0;
+  if (target_led_color != applied_led_color) {
+    M5.Led.setAllColor(target_led_color);
+    applied_led_color = target_led_color;
+  }
 
   if (!target_sleeping) {
     if (target_showing_qr) {
