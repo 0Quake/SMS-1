@@ -110,30 +110,6 @@
             padding: 20px 16px;
         }
 
-        /* ===== 自動記録ロガー (logger.html) ===== */
-        table {
-            width: 100%;
-        }
-
-        th {
-            text-align: right;
-            font-size: 17px;
-            padding: .4em 1em .4em .4em;
-            width: 50%;
-        }
-
-        td {
-            font-family: ui-monospace, monospace;
-            width: 50%;
-        }
-
-        td span {
-            display: inline-block;
-            border-radius: 3px;
-            padding: .1em .4em;
-        }
-
-
         #shindo {
             display: inline-block;
             width: 40px;
@@ -141,7 +117,6 @@
             height: 40px;
             padding: 4px;
             text-align: center;
-            font-size: 18px;
             font-weight: 700;
             margin: 8px;
             border: 1px solid rgba(0, 0, 0, .4);
@@ -208,7 +183,6 @@
             background: #363639;
             border-radius: 5px;
             box-shadow: 3px 3px 6px 2px rgba(0, 0, 0, .4);
-            border: none;
             padding: 0;
             width: 80vw;
             height: 80vh;
@@ -344,15 +318,10 @@
             border-bottom: solid 1px #62626c
         }
 
-        #controls button {
-            margin: 10px 0
-        }
-
         .zoom_wrap {
             display: flex
         }
 
-        .zoom_wrap label,
         .zoom_wrap span {
             min-width: fit-content
         }
@@ -380,26 +349,29 @@
             width: 32px;
         }
 
-        #rec_btn.rec:not(:hover) #icon_rec {
+        #rec_btn.rec #icon_rec {
             display: inline-block;
+            fill: rgb(255, 29, 29);
         }
 
-        #rec_btn.pause:not(:hover) #icon_pause {
+        #rec_btn.pause #icon_pause {
             display: inline-block;
+            fill: rgb(44, 206, 32);
         }
 
-        #rec_btn.stop:not(:hover) #icon_stop {
+        #rec_btn.stop #icon_stop {
             display: inline-block;
+            fill: #999;
         }
 
-        #rec_btn.rec:hover #icon_stop,
+        /*#rec_btn.rec:hover #icon_stop,
         #rec_btn.pause:hover #icon_stop {
             display: inline-block;
         }
 
         #rec_btn.stop:hover #icon_rec {
             display: inline-block;
-        }
+        }*/
     </style>
 </head>
 
@@ -417,13 +389,6 @@
                 <div id="sensor_status"></div>
                 <button id="connect">再接続</button><button id="disconnect">切断</button>
                 遅延：<span id="d_latency">-</span>
-            </div>
-            <div>
-                <h3>自動記録機能</h3>
-                <label>
-                    震度<input type="number" id="threshold_input" min="-3" max="99" step="0.1" value="99"> <span></span>
-                    <button id="change_threshold">閾値変更</button>
-                </label>
             </div>
         </section>
 
@@ -506,8 +471,8 @@
                 </div>
             </section>
             <section id="footer_s2">
-                <div>停止中</div>
-                <div>震度<span id="d_obsint">-.-</span> / 閾値<span id="d_threshold">9999</span><a href="javascript:void(0)">変更</a></div>
+                <div id="status">停止中</div>
+                <div>震度<span id="d_obsint">-.-</span> / 閾値<span id="d_threshold">99</span><a id="change_threshold" href="javascript:void(0)">変更</a></div>
             </section>
             <section>
                 <button id="rec_btn" class="stop">
@@ -639,10 +604,50 @@
             };
         }
 
-        // ==========================================
-        // 自動記録ロガー (logger.html)
-        // ==========================================
-        var record_threshold = 9;
+
+        function update_record_threshold(val) {
+            if (!isFinite(val)) return false;
+            if (val === null || val.trim() === "") return false;
+
+            record_threshold = Number(val).toFixed(1);
+            localStorage.setItem('logger_threshold_shindo', record_threshold)
+            document.getElementById("d_threshold").innerText = record_threshold;
+            return true;
+        }
+
+        var localThresh = localStorage.getItem('logger_threshold_shindo');
+        if (localThresh !== null) update_record_threshold(localThresh);
+
+        document.getElementById("change_threshold").addEventListener("click", function () {
+            var val = window.prompt("新しい閾値を入力してください。\nこの震度を超えているとき、データを記録します。", record_threshold);
+            var res = update_record_threshold(val);
+            if (!res) alert("不正な入力のため無視されました。半角数字で入力してください。")
+        });
+
+        var Suspended = true;
+        document.getElementById("rec_btn").addEventListener("click", function () {
+            Suspended = !Suspended;
+            if (Suspended) recording = false;
+            update_status();
+        });
+        function update_status() {
+            var btn = document.getElementById("rec_btn");
+            var status = document.getElementById("status");
+            btn.classList.remove("rec", "pause", "stop");
+            if (recording) {
+                btn.classList.add("rec");
+                btn.title = "記録中：クリックして停止"
+                status.innerText = "記録中";
+            } else if (!Suspended) {
+                btn.classList.add("pause");
+                btn.title = "待機中：クリックして停止"
+                status.innerText = "待機中";
+            } else {
+                btn.classList.add("stop");
+                btn.title = "停止中：クリックして開始"
+                status.innerText = "停止中";
+            }
+        }
 
         window.addEventListener("load", function () {
             wsConnect();
@@ -713,11 +718,8 @@
 
             var sequence = decoded_p.sequence;
 
-            //float32arrayに（先頭12バイトをスキップ）
-            const floatArray = new Float32Array(data.slice(12));
-
             //データ数を計算
-            const length = floatArray.length / 3;
+            const length = decoded_p.length;;
 
             if (sequence != (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
                 //データ欠損の際はデータクリア
@@ -802,9 +804,10 @@
         }
 
         var current_int = -999;
+        var recording = false;
         var update_representative_value = throttle(function () {
             var Int = calc_shindo();
-            document.getElementById("d_obsint").innerText = Int ? Int.toFixed(1) : "-";
+            document.getElementById("d_obsint").innerText = (Int || Int == 0) ? Int.toFixed(1) : "-";
 
             //JMA震度計算
             var kaikyu = shindo_kaikyu(Int);
@@ -814,8 +817,10 @@
 
             current_int = Int;
 
-            if (Int >= record_threshold) {
-                idb_add()
+            recording = Int >= record_threshold && !Suspended;
+            update_status();
+            if (recording) {
+                idb_add();
             }
         }, 300)
 
@@ -870,9 +875,6 @@
             }
         }
 
-        document.getElementById("change_threshold").addEventListener("click", function () {
-            record_threshold = Number(document.getElementById("threshold_input").value)
-        })
 
         function calc_shindo() {
             try {
@@ -941,7 +943,6 @@
         function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
         function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
         function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
-        function isum(cs) { return cs.reduce((s, c) => iadd(s, c), [0, 0]); }
         function fftrec(c, T, N, s = 0, w = 1) {
             if (N === 1) return [c[s]];
             const Nh = N / 2, Td = T * 2, wd = w * 2;
@@ -1131,7 +1132,6 @@
                     if (fileName) {
                         var csv = create_csv(group)
 
-                        var key = this.dataset.key
                         let blob = new Blob([csv], { type: "text/csv" });
                         let link = document.createElement("a");
                         link.href = window.URL.createObjectURL(blob);
@@ -1139,7 +1139,8 @@
                         link.click();
                     }
                 })
-                clone.querySelector(".record_item").addEventListener("click", function () {
+                var itemEl = clone.querySelector(".record_item");
+                itemEl.addEventListener("click", function () {
                     view_sample_num = group.decoded.x.length;
                     waveform_to_draw = {
                         x: DCRemoval(group.decoded.x),
@@ -1153,6 +1154,9 @@
                     }
 
                     document.getElementById("set-h-zoom").value = 0;
+                    xzoomfactor = 1;
+                    x_scroll = 0.5;
+
                     document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleTimeString("ja-jp")}～(${lenStr})`;
 
                     document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${group.decoded.maxInt}`
@@ -1168,6 +1172,13 @@
                     draw_graphs();
 
                     document.getElementById("waveform_view").showModal();
+                })
+                itemEl.addEventListener("keydown", function (e) {
+                    if (e.target.closest("button")) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        this.click();
+                    }
                 })
 
                 document.getElementById('items').appendChild(clone);
@@ -1374,15 +1385,6 @@
         document.getElementById("set-v-zoom").addEventListener("change", setVzoom)
         document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
         document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
-        var current_tab = "acc";
-        document.getElementsByName("tab").forEach(function (el) {
-            el.addEventListener("change", function () {
-                current_tab = this.value;
-                document.getElementById("graph_wrap").style.display = this.value == "pref" ? "none" : "block";
-                document.getElementById("pref_wrap").style.display = this.value == "pref" ? "block" : "none";
-                draw_graphs();
-            })
-        });
 
         var drag_startX = null;
         var origin_scroll = 0;
@@ -1405,13 +1407,7 @@
                 var moved_pix = x - drag_startX;
 
                 x_scroll = Math.min(1, Math.max(0, origin_scroll - (moved_pix / el.offsetWidth * 1 / (1 - xzoomfactor) * xzoomfactor)));
-                if (x_scroll > 1) {
-                    x_scroll = 1;
-                    drag_startX = x;
-                } else if (x_scroll < 0) {
-                    x_scroll = 0;
-                    drag_startX = x;
-                }
+
                 draw_graphs();
             }
         }
