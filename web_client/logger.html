@@ -51,6 +51,35 @@
             border-bottom: solid 1px #3f3f42;
         }
 
+        footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            text-align: center;
+            background: #222225;
+            padding-top: 20px;
+        }
+
+        footer main {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 600px;
+            max-width: 100vw;
+        }
+
+        footer main h2 {
+            position: absolute;
+            top: -20px;
+            line-height: 18px;
+            font-size: 14px;
+            color: #CCC;
+            margin: 0;
+            font-weight: normal;
+        }
+
         section {
             padding: 5px;
         }
@@ -69,7 +98,7 @@
             margin: 2em 0 0.5em 0;
         }
 
-        body > main {
+        body>main {
             max-width: 720px;
             margin: 0 auto;
             padding: 20px 16px;
@@ -98,16 +127,13 @@
             padding: .1em .4em;
         }
 
-        #shindo_wrap {
-            text-align: center;
-        }
 
         #shindo {
             display: inline-block;
-            width: 170px;
+            width: 40px;
             border-radius: 5px;
-            height: 50px;
-            line-height: 48px;
+            height: 40px;
+            padding: 4px;
             text-align: center;
             font-size: 18px;
             font-weight: 700;
@@ -115,12 +141,10 @@
             border: 1px solid rgba(0, 0, 0, .4);
             background: rgb(191, 191, 191);
             color: rgb(68, 68, 68);
+            font-size: 26px;
+            line-height: 32px;
         }
 
-        #shindo_val {
-            font-size: 32px;
-            margin-left: 7px;
-        }
 
         /* ===== データ管理・波形ビュー (data.html) ===== */
         .d_title {
@@ -338,7 +362,7 @@
         }
 
         @media screen and (max-width:768px) {
-            body > main {
+            body>main {
                 flex-wrap: wrap
             }
         }
@@ -348,34 +372,17 @@
 <body>
     <header>
         <h1><span>SMS-1地震計</span> <span>自動記録ロガー</span></h1>
+        <button id="removeAll">データ全削除</button>
     </header>
     <main>
-        <!-- ===== 自動記録ロガー (logger.html) ===== -->
-        <section>
-            <div id="shindo_wrap">
-                <div id="shindo"><span>震度</span> <span id="shindo_val">?</span></div>
-            </div>
-            <table>
-                <tr>
-                    <th>計測震度</th>
-                    <td><span id="d_obsint">-.-</span></td>
-                </tr>
-                <tr>
-                    <th>現在時刻</th>
-                    <td><span id="d_time">-</span></td>
-                </tr>
-                <tr>
-                    <th>遅延</th>
-                    <td><span id="d_latency">-</span></td>
-                </tr>
-            </table>
-        </section>
+
         <section>
             <div>
                 <h3>接続状態</h3>
                 <div id="connection_status">未接続</div>
                 <div id="sensor_status"></div>
                 <button id="connect">再接続</button><button id="disconnect">切断</button>
+                遅延：<span id="d_latency">-</span>
             </div>
             <div>
                 <h3>自動記録機能</h3>
@@ -386,12 +393,6 @@
             </div>
         </section>
 
-        <!-- ===== データ管理・波形ビュー (data.html) ===== -->
-        <section>
-            <h3>記録データ管理</h3>
-            <button id="reloadItems">リスト更新</button>
-            <button id="removeAll">データ全削除</button>
-        </section>
 
         <section id="items">
             データがありません。
@@ -462,6 +463,22 @@
             </main>
         </dialog>
     </main>
+    <footer>
+        <main>
+            <h2>進行中の記録</h2>
+            <section>
+                <div id="shindo">
+                    <div id="shindo_val">?</div>
+                </div>
+            </section>
+            <section>
+                震度<span id="d_obsint">-.-</span> / 9.9
+            </section>
+            <section>
+                ▶
+            </section>
+        </main>
+    </footer>
     <script>
         // ==========================================
         // 共通設定・ユーティリティ
@@ -587,7 +604,6 @@
         })
 
         setInterval(function () {
-            document.getElementById("d_time").innerText = new Date().toLocaleTimeString("ja-JP")
             if (last_repDate) var dt = last_repDate
             else if (last_recDate) var dt = last_recDate
             else return;
@@ -1134,7 +1150,6 @@
                 return "書き出しエラー"
             }
         }
-        document.getElementById("reloadItems").addEventListener("click", loadWindow)
         document.getElementById("removeAll").addEventListener("click", function () {
             if (confirm("すべて削除しますか？")) {
                 const DBDeleteRequest = window.indexedDB.deleteDatabase("WaveformDatabase");
