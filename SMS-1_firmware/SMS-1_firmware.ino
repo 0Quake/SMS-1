@@ -28,9 +28,9 @@ const char MDNS_NAME[] = "sms1";          //domain name
 const IPAddress ip(192, 168, 4, 1);       //LocalIP
 const IPAddress subnet(255, 255, 255, 0); //SubnetMask
 
-constexpr uint16_t COLOR_DarkBG   = 0x31a7; // ヘッダ・波形背景
+constexpr uint16_t COLOR_DarkBG   = 0x18c3; // ヘッダ・波形背景
 constexpr uint16_t COLOR_LightBG  = 0x39a7; // 画面背景・ボタン背景
-constexpr uint16_t COLOR_GrayText = 0x630d; // ボタン文字・グレー文字
+constexpr uint16_t COLOR_GrayText = 0xce59; // ボタン文字・グレー文字
 constexpr uint16_t COLOR_Grid     = 0x4208; // 波形グリッド
 constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操作時間[ms]
 
@@ -212,21 +212,16 @@ void setup() {
   M5.begin(cfg);
   M5.Power.begin();
 
-  // M5GO Bottom2 RGB LED (GPIO 5, 10個)
-  auto busled = std::make_shared<m5::LedBus_RMT>();
-  auto buscfg = busled->getConfig();
-  buscfg.pin_data = 5;
-  busled->setConfig(buscfg);
-  auto led_strip = std::make_shared<m5::LED_Strip_Class>();
-  auto ledcfg = led_strip->getConfig();
-  ledcfg.led_count = 10;
-  ledcfg.byte_per_led = 3;
-  led_strip->setBus(busled);
-  led_strip->setConfig(ledcfg);
-  M5.Led.setLedInstance(led_strip);
+  // M5GO Bottom2のRGBLED(GPIO5)を初期化
+  auto bus = std::make_shared<m5::LedBus_RMT>();
+  bus->setConfig({ .pin_data = 5 });
+  auto strip = std::make_shared<m5::LED_Strip_Class>();
+  strip->setBus(bus);
+  strip->setConfig({ .led_count = 10 });
+  M5.Led.setLedInstance(strip);
   M5.Led.begin();
-  M5.Led.setBrightness(40);
-  M5.Led.setAllColor((uint16_t)0);
+  M5.Led.setBrightness(100);
+  M5.Led.setAllColor((uint16_t)0);//既に光ってるかもしれないのでリセット
 
   M5.Display.setBrightness(current_brightness);
   M5.Display.fillScreen(COLOR_LightBG);
@@ -236,7 +231,7 @@ void setup() {
   M5.Display.setTextSize(1.0f);
   M5.Display.drawCentreString("Booting...", 160, 138, &fonts::lgfxJapanGothicP_12); // (文字列, x座標, y座標, フォント番号)
 
-    // メモリ描画領域の初期設定（スプライト）
+  // メモリ描画領域の初期設定（スプライト）
   if (!canvas.createSprite(M5.Display.width(), M5.Display.height())) {
     die("Error: Display Alloc Failed");
   }
@@ -395,68 +390,44 @@ void loop() {
   bool target_sleeping = sleeping;
   uint8_t target_brightness = current_brightness;
   bool target_showing_qr = showing_qr;
-  
-  if (target_sleeping != applied_sleeping) {
-    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-      if (target_sleeping) {
-        M5.Display.setBrightness(0);
-        M5.Display.sleep();
-        applied_brightness = 0;
-      } else {
-        M5.Display.setBrightness(target_brightness);
-        M5.Display.wakeup();
-        applied_brightness = target_brightness;
-      }
-      xSemaphoreGive(i2cMutex);
-      applied_sleeping = target_sleeping;
-    }
-  } else if (!target_sleeping && target_brightness != applied_brightness) {
-    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-      M5.Display.setBrightness(target_brightness);
-      xSemaphoreGive(i2cMutex);
-      applied_brightness = target_brightness;
-    }
-  }
 
   if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+    //スリープ状態更新
+    if (target_sleeping != applied_sleeping) {
+      applied_brightness = sleep(target_sleeping);
+      applied_sleeping = target_sleeping;
+    }
+    //画面輝度更新
+    if (!target_sleeping && target_brightness != applied_brightness) {
+      M5.Display.setBrightness(target_brightness);
+      applied_brightness = target_brightness;
+    }
+
+    //電池残量更新
     BatteryLevel = M5.Power.getBatteryLevel();
+    
     xSemaphoreGive(i2cMutex);
   }
 
-
   uint16_t target_led_color = 0;
   if(!target_sleeping) {
+    //タイトルバーの描画
+    drawTitleBar(BatteryLevel);
+
+    //メニューまたはサマリーの描画
     if (target_showing_qr) {
       drawMenu();
     } else {
-      int local_current_index;
-      uint32_t seq1, seq2;
-
-      do {
-        seq1 = write_seq;
-
-        portENTER_CRITICAL(&indexMux);
-        local_current_index = current_index;
-        portEXIT_CRITICAL(&indexMux);
-
-        //加速度配列を時刻歴に並び替え
-        form_acc_array(x_hist0, x_highpass, sample_num, local_current_index);
-        form_acc_array(y_hist0, y_highpass, sample_num, local_current_index);
-        form_acc_array(z_hist0, z_highpass, sample_num, local_current_index);
-
-        seq2 = write_seq;
-      } while ((seq1 & 1) || (seq1 != seq2));
-
       target_led_color = drawSummary(!target_showing_qr && applied_showing_qr);
     }
-
-    drawTitleBar(BatteryLevel);
+    
     canvas.pushSprite(&M5.Display, 0, 0);
     applied_showing_qr = target_showing_qr;
   } else {
     applied_showing_qr = false;
   }
 
+  //LEDの色変更
   static uint16_t applied_led_color = 0;
   if (target_led_color != applied_led_color) {
     M5.Led.setAllColor(target_led_color);
@@ -466,6 +437,7 @@ void loop() {
   // WebSocketのクリーンアップ
   ws.cleanupClients();
 
+  //ディレイ　更新の必要があればすぐに次のループへ
   for (int i = 0; i < 5; i++) {
     if (sleeping != applied_sleeping) break;
     if (!sleeping && (current_brightness != applied_brightness || showing_qr != applied_showing_qr)) break;
@@ -473,6 +445,22 @@ void loop() {
   }
 }
 
+//スリープ切り替え
+uint8_t sleep(bool sleeping) {
+  uint8_t new_brightness = 0;
+  if (sleeping) {
+    new_brightness = 0;
+    M5.Display.sleep();
+  } else {
+    new_brightness = current_brightness;
+    M5.Display.wakeup();
+  }
+  M5.Display.setBrightness(new_brightness);
+
+  return new_brightness;
+}
+
+//タイトルバーの描画
 void drawTitleBar(int batteryLevel) {
   canvas.setTextColor(WHITE, COLOR_DarkBG);
   canvas.setTextPadding(80);//桁数変化で左に残るのを防止
@@ -480,14 +468,11 @@ void drawTitleBar(int batteryLevel) {
   canvas.setTextPadding(0);
 }
 
-//サマリー画面
+//サマリー画面の描画・各種指標の計算
 uint16_t drawSummary(bool force_shindo) {
   static bool shindo_bypass = false;
 
-  //直流成分除去
-  DCRemoval(x_highpass, sample_num);
-  DCRemoval(y_highpass, sample_num);
-  DCRemoval(z_highpass, sample_num);
+  prepareWaveforms()
       
   //PGA(3d,UD)計算
   float PGA   = 0;
@@ -515,7 +500,7 @@ uint16_t drawSummary(bool force_shindo) {
   }
   shindo_bypass = !shindo_bypass;
 
-  ShindoStruct shindo = get_shindo(shindo_n);
+  ShindoStruct shindo = convert_shindo(shindo_n);
 
   //震度カード
   canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);
@@ -538,7 +523,7 @@ uint16_t drawSummary(bool force_shindo) {
   return (shindo_n >= 2.5f) ? shindo.background : 0;
 }
 
-//メニュー描画
+//メニュー描画の描画
 void drawMenu() {
   canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
 
@@ -557,6 +542,32 @@ void drawMenu() {
   // 下部ヒント
   canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
   canvas.drawCentreString("画面タップで戻る", 160, 208, &fonts::lgfxJapanGothicP_12);
+}
+
+//波形の下処理（サマリー画面用）
+void prepareWaveforms(){
+  int local_current_index;
+  uint32_t seq1, seq2;
+
+  do {
+    seq1 = write_seq;
+
+    portENTER_CRITICAL(&indexMux);
+    local_current_index = current_index;
+    portEXIT_CRITICAL(&indexMux);
+
+    //加速度配列を時刻歴に並び替え
+    sort_waveform(x_hist0, x_highpass, sample_num, local_current_index);
+    sort_waveform(y_hist0, y_highpass, sample_num, local_current_index);
+    sort_waveform(z_hist0, z_highpass, sample_num, local_current_index);
+
+    seq2 = write_seq;
+  } while ((seq1 & 1) || (seq1 != seq2));
+
+  //直流成分除去
+  DCRemoval(x_highpass, sample_num);
+  DCRemoval(y_highpass, sample_num);
+  DCRemoval(z_highpass, sample_num);
 }
 
 //波形表示
@@ -614,6 +625,7 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   canvas.clearClipRect();
 }
 
+//WebSocketパケットの送信
 void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
     packet->sensorId = sensorId;
 
@@ -651,11 +663,13 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
 
     packet->sequence = sequence;
 
-    size_t packetSize = 12 + (count * sizeof(AccData));//送信バイト数計算
+    //送信バイト数計算、バイナリ送信
+    size_t packetSize = 12 + (count * sizeof(AccData));
     ws.binaryAll((uint8_t*)packet, packetSize);
 }
 
-ShindoStruct get_shindo(float shindo) {
+//震度の変換
+ShindoStruct convert_shindo(float shindo) {
   if (shindo < 0.5) return {"0",  0xc618, 0x528a};
   if (shindo < 1.5) return {"1",  0x3a0b, 0x9d78};
   if (shindo < 2.5) return {"2",  0x0861, 0x5bd5};
@@ -668,6 +682,7 @@ ShindoStruct get_shindo(float shindo) {
   return {"7", WHITE, 0xa018};
 }
 
+//フィルター係数の事前計算
 void calc_Filter_const(void){
   for(int i=0;i<FFT_num;i++){
     int i_tmp=i;
@@ -690,6 +705,7 @@ void calc_Filter_const(void){
   }
 }
 
+//DC成分除去
 void DCRemoval(float *vData, uint16_t samples) {
   float *p = vData;
   float *end = vData + samples;
@@ -751,6 +767,7 @@ IRAM_ATTR void Apply_Filter_FFT(float *dataR, float *dataI, float *out_sq) {
   }
 }
 
+//加速度波形から震度を計算
 float calc_shindo(float *data_X,float *data_Y,float *data_Z){
   memset(result, 0, sample_num * sizeof(float));
   Apply_Filter_FFT(data_X, data_Y, result);
@@ -769,7 +786,8 @@ float calc_shindo(float *data_X,float *data_Y,float *data_Z){
   else return shindo;
 }
 
-void form_acc_array(float *arr, float *b, int length, int current_i) {
+//加速度波形を時刻歴に
+void sort_waveform(float *arr, float *b, int length, int current_i) {
     int len1 = length - (current_i + 1);
     int len2 = current_i + 1;
     
