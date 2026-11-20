@@ -614,6 +614,10 @@
                 connection_status("接続確立");
             });
             socket.addEventListener("close", (event) => {
+                if (event.code === 1008) {
+                    connection_status("接続数上限");
+                    return alert("同時接続数制限に達しました。他の端末を切断してください。\n自動的に再接続を試行します。");
+                }
                 connection_status("切断");
                 if (reconnect_timer) clearTimeout(reconnect_timer)
                 reconnect_timer = setTimeout(wsConnect, 1000)
