@@ -450,12 +450,10 @@ void loop() {
     }
   }
 
-  int local_battery = 0;
   if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-    local_battery = M5.Power.getBatteryLevel();
+    BatteryLevel = M5.Power.getBatteryLevel();
     xSemaphoreGive(i2cMutex);
   }
-  BatteryLevel = local_battery;
 
   uint16_t target_led_color = 0;
 
