@@ -28,6 +28,12 @@ const char MDNS_NAME[] = "sms1";          //domain name
 const IPAddress ip(192, 168, 4, 1);       //LocalIP
 const IPAddress subnet(255, 255, 255, 0); //SubnetMask
 
+constexpr uint16_t COLOR_DarkBG   = 0x31a7; // ヘッダ・波形背景
+constexpr uint16_t COLOR_LightBG  = 0x39a7; // 画面背景・ボタン背景
+constexpr uint16_t COLOR_GrayText = 0x630d; // ボタン文字・グレー文字
+constexpr uint16_t COLOR_Grid     = 0x4208; // 波形グリッド
+constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操作時間[ms]
+
 
 const int sample_num = 6000;
 const int FFT_num = 8192;
@@ -51,10 +57,6 @@ float *x_highpass;
 float *y_highpass;
 float *z_highpass;
 
-int last_index0 = -1;
-
-int BatteryLevel = 0;
-
 volatile uint8_t current_brightness = 255;
 
 struct AccData {
@@ -71,7 +73,6 @@ struct WSPacket {
     uint8_t pad[3]; //余白
     AccData data[MAX_SEND_SAMPLES];
 };
-WSPacket Packet_Sensor0;
 
 struct ShindoStruct {
   const char* grade;
@@ -81,11 +82,10 @@ struct ShindoStruct {
 
 volatile unsigned long lastInteractionTime = 0;
 volatile bool sleeping = false;
-static float z_dc = -99999.0f;//スリープ解除判定用のUD軸DC成分
-TaskHandle_t sensorTaskHandle;
 void sensorTask(void *pvParameters) {
   const TickType_t xFrequency = pdMS_TO_TICKS(10);//10msのtick数を計算
   TickType_t xLastWakeTime = xTaskGetTickCount();  // 実行時刻保持
+  static float z_dc = -99999.0f;//スリープ解除判定用のUD軸DC成分
 
 
   byte bs5_0[9];
@@ -117,14 +117,15 @@ void sensorTask(void *pvParameters) {
       write_seq++; // 奇数にする（書き込み中フラグ）
       portEXIT_CRITICAL(&indexMux);
 
+      float factor = 980.665f / 128000.0f;
       //係数は：重力加速度[gal] / 感度[LSB/g]
-      //±2g: 980.665f / 256000.0f = 0.00383072265f
-      //±4g: 980.665f / 128000.0f = 0.00766144531f
-      //±8g: 980.665f / 64000.0f =0.01532289062f
+      //±2g: 980.665f / 256000.0f
+      //±4g: 980.665f / 128000.0f
+      //±8g: 980.665f / 64000.0f
 
-      x_hist0[next_index] = xRaw0 * -0.007661f;//反転取り付けのためマイナス
-      y_hist0[next_index] = yRaw0 * 0.007661f;
-      z_hist0[next_index] = zRaw0 * -0.007661f;//反転取り付けのためマイナス
+      x_hist0[next_index] = xRaw0 * -factor;//反転取り付けのためマイナス
+      y_hist0[next_index] = yRaw0 * +factor;
+      z_hist0[next_index] = zRaw0 * -factor;//反転取り付けのためマイナス
 
       portENTER_CRITICAL(&indexMux);
       current_index = next_index;
@@ -147,10 +148,11 @@ void sensorTask(void *pvParameters) {
   }
 }
 
-TaskHandle_t wsTaskHandle;
-uint8_t sequence_Sensor0 = 0;
 void wsTask(void *pvParameters){
   const TickType_t xDelay = pdMS_TO_TICKS(600);
+  static int last_index0 = -1;
+  static WSPacket Packet_Sensor0;
+  static uint8_t sequence_Sensor0 = 0;
 
   while (true) {//600msごとに
     vTaskDelay(xDelay);
@@ -164,7 +166,6 @@ void wsTask(void *pvParameters){
   }
 }
 
-TaskHandle_t touchTaskHandle;
 LGFX_Button qrBtn;
 volatile bool showing_qr = false;
 void TouchTask(void *pvParameters){
@@ -195,7 +196,7 @@ void TouchTask(void *pvParameters){
       Ignore_touch = false;
     }
 
-    if (!sleeping && (long)(millis() - lastInteractionTime) > 30000) {
+    if (!sleeping && (long)(millis() - lastInteractionTime) > SLEEP_TIMEOUT_MS) {
       sleeping = true;
     }
   }
@@ -227,8 +228,8 @@ void setup() {
   M5.Led.setAllColor((uint16_t)0);
 
   M5.Display.setBrightness(current_brightness);
-  M5.Display.fillScreen(0x31a7);
-  M5.Display.setTextColor(WHITE, 0x31a7);
+  M5.Display.fillScreen(COLOR_LightBG);
+  M5.Display.setTextColor(WHITE, COLOR_LightBG);
   M5.Display.setTextSize(0.5f);
   M5.Display.drawCentreString("SMS-1 Seismometer", 160, 100, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
   M5.Display.setTextSize(1.0f);
@@ -294,7 +295,7 @@ void setup() {
     4096,
     NULL,
     5,//高優先度
-    &sensorTaskHandle,
+    NULL,
     1//コア1（loop()とセンサータスクのみ割り当てでジッター抑制）
   );
 
@@ -346,19 +347,19 @@ void setup() {
   server.addHandler(&ws);
   server.begin();
 
-  canvas.fillScreen(0x31a7);
+  canvas.fillScreen(COLOR_LightBG);
 
-  canvas.fillRect(0, 0, 320, 24, 0x2104);
+  canvas.fillRect(0, 0, 320, 24, COLOR_DarkBG);
   canvas.setTextSize(1);              // テキストサイズ倍率(整数で指定)
-  canvas.setTextColor(WHITE, 0x2104);
+  canvas.setTextColor(WHITE, COLOR_DarkBG);
   canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
 
-  qrBtn.initButtonUL(&canvas, 218, 172, 45, 45, 0x62626cU, 0x363639U, 0xccccccU, "QR");
+  qrBtn.initButtonUL(&canvas, 218, 172, 45, 45, COLOR_GrayText, COLOR_LightBG, COLOR_GrayText, "QR");
   qrBtn.setDrawCb([](LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool invert, const char* long_name) {
-    uint32_t fill = invert ? 0x62626cU : 0x363639U;
+    uint16_t fill = invert ? COLOR_GrayText : COLOR_LightBG;
     gfx->fillRoundRect(x, y, w, h, 7, fill);
-    gfx->drawRoundRect(x, y, w, h, 7, 0x62626cU);
-    gfx->setTextColor(0xccccccU, fill);
+    gfx->drawRoundRect(x, y, w, h, 7, COLOR_GrayText);
+    gfx->setTextColor(invert ? COLOR_LightBG : COLOR_GrayText, fill);
     gfx->setTextDatum(MC_DATUM);
     gfx->drawString(long_name ? long_name : "QR", x + w / 2, y + h / 2);
     gfx->setTextDatum(0);
@@ -370,7 +371,7 @@ void setup() {
     4096,
     NULL,
     1,//中優先度
-    &wsTaskHandle,
+    NULL,
     0                 // 実行するコア（0 = PRO_CPU）
   );
   xTaskCreatePinnedToCore(
@@ -379,16 +380,17 @@ void setup() {
     8192,
     NULL,
     2,//低優先度
-    &touchTaskHandle,
+    NULL,
     0                 // 実行するコア（0 = PRO_CPU）
   );
 }
 
-int shindo_bypass = false;
 void loop() {
   static bool applied_sleeping = false;
   static uint8_t applied_brightness = current_brightness;
   static bool applied_showing_qr = false;
+  static int BatteryLevel = 0;
+  static bool shindo_bypass = false;
 
   bool target_sleeping = sleeping;
   uint8_t target_brightness = current_brightness;
@@ -443,13 +445,13 @@ void loop() {
     } while ((seq1 & 1) || (seq1 != seq2));
 
     //直流成分除去
-    DCRemoval(x_highpass,6000);
-    DCRemoval(y_highpass,6000);
-    DCRemoval(z_highpass,6000);
+    DCRemoval(x_highpass, sample_num);
+    DCRemoval(y_highpass, sample_num);
+    DCRemoval(z_highpass, sample_num);
     
     float PGA = 0;
     float PGA_z = 0;
-    for (int i = sample_num - 1000; i < sample_num; i++) {
+    for (int i = sample_num - (SAMPLING_FREQUENCY * 10); i < sample_num; i++) {
       float GA = x_highpass[i]*x_highpass[i] + y_highpass[i]*y_highpass[i] + z_highpass[i]*z_highpass[i];//ベクトル合成のsqrt()はあとでやる
       float GA_z = z_highpass[i]*z_highpass[i];
       if(PGA < GA) { PGA = GA; }
@@ -459,7 +461,7 @@ void loop() {
     PGA_z = sqrt(PGA_z);
 
     canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-    canvas.fillRect(0, 25, 320, 215, 0x31a7);
+    canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
     canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
     canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
     canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
@@ -498,28 +500,28 @@ void loop() {
 
   if (!target_sleeping) {
     if (target_showing_qr) {
-      canvas.fillRect(0, 25, 320, 215, 0x31a7);
+      canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
 
       // 左 (Wi-Fi, V4, 99x99）
-      canvas.fillRect(22, 50, 120, 120, 0xffff);
+      canvas.fillRect(22, 50, 120, 120, WHITE);
       canvas.qrcode("WIFI:T:WPA;S:" + String(WIFI_SSID) + ";P:" + String(WIFI_PWD) + ";;", 32, 60, 99, 4);
 
       // 右 (URL, V2, 100x100）
-      canvas.fillRect(178, 50, 120, 120, 0xffff);
+      canvas.fillRect(178, 50, 120, 120, WHITE);
       canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
 
       // 真ん中の右矢印
-      canvas.setTextColor(0xbdd7, 0x31a7);
+      canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
       canvas.drawCentreString("→", 160, 102, &fonts::lgfxJapanGothicP_16);
 
       // 下部ヒント
-      canvas.setTextColor(0x9cf3, 0x31a7);
+      canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
       canvas.drawCentreString("画面タップで戻る", 160, 208, &fonts::lgfxJapanGothicP_12);
     } else {
       canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
       qrBtn.drawButton();
     }
-    canvas.setTextColor(WHITE, 0x2104);
+    canvas.setTextColor(WHITE, COLOR_DarkBG);
     canvas.setTextPadding(80);//桁数変化で左に残るのを防止
     canvas.drawRightString("Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
     canvas.setTextPadding(0);
@@ -544,10 +546,10 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   //縦範囲：35～中心75～115
   //横範囲：35～中心160～285
   canvas.setClipRect(10, 35, 300, 80);//描画範囲を限定（保険）
-  canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);
+  canvas.fillRoundRect(10, 35, 300, 80, 4, COLOR_DarkBG);
 
   //縦横目盛り線描画
-  canvas.setColor(0x4208);
+  canvas.setColor(COLOR_Grid);
   canvas.drawLine(35, 75, 285, 75);
   for (int i = 0; i <= 10; i++) {
     int x = 35 + i * (250 / 10);
@@ -561,7 +563,7 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   float scale = max(10.0f, powf(10.0f, ceilf(log10f(Peak))));//対数を切り上げでスケール算出
 
   for (int i = 0; i < 250; i++) {
-    float *p = &waveform[sample_num - 1000 + i * 4];
+    float *p = &waveform[sample_num - (SAMPLING_FREQUENCY * 10) + i * 4];
     float peak = p[0];
     if (fabsf(p[1]) > fabsf(peak)) peak = p[1];
     if (fabsf(p[2]) > fabsf(peak)) peak = p[2];
@@ -576,14 +578,14 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
 
   //左下キャプション
-  canvas.setTextColor(0xbdd7, 0x18c3);
+  canvas.setTextColor(COLOR_GrayText, COLOR_DarkBG);
   canvas.setTextDatum(BL_DATUM);
   canvas.drawString("-10s", 38, 112);
 
   //左右キャプション
   canvas.setRotation(1);
   canvas.setTextDatum(MC_DATUM);//中央合わせ
-  canvas.setTextColor(0xbdd7);
+  canvas.setTextColor(COLOR_GrayText);
   canvas.drawString(axis, 75, 320 - 24);//"UD","NS"とか
   canvas.drawString("±" + String(scale, 0) + "gal", 75, 320 - 296);
 
@@ -642,10 +644,10 @@ ShindoStruct get_shindo(float shindo) {
   if (shindo < 3.5) return {"3",  0xc63c, 0x4250};
   if (shindo < 4.5) return {"4",  0x4a49, 0xdeac};
   if (shindo < 5.0) return {"5-", 0x2945, 0xe4e0};
-  if (shindo < 5.5) return {"5+", 0x0000, 0xeae2};
-  if (shindo < 6.0) return {"6-", 0xffff, 0xc0c0};
-  if (shindo < 6.5) return {"6+", 0xffff, 0x8002};
-  return {"7", 0xffff, 0xa018};
+  if (shindo < 5.5) return {"5+", BLACK, 0xeae2};
+  if (shindo < 6.0) return {"6-", WHITE, 0xc0c0};
+  if (shindo < 6.5) return {"6+", WHITE, 0x8002};
+  return {"7", WHITE, 0xa018};
 }
 
 
