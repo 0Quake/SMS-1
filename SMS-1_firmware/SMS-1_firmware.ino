@@ -266,25 +266,25 @@ void setup() {
 }
 
 void loop() {
-  static bool applied_sleeping = false;
-  static uint8_t applied_brightness = current_brightness;
-  static bool applied_showing_qr = false;
+  static bool curr_sleeping = false;
+  static uint8_t curr_brightness = current_brightness;
+  static bool curr_showing_qr = false;
   static int BatteryLevel = 0;
 
-  bool target_sleeping = sleeping;
-  uint8_t target_brightness = current_brightness;
-  bool target_showing_qr = showing_qr;
+  bool new_sleeping = sleeping;
+  uint8_t new_brightness = current_brightness;
+  bool new_showing_qr = showing_qr;
 
   if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
     //スリープ状態更新
-    if (target_sleeping != applied_sleeping) {
-      applied_brightness = sleep(target_sleeping);
-      applied_sleeping = target_sleeping;
+    if (new_sleeping != curr_sleeping) {
+      curr_brightness = sleep(new_sleeping);
+      curr_sleeping = new_sleeping;
     }
     //画面輝度更新
-    if (!target_sleeping && target_brightness != applied_brightness) {
-      M5.Display.setBrightness(target_brightness);
-      applied_brightness = target_brightness;
+    if (!new_sleeping && new_brightness != curr_brightness) {
+      M5.Display.setBrightness(new_brightness);
+      curr_brightness = new_brightness;
     }
 
     //電池残量更新
@@ -293,29 +293,29 @@ void loop() {
     xSemaphoreGive(i2cMutex);
   }
 
-  uint16_t target_led_color = 0;
-  if(!target_sleeping) {
+  uint16_t new_led_color = 0;
+  if(!new_sleeping) {
     //タイトルバーの描画
     drawTitleBar(BatteryLevel);
 
     //メニューまたはサマリーの描画
-    if (target_showing_qr) {
+    if (new_showing_qr) {
       drawMenu();
     } else {
-      target_led_color = drawSummary(!target_showing_qr && applied_showing_qr);
+      new_led_color = drawSummary(!new_showing_qr && curr_showing_qr);
     }
 
     canvas.pushSprite(&M5.Display, 0, 0);
-    applied_showing_qr = target_showing_qr;
+    curr_showing_qr = new_showing_qr;
   } else {
-    applied_showing_qr = false;
+    curr_showing_qr = false;
   }
 
   //LEDの色変更
-  static uint16_t applied_led_color = 0;
-  if (target_led_color != applied_led_color) {
-    M5.Led.setAllColor(target_led_color);
-    applied_led_color = target_led_color;
+  static uint16_t curr_led_color = 0;
+  if (new_led_color != curr_led_color) {
+    M5.Led.setAllColor(new_led_color);
+    curr_led_color = new_led_color;
   }
 
   // WebSocketのクリーンアップ
@@ -323,8 +323,8 @@ void loop() {
 
   //ディレイ　更新の必要があればすぐに次のループへ
   for (int i = 0; i < 5; i++) {
-    if (sleeping != applied_sleeping) break;
-    if (!sleeping && (current_brightness != applied_brightness || showing_qr != applied_showing_qr)) break;
+    if (sleeping != curr_sleeping) break;
+    if (!sleeping && (current_brightness != curr_brightness || showing_qr != curr_showing_qr)) break;
     delay(50);
   }
 }
