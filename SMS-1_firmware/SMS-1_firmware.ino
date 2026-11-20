@@ -497,67 +497,67 @@ void loop() {
       lastTouchTime = millis();
     }
 
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-      canvas.fillRect(0, 25, 320, 215, 0x31a7);
-      canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
-      canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
-      canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
+    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+    canvas.fillRect(0, 25, 320, 215, 0x31a7);
+    canvas.setTextColor(WHITE);           // テキスト色(文字色, 文字背景)
+    canvas.setCursor(10, 130);              // テキスト表示座標(x座標, y座標)
+    canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
 
-      canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
-      canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
+    canvas.setTextColor(shindo.color); // テキスト色(文字色, 文字背景)
+    canvas.fillRoundRect(10, 160, 158, 70, 7, shindo.background);  //Disp:240x320
 
-      canvas.setCursor(24, 194);             // テキスト表示座標(x座標, y座標)
-      canvas.print("震度");
-      canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
+    canvas.setCursor(24, 194);             // テキスト表示座標(x座標, y座標)
+    canvas.print("震度");
+    canvas.drawCentreString(shindo.grade, 89, 175, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
       
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-      canvas.setCursor(119, 195);              // テキスト表示座標(x座標, y座標)
-      canvas.printf("(%.1f)", shindo_n);
+    canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+    canvas.setCursor(119, 195);              // テキスト表示座標(x座標, y座標)
+    canvas.printf("(%.1f)", shindo_n);
 
 
-      canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);  //Disp:240x320
-      //35 75 115
+    canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);  //Disp:240x320
+    //35 75 115
 
-      canvas.setColor(0x39E8);
-      for (int i = 0; i <= 10; i++) {
-        int x = 35 + i * (250 / 10);
-        canvas.drawLine(x, 35+5, x, 115-5);
-      }
+    canvas.setColor(0x39E8);
+    for (int i = 0; i <= 10; i++) {
+      int x = 35 + i * (250 / 10);
+      canvas.drawLine(x, 35+5, x, 115-5);
+    }
 
-      canvas.setColor(WHITE);
-      int X0 = 0;
-      int Y0 = 0;
-      float scale = max(10.0f, powf(10.0f, ceilf(log10f(PGA_z))));
-      for (int i = 0; i < 250; i++) {
-        float *p = &z_highpass[sample_num - 1000 + i * 4];
-        float peak = p[0];
-        if (fabsf(p[1]) > fabsf(peak)) peak = p[1];
-        if (fabsf(p[2]) > fabsf(peak)) peak = p[2];
-        if (fabsf(p[3]) > fabsf(peak)) peak = p[3];
+    canvas.setColor(WHITE);
+    int X0 = 0;
+    int Y0 = 0;
+    float scale = max(10.0f, powf(10.0f, ceilf(log10f(PGA_z))));
+    for (int i = 0; i < 250; i++) {
+      float *p = &z_highpass[sample_num - 1000 + i * 4];
+      float peak = p[0];
+      if (fabsf(p[1]) > fabsf(peak)) peak = p[1];
+      if (fabsf(p[2]) > fabsf(peak)) peak = p[2];
+      if (fabsf(p[3]) > fabsf(peak)) peak = p[3];
   
-        int x = 35 + i;
-        int y = int(peak / scale * 37) + 75;
-        if(0 < i) canvas.drawLine(X0, Y0, x, y);
-        X0 = x;
-        Y0 = y;
-      }
+      int x = 35 + i;
+      int y = -int(peak / scale * 37) + 75;
+      if(0 < i) canvas.drawLine(X0, Y0, x, y);
+      X0 = x;
+      Y0 = y;
+    }
 
 
-      canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
-      canvas.setTextColor(0xbdd7, 0x18c3); // テキスト色(文字色, 文字背景)
-      canvas.setTextDatum(BL_DATUM);       // 左下基準
-      canvas.drawString("-10s", 38, 112);
-      canvas.setTextDatum(0);              // 基準を戻す
+    canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
+    canvas.setTextColor(0xbdd7, 0x18c3); // テキスト色(文字色, 文字背景)
+    canvas.setTextDatum(BL_DATUM);       // 左下基準
+    canvas.drawString("-10s", 38, 112);
+    canvas.setTextDatum(0);              // 基準を戻す
 
-      canvas.setTextColor(0xbdd7); // テキスト色(文字色, 文字背景)
-      canvas.setRotation(3);                // 90° 反時計回り（下→上）
-      canvas.setTextDatum(MC_DATUM);        // 中央基準にすると位置合わせが楽
+    canvas.setTextColor(0xbdd7); // テキスト色(文字色, 文字背景)
+    canvas.setRotation(1);                // 90° 反時計回り（下→上）
+    canvas.setTextDatum(MC_DATUM);        // 中央基準にすると位置合わせが楽
 
-      canvas.drawString("UD", 240 - 75, 24);
-      canvas.drawString("±" + String(scale, 0) + "gal", 240 - 75, 296);
+    canvas.drawString("UD", 75, 320 - 24);
+    canvas.drawString("±" + String(scale, 0) + "gal", 75, 320 - 296);
 
-      canvas.setRotation(0);
-      canvas.setTextDatum(0);               // 基準を戻す
+    canvas.setRotation(0);
+    canvas.setTextDatum(0);               // 基準を戻す
   }
 
   static uint16_t applied_led_color = 0;
