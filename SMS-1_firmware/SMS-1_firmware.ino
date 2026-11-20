@@ -527,6 +527,12 @@ void loop() {
       canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
       canvas.setCursor(119, 195);              // テキスト表示座標(x座標, y座標)
       canvas.printf("(%.1f)", shindo_n);
+
+      static uint16_t applied_led_color = 0;
+        if (target_led_color != applied_led_color) {
+        M5.Led.setAllColor(target_led_color);
+        applied_led_color = target_led_color;
+      }
     }
 
 
@@ -578,12 +584,6 @@ void loop() {
   }
 
   shindo_bypass = !shindo_bypass;//震度の計算を間引く
-
-  static uint16_t applied_led_color = 0;
-  if (target_led_color != applied_led_color) {
-    M5.Led.setAllColor(target_led_color);
-    applied_led_color = target_led_color;
-  }
 
   if (!target_sleeping) {
     if (target_showing_qr) {
