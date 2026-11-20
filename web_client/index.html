@@ -722,7 +722,7 @@
 
             var sequence = view.getUint8(8);
 
-            //float32arrayに（先頭8バイト（センサー識別用とデータ長用）をスキップ）
+            //float32arrayに（先頭12バイト（センサー識別用とデータ長用）をスキップ）
             const floatArray = new Float32Array(packet, 12);
 
             //データ数を計算
