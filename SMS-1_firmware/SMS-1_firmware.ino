@@ -261,29 +261,22 @@ void setup() {
   }
   //↑メモリ確保
 
-  pinMode(1, INPUT_PULLUP);
-  pinMode(2, INPUT_PULLUP);
-
   i2cMutex = xSemaphoreCreateMutex();
   if (!i2cMutex) {
     die("Error: Mutex Init Failed");
   }
 
-  Wire.begin(2, 1); // I2C通信端子指定(SDA, SCL)
-  Wire.setTimeOut(50); // タイムアウト 50ms
-  //Wire.setClock(400000); // Wireバスを400kHz(はやい)に
+  pinMode(1, INPUT_PULLUP);
+  pinMode(2, INPUT_PULLUP);
+
+  Wire.begin(2, 1);     // I2C通信端子指定(SDA, SCL)
+  Wire.setTimeOut(50);  // タイムアウト 50ms
 
   writeADXL(0x2F, 0x52); // リセット（スタンバイ）
   delay(2);              //リセット待ち
 
-  Wire.beginTransmission(0x1D);
-  Wire.write(0x00);
-  uint8_t err = Wire.endTransmission(false);
-  uint8_t devId = 0;
-  if (err == 0 && Wire.requestFrom(0x1D, 1) == 1) {
-    devId = Wire.read();
-  }
-  if (devId != 0xAD) {
+  //デバイスID確認（疎通確認）
+  if (readADXL(0x00) != 0xAD) {
     die("Error: Sensor Unavailable");
   }
 
@@ -527,7 +520,9 @@ void loop() {
       qrBtn.drawButton();
     }
     canvas.setTextColor(WHITE, 0x2104);
-    canvas.drawRightString("     Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
+    canvas.setTextPadding(80);//桁数変化で左に残るのを防止
+    canvas.drawRightString("Bat."+String(BatteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
+    canvas.setTextPadding(0);
     canvas.pushSprite(&M5.Display, 0, 0);
     applied_showing_qr = target_showing_qr;
   } else {
@@ -548,6 +543,7 @@ void loop() {
 void drawWaveform(float *waveform, float Peak, const char* axis) {
   //縦範囲：35～中心75～115
   //横範囲：35～中心160～285
+  canvas.setClipRect(10, 35, 300, 80);//描画範囲を限定（保険）
   canvas.fillRoundRect(10, 35, 300, 80, 4, 0x18c3);
 
   //縦横目盛り線描画
@@ -594,6 +590,8 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   // 基準を戻す
   canvas.setRotation(0);
   canvas.setTextDatum(0);
+  //描画範囲限定を解除
+  canvas.clearClipRect();
 }
 
 void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
@@ -758,6 +756,14 @@ void form_acc_array(float *arr, float *b, int length, int current_i) {
     
     memcpy(b, arr + current_i + 1, len1 * sizeof(float));    
     memcpy(b + len1, arr, len2 * sizeof(float));
+}
+// ADXL355のレジスタを読み込み
+void readADXL(uint8_t reg) {
+  Wire.beginTransmission(0x1D);
+  Wire.write(reg);
+  if (!Wire.endTransmission(false)) return 0;//error
+  if (Wire.requestFrom(0x1D, 1) != 1) return 0;//error
+  return Wire.read();
 }
 // ADXL355のレジスタに書き込み
 void writeADXL(uint8_t reg, uint8_t val) {
