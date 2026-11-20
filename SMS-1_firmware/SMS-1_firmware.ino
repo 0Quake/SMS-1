@@ -83,125 +83,9 @@ struct ShindoStruct {
 
 volatile unsigned long lastInteractionTime = 0;
 volatile bool sleeping = false;
-void sensorTask(void *pvParameters) {
-  const TickType_t xFrequency = pdMS_TO_TICKS(10);//10msのtick数を計算
-  TickType_t xLastWakeTime = xTaskGetTickCount();  // 実行時刻保持
-  static float z_dc = -99999.0f;//スリープ解除判定用のUD軸DC成分
-
-
-  byte bs5_0[9];
-  while (true) {
-    bool i2cSuccess = false;
-    Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
-    Wire.write(0x08);             // 読み取りレジスタアドレス指定して書き込み
-
-    // データ受信（読み取り）
-    if (Wire.endTransmission(true) == 0 ) {// 書き込み完了、ステータス検証
-      if (Wire.requestFrom(0x1D, 9) == 9) { // 受信データリクエスト（I2Cアドレスと受信バイト数指定）、バイト数検証
-        Wire.readBytes(bs5_0, 9);
-        i2cSuccess = true;
-      }
-    }
-
-    if (i2cSuccess) {
-      int32_t xRaw0 = ((int32_t)bs5_0[0] << 12) | ((int32_t)bs5_0[1] << 4) | ((int32_t)bs5_0[2] >> 4);
-      int32_t yRaw0 = ((int32_t)bs5_0[3] << 12) | ((int32_t)bs5_0[4] << 4) | ((int32_t)bs5_0[5] >> 4);
-      int32_t zRaw0 = ((int32_t)bs5_0[6] << 12) | ((int32_t)bs5_0[7] << 4) | ((int32_t)bs5_0[8] >> 4);
-
-      xRaw0 = (xRaw0 << 12) >> 12;
-      yRaw0 = (yRaw0 << 12) >> 12;
-      zRaw0 = (zRaw0 << 12) >> 12;
-
-      int next_index;
-      portENTER_CRITICAL(&indexMux);
-      next_index = (current_index + 1) % sample_num;//インクリメント＆sample_numで折り返す
-      write_seq++; // 奇数にする（書き込み中フラグ）
-      portEXIT_CRITICAL(&indexMux);
-
-      float factor = 980.665f / 128000.0f;
-      //係数は：重力加速度[gal] / 感度[LSB/g]
-      //±2g: 980.665f / 256000.0f
-      //±4g: 980.665f / 128000.0f
-      //±8g: 980.665f / 64000.0f
-
-      x_hist0[next_index] = xRaw0 * -factor;//反転取り付けのためマイナス
-      y_hist0[next_index] = yRaw0 * +factor;
-      z_hist0[next_index] = zRaw0 * -factor;//反転取り付けのためマイナス
-
-      portENTER_CRITICAL(&indexMux);
-      current_index = next_index;
-      write_seq++; // 偶数にする（書き込み完了フラグ）
-      portEXIT_CRITICAL(&indexMux);
-
-      //揺れ検知によるスリープ解除
-      float z_gal = z_hist0[next_index];
-      if(z_dc == -99999.0f) z_dc = z_gal;//初回はDC成分を初期化
-      z_dc = z_dc * 0.98f + z_gal * 0.02f;//DC成分の更新
-
-      if (sleeping && fabsf(z_gal - z_dc) > 10.0f) {
-        sleeping = false;
-        lastInteractionTime = millis();
-      }
-    }
-
-    //100hz実行のためのdelay
-    vTaskDelayUntil(&xLastWakeTime, xFrequency);
-  }
-}
-
-void wsTask(void *pvParameters){
-  const TickType_t xDelay = pdMS_TO_TICKS(600);
-  static int last_index0 = -1;
-  static WSPacket Packet_Sensor0;
-  static uint8_t sequence_Sensor0 = 0;
-
-  while (true) {//600msごとに
-    vTaskDelay(xDelay);
-
-    int local_current_index;
-    portENTER_CRITICAL(&indexMux);
-    local_current_index = current_index;
-    portEXIT_CRITICAL(&indexMux);
-
-    send_ws_packet(0, x_hist0, y_hist0, z_hist0, last_index0, &Packet_Sensor0, sequence_Sensor0, local_current_index); 
-  }
-}
 
 LGFX_Button qrBtn;
 volatile bool showing_qr = false;
-void TouchTask(void *pvParameters){
-  lastInteractionTime = millis();
-  while (true) {
-    vTaskDelay(pdMS_TO_TICKS(sleeping ? 150 : 20));
-    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-      M5.update();
-      xSemaphoreGive(i2cMutex);
-    }
-    auto t = M5.Touch.getDetail();
-    static bool Ignore_touch = false;
-
-    if (!sleeping && !Ignore_touch) {
-      qrBtn.press(t.isPressed() && qrBtn.contains(t.x, t.y));
-      if (showing_qr && t.wasPressed()) showing_qr = false; // 表示中にタップで閉じる
-      else if (qrBtn.justPressed())     showing_qr = true;  // 通常時にボタンで開く
-    } else {
-      qrBtn.press(false);
-      showing_qr = false;
-    }
-
-    if (M5.Touch.getCount() > 0) {
-      if (sleeping) Ignore_touch = true;
-      sleeping = false;
-      lastInteractionTime = millis();
-    } else {
-      Ignore_touch = false;
-    }
-
-    if (!sleeping && (long)(millis() - lastInteractionTime) > SLEEP_TIMEOUT_MS) {
-      sleeping = true;
-    }
-  }
-}
 
 void setup() {
   Serial.begin(115200);
@@ -445,20 +329,10 @@ void loop() {
   }
 }
 
-//スリープ切り替え
-uint8_t sleep(bool sleeping) {
-  uint8_t new_brightness = 0;
-  if (sleeping) {
-    new_brightness = 0;
-    M5.Display.sleep();
-  } else {
-    new_brightness = current_brightness;
-    M5.Display.wakeup();
-  }
-  M5.Display.setBrightness(new_brightness);
 
-  return new_brightness;
-}
+//
+//画面描画
+//
 
 //タイトルバーの描画
 void drawTitleBar(int batteryLevel) {
@@ -625,6 +499,11 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   canvas.clearClipRect();
 }
 
+
+//
+//   ネットワーク
+//
+
 //WebSocketパケットの送信
 void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
     packet->sensorId = sensorId;
@@ -668,42 +547,29 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
     ws.binaryAll((uint8_t*)packet, packetSize);
 }
 
-//震度の変換
-ShindoStruct convert_shindo(float shindo) {
-  if (shindo < 0.5) return {"0",  0xc618, 0x528a};
-  if (shindo < 1.5) return {"1",  0x3a0b, 0x9d78};
-  if (shindo < 2.5) return {"2",  0x0861, 0x5bd5};
-  if (shindo < 3.5) return {"3",  0xc63c, 0x4250};
-  if (shindo < 4.5) return {"4",  0x4a49, 0xdeac};
-  if (shindo < 5.0) return {"5-", 0x2945, 0xe4e0};
-  if (shindo < 5.5) return {"5+", BLACK,  0xeae2};
-  if (shindo < 6.0) return {"6-", WHITE,  0xc0c0};
-  if (shindo < 6.5) return {"6+", WHITE,  0x8002};
-  return {"7", WHITE, 0xa018};
-}
+//WebSocket送信タスク
+void wsTask(void *pvParameters){
+  const TickType_t xDelay = pdMS_TO_TICKS(600);
+  static int last_index0 = -1;
+  static WSPacket Packet_Sensor0;
+  static uint8_t sequence_Sensor0 = 0;
 
-//フィルター係数の事前計算
-void calc_Filter_const(void){
-  for(int i=0;i<FFT_num;i++){
-    int i_tmp=i;
-    if (i>FFT_num/2){//ナイキスト周波数以降の値は折り返し
-      i_tmp=FFT_num-i;
-    }
-    if(i==0){//直流成分は除去する(後述のFCがZeroDivisionにならないよう、例外処理する)
-      Filter_const[i]=0.0;
-    }
-    else{
-      float freq=i_tmp*SAMPLING_FREQUENCY/(float)FFT_num;
-      float y  = freq / 10.0f;
-      float y2 = y * y;
-      float FH=1/sqrtf(1.0f+0.694f*(y2)+0.241f*(y2*y2)+0.0557f*(y2*y2*y2)+0.009664f*(y2*y2*y2*y2)+0.00134f*(y2*y2*y2*y2*y2)+0.000155f*(y2*y2*y2*y2*y2*y2));
-      float freq_ = freq/0.5f;
-      float FL=sqrtf(1.0f-expf(-freq_*freq_*freq_));
-      float FC=sqrtf(1.0f/freq);
-      Filter_const[i]=FH*FL*FC;
-    }
+  while (true) {//600msごとに
+    vTaskDelay(xDelay);
+
+    int local_current_index;
+    portENTER_CRITICAL(&indexMux);
+    local_current_index = current_index;
+    portEXIT_CRITICAL(&indexMux);
+
+    send_ws_packet(0, x_hist0, y_hist0, z_hist0, last_index0, &Packet_Sensor0, sequence_Sensor0, local_current_index); 
   }
 }
+
+
+//
+//   信号処理
+//
 
 //DC成分除去
 void DCRemoval(float *vData, uint16_t samples) {
@@ -729,6 +595,62 @@ void DCRemoval(float *vData, uint16_t samples) {
 
   while (p < end) {
     *p++ -= mean;//平均を引く
+  }
+}
+
+//加速度波形を時刻歴に
+void sort_waveform(float *arr, float *b, int length, int current_i) {
+    int len1 = length - (current_i + 1);
+    int len2 = current_i + 1;
+    
+    memcpy(b, arr + current_i + 1, len1 * sizeof(float));    
+    memcpy(b + len1, arr, len2 * sizeof(float));
+}
+
+
+//
+//   震度関連
+//
+
+//加速度波形から震度を計算
+float calc_shindo(float *data_X,float *data_Y,float *data_Z){
+  memset(result, 0, sample_num * sizeof(float));
+  Apply_Filter_FFT(data_X, data_Y, result);
+  Apply_Filter_FFT(data_Z, nullptr, result);
+
+  int target_index = int(SAMPLING_FREQUENCY * 0.3) - 1;//0.3秒目
+
+  std::nth_element(result, result + target_index, result + sample_num, std::greater<float>());//降順ソートのかわり
+
+  // ターゲット値の取り出しと平方根
+  float target_val = sqrt(result[target_index]);//0.3秒目の1データにのみベクトル合成のsqrt()をやる
+  float shindo = log10(target_val)*2.0f+0.94f;
+  shindo = float(int(round(shindo * 100.0f) / 10.0f))/10.0f;
+
+  if (shindo <= -99.0f) return -99.0f;//-Inf回避
+  else return shindo;
+}
+
+//フィルター係数の事前計算
+void calc_Filter_const(void){
+  for(int i=0;i<FFT_num;i++){
+    int i_tmp=i;
+    if (i>FFT_num/2){//ナイキスト周波数以降の値は折り返し
+      i_tmp=FFT_num-i;
+    }
+    if(i==0){//直流成分は除去する(後述のFCがZeroDivisionにならないよう、例外処理する)
+      Filter_const[i]=0.0;
+    }
+    else{
+      float freq=i_tmp*SAMPLING_FREQUENCY/(float)FFT_num;
+      float y  = freq / 10.0f;
+      float y2 = y * y;
+      float FH=1/sqrtf(1.0f+0.694f*(y2)+0.241f*(y2*y2)+0.0557f*(y2*y2*y2)+0.009664f*(y2*y2*y2*y2)+0.00134f*(y2*y2*y2*y2*y2)+0.000155f*(y2*y2*y2*y2*y2*y2));
+      float freq_ = freq/0.5f;
+      float FL=sqrtf(1.0f-expf(-freq_*freq_*freq_));
+      float FC=sqrtf(1.0f/freq);
+      Filter_const[i]=FH*FL*FC;
+    }
   }
 }
 
@@ -767,33 +689,25 @@ IRAM_ATTR void Apply_Filter_FFT(float *dataR, float *dataI, float *out_sq) {
   }
 }
 
-//加速度波形から震度を計算
-float calc_shindo(float *data_X,float *data_Y,float *data_Z){
-  memset(result, 0, sample_num * sizeof(float));
-  Apply_Filter_FFT(data_X, data_Y, result);
-  Apply_Filter_FFT(data_Z, nullptr, result);
-
-  int target_index = int(SAMPLING_FREQUENCY * 0.3) - 1;//0.3秒目
-
-  std::nth_element(result, result + target_index, result + sample_num, std::greater<float>());//降順ソートのかわり
-
-  // ターゲット値の取り出しと平方根
-  float target_val = sqrt(result[target_index]);//0.3秒目の1データにのみベクトル合成のsqrt()をやる
-  float shindo = log10(target_val)*2.0f+0.94f;
-  shindo = float(int(round(shindo * 100.0f) / 10.0f))/10.0f;
-
-  if (shindo <= -99.0f) return -99.0f;//-Inf回避
-  else return shindo;
+//震度の変換
+ShindoStruct convert_shindo(float shindo) {
+  if (shindo < 0.5) return {"0",  0xc618, 0x528a};
+  if (shindo < 1.5) return {"1",  0x3a0b, 0x9d78};
+  if (shindo < 2.5) return {"2",  0x0861, 0x5bd5};
+  if (shindo < 3.5) return {"3",  0xc63c, 0x4250};
+  if (shindo < 4.5) return {"4",  0x4a49, 0xdeac};
+  if (shindo < 5.0) return {"5-", 0x2945, 0xe4e0};
+  if (shindo < 5.5) return {"5+", BLACK,  0xeae2};
+  if (shindo < 6.0) return {"6-", WHITE,  0xc0c0};
+  if (shindo < 6.5) return {"6+", WHITE,  0x8002};
+  return {"7", WHITE, 0xa018};
 }
 
-//加速度波形を時刻歴に
-void sort_waveform(float *arr, float *b, int length, int current_i) {
-    int len1 = length - (current_i + 1);
-    int len2 = current_i + 1;
-    
-    memcpy(b, arr + current_i + 1, len1 * sizeof(float));    
-    memcpy(b + len1, arr, len2 * sizeof(float));
-}
+
+//
+//   インターフェース
+//
+
 // ADXL355のレジスタを読み込み
 uint8_t readADXL(uint8_t reg) {
   Wire.beginTransmission(0x1D);
@@ -802,6 +716,7 @@ uint8_t readADXL(uint8_t reg) {
   if (Wire.requestFrom(0x1D, 1) != 1) return 0;//error
   return Wire.read();
 }
+
 // ADXL355のレジスタに書き込み
 void writeADXL(uint8_t reg, uint8_t val) {
   Wire.beginTransmission(0x1D);
@@ -809,10 +724,132 @@ void writeADXL(uint8_t reg, uint8_t val) {
   Wire.write(val);
   Wire.endTransmission(true);
 }
+
+//センサー読み出しタスク
+void sensorTask(void *pvParameters) {
+  const TickType_t xFrequency = pdMS_TO_TICKS(10);//10msのtick数を計算
+  TickType_t xLastWakeTime = xTaskGetTickCount();  // 実行時刻保持
+  static float z_dc = -99999.0f;//スリープ解除判定用のUD軸DC成分
+
+  byte bs5_0[9];
+  while (true) {
+    bool i2cSuccess = false;
+    Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
+    Wire.write(0x08);             // 読み取りレジスタアドレス指定して書き込み
+
+    // データ受信（読み取り）
+    if (Wire.endTransmission(true) == 0 ) {// 書き込み完了、ステータス検証
+      if (Wire.requestFrom(0x1D, 9) == 9) { // 受信データリクエスト（I2Cアドレスと受信バイト数指定）、バイト数検証
+        Wire.readBytes(bs5_0, 9);
+        i2cSuccess = true;
+      }
+    }
+
+    if (i2cSuccess) {
+      int32_t xRaw0 = ((int32_t)bs5_0[0] << 12) | ((int32_t)bs5_0[1] << 4) | ((int32_t)bs5_0[2] >> 4);
+      int32_t yRaw0 = ((int32_t)bs5_0[3] << 12) | ((int32_t)bs5_0[4] << 4) | ((int32_t)bs5_0[5] >> 4);
+      int32_t zRaw0 = ((int32_t)bs5_0[6] << 12) | ((int32_t)bs5_0[7] << 4) | ((int32_t)bs5_0[8] >> 4);
+
+      xRaw0 = (xRaw0 << 12) >> 12;
+      yRaw0 = (yRaw0 << 12) >> 12;
+      zRaw0 = (zRaw0 << 12) >> 12;
+
+      int next_index;
+      portENTER_CRITICAL(&indexMux);
+      next_index = (current_index + 1) % sample_num;//インクリメント＆sample_numで折り返す
+      write_seq++; // 奇数にする（書き込み中フラグ）
+      portEXIT_CRITICAL(&indexMux);
+
+      float factor = 980.665f / 128000.0f;
+      //係数は：重力加速度[gal] / 感度[LSB/g]
+      //±2g: 980.665f / 256000.0f
+      //±4g: 980.665f / 128000.0f
+      //±8g: 980.665f / 64000.0f
+
+      x_hist0[next_index] = xRaw0 * -factor;//反転取り付けのためマイナス
+      y_hist0[next_index] = yRaw0 * +factor;
+      z_hist0[next_index] = zRaw0 * -factor;//反転取り付けのためマイナス
+
+      portENTER_CRITICAL(&indexMux);
+      current_index = next_index;
+      write_seq++; // 偶数にする（書き込み完了フラグ）
+      portEXIT_CRITICAL(&indexMux);
+
+      //揺れ検知によるスリープ解除
+      float z_gal = z_hist0[next_index];
+      if(z_dc == -99999.0f) z_dc = z_gal;//初回はDC成分を初期化
+      z_dc = z_dc * 0.98f + z_gal * 0.02f;//DC成分の更新
+
+      if (sleeping && fabsf(z_gal - z_dc) > 10.0f) {
+        sleeping = false;
+        lastInteractionTime = millis();
+      }
+    }
+
+    //100hz実行のためのdelay
+    vTaskDelayUntil(&xLastWakeTime, xFrequency);
+  }
+}
+
+
+//
+//   システム
+//
+
+//タッチ監視タスク
+void TouchTask(void *pvParameters){
+  lastInteractionTime = millis();
+  while (true) {
+    vTaskDelay(pdMS_TO_TICKS(sleeping ? 150 : 20));
+    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+      M5.update();
+      xSemaphoreGive(i2cMutex);
+    }
+    auto t = M5.Touch.getDetail();
+    static bool Ignore_touch = false;
+
+    if (!sleeping && !Ignore_touch) {
+      qrBtn.press(t.isPressed() && qrBtn.contains(t.x, t.y));
+      if (showing_qr && t.wasPressed()) showing_qr = false; // 表示中にタップで閉じる
+      else if (qrBtn.justPressed())     showing_qr = true;  // 通常時にボタンで開く
+    } else {
+      qrBtn.press(false);
+      showing_qr = false;
+    }
+
+    if (M5.Touch.getCount() > 0) {
+      if (sleeping) Ignore_touch = true;
+      sleeping = false;
+      lastInteractionTime = millis();
+    } else {
+      Ignore_touch = false;
+    }
+
+    if (!sleeping && (long)(millis() - lastInteractionTime) > SLEEP_TIMEOUT_MS) {
+      sleeping = true;
+    }
+  }
+}
+
 //エラー表示して処理終了
 void die(const char* msg) {
   M5.Display.fillScreen(BLACK);
   M5.Display.setTextColor(RED, BLACK);
   M5.Display.drawCentreString(msg, 160, 110, &fonts::lgfxJapanGothicP_16);
   while (true) delay(1000);
+}
+
+//スリープ切り替え
+uint8_t sleep(bool sleeping) {
+  uint8_t new_brightness = 0;
+  if (sleeping) {
+    new_brightness = 0;
+    M5.Display.sleep();
+  } else {
+    new_brightness = current_brightness;
+    M5.Display.wakeup();
+  }
+  M5.Display.setBrightness(new_brightness);
+
+  return new_brightness;
 }
