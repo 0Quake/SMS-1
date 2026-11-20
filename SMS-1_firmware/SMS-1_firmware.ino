@@ -79,6 +79,7 @@ struct ShindoStruct {
   uint16_t background;
 };
 
+static float z_dc = -99999f;//スリープ解除判定用のUD軸DC成分
 TaskHandle_t sensorTaskHandle;
 void sensorTask(void *pvParameters) {
   const TickType_t xFrequency = pdMS_TO_TICKS(10);//10msのtick数を計算
@@ -120,8 +121,6 @@ void sensorTask(void *pvParameters) {
       write_seq++; // 奇数にする（書き込み中フラグ）
       portEXIT_CRITICAL(&indexMux);
 
-      //-0.003831f = 256.0 * 0.1 * 9.80665
-
       //係数は：重力加速度[gal] / 感度[LSB/g]
       //±2g: 980.665f / 256000.0f = 0.00383072265f
       //±4g: 980.665f / 128000.0f = 0.00766144531f
@@ -135,6 +134,16 @@ void sensorTask(void *pvParameters) {
       current_index = next_index;
       write_seq++; // 偶数にする（書き込み完了フラグ）
       portEXIT_CRITICAL(&indexMux);
+
+      //揺れ検知によるスリープ解除
+      float z_gal = zRaw0 * -0.007661f;
+      if(z_dc == -99999f) z_dc = z_gal;//初回はDC成分を初期化
+      z_dc = z_dc * 0.98f + z_gal * 0.02f;//DC成分の更新
+
+      if (sleeping && fabsf(z_gal - z_dc) > 10.0f) {
+        sleeping = false;
+        lastTouchTime = millis();
+      }
     }
 
     //100hz実行のためのdelay
