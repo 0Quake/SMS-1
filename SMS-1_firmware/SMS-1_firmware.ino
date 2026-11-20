@@ -9,6 +9,9 @@
 #include <ESPmDNS.h>
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
+#include <Preferences.h>
+
+Preferences prefs;
 
 M5Canvas canvas(&M5.Display);
 
@@ -28,7 +31,9 @@ const IPAddress ip(192, 168, 4, 1);       //LocalIP
 const IPAddress subnet(255, 255, 255, 0); //SubnetMask
 
 constexpr uint16_t COLOR_DarkBG   = 0x18c3; // ヘッダ・波形背景
-constexpr uint16_t COLOR_LightBG  = 0x39a7; // 画面背景・ボタン背景
+constexpr uint16_t COLOR_LightBG  = 0x39a7; // 画面背景
+constexpr uint16_t COLOR_BtnBG    = 0x39a7; // ボタン背景
+constexpr uint16_t COLOR_BtnBD    = 0x630d; // ボタン枠線
 constexpr uint16_t COLOR_GrayText = 0xce59; // ボタン文字・グレー文字
 constexpr uint16_t COLOR_Grid     = 0x4208; // 波形グリッド
 constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操作時間[ms]
@@ -83,8 +88,15 @@ struct ShindoStruct {
 volatile unsigned long lastInteractionTime = 0;
 volatile bool sleeping = false;
 
-LGFX_Button qrBtn;
-volatile bool showing_qr = false;
+LGFX_Button qrBtn, menuBtn, backBtn;
+LGFX_Button wifiBtn, briBtn, lockBtn, ledBtn;
+
+enum ScreenMode { SCREEN_SUMMARY, SCREEN_QR, SCREEN_MENU };
+volatile ScreenMode screen_mode = SCREEN_SUMMARY;
+volatile bool wifi_enabled = true;
+volatile bool sleep_locked = false;
+volatile bool led_enabled  = true;
+bool svr_started = false;
 
 void setup() {
   Serial.begin(115200);
@@ -94,6 +106,12 @@ void setup() {
   cfg.internal_spk = false; // スピーカーを初期化しない
   M5.begin(cfg);
   M5.Power.begin();
+
+  prefs.begin("sms1", false);
+  wifi_enabled       = prefs.getBool("wifi", true);
+  current_brightness = prefs.getUChar("bri", 255);
+  sleep_locked       = prefs.getBool("lock", false);
+  led_enabled        = prefs.getBool("led", true);
 
   M5.Display.setBrightness(current_brightness);
   show_sprite();
@@ -152,19 +170,12 @@ void setup() {
 
   calc_Filter_const();
 
-  // アクセスポイント設定
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP(WIFI_SSID, WIFI_PWD);
-  WiFi.softAPConfig(ip, ip, subnet); // IPアドレス、ゲートウェイ、サブネットマスクの設定
-
-  int dns_retry = 0;
-  while (!MDNS.begin(MDNS_NAME) && dns_retry < 10) {
-    delay(100);
-    dns_retry++;
+  // アクセスポイント設定・サーバー(HTTP/WS)初期化
+  if (wifi_enabled) {
+    startWiFiAP();
+    init_svr();
+    svr_started = true;
   }
-
-  //サーバー(HTTP/WS)を初期化
-  init_svr();
 
   //画面表示・イベントを初期化（スプライトを上書き）
   init_display();
@@ -195,13 +206,20 @@ void setup() {
 void loop() {
   static bool curr_sleeping = false;
   static uint8_t curr_brightness = current_brightness;
-  static bool curr_showing_qr = false;
+  static ScreenMode curr_screen_mode = SCREEN_SUMMARY;
+  static bool curr_wifi_enabled = wifi_enabled;
+  static bool curr_sleep_locked = sleep_locked;
+  static bool curr_led_enabled = led_enabled;
   static int BatteryLevel = 0;
 
   bool new_sleeping = sleeping;
   uint8_t new_brightness = current_brightness;
-  bool new_showing_qr = showing_qr;
+  ScreenMode new_screen_mode = screen_mode;
+  bool new_wifi_enabled = wifi_enabled;
+  bool new_sleep_locked = sleep_locked;
+  bool new_led_enabled = led_enabled;
 
+  bool bri_changed = false;
   if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
     //スリープ状態更新
     if (new_sleeping != curr_sleeping) {
@@ -212,6 +230,8 @@ void loop() {
     if (!new_sleeping && new_brightness != curr_brightness) {
       M5.Display.setBrightness(new_brightness);
       curr_brightness = new_brightness;
+      prefs.putUChar("bri", new_brightness);
+      bri_changed = true;
     }
 
     //電池残量更新
@@ -222,23 +242,56 @@ void loop() {
     xSemaphoreGive(i2cMutex);
   }
 
+  //設定変更の反映と不揮発保存
+  bool settings_changed = false;
+  if (new_wifi_enabled != curr_wifi_enabled) {
+    if (new_wifi_enabled) {
+      startWiFiAP();
+      if (!svr_started) {
+        init_svr();
+        svr_started = true;
+      }
+    } else {
+      stopWiFiAP();
+    }
+    curr_wifi_enabled = new_wifi_enabled;
+    prefs.putBool("wifi", new_wifi_enabled);
+    settings_changed = true;
+  }
+  if (new_sleep_locked != curr_sleep_locked) {
+    curr_sleep_locked = new_sleep_locked;
+    prefs.putBool("lock", new_sleep_locked);
+    settings_changed = true;
+  }
+  if (new_led_enabled != curr_led_enabled) {
+    curr_led_enabled = new_led_enabled;
+    prefs.putBool("led", new_led_enabled);
+    settings_changed = true;
+  }
+
   uint16_t new_led_color = 0;
   if(!new_sleeping) {
     //タイトルバーの描画
     drawBattery(BatteryLevel);
 
-    //メニューまたはサマリーの描画
-    if (new_showing_qr) {
-      if(!curr_showing_qr) drawQR();
+    //画面モードごとの描画
+    if (new_screen_mode == SCREEN_QR) {
+      if (curr_screen_mode != SCREEN_QR || settings_changed) drawQR(new_wifi_enabled);
+    } else if (new_screen_mode == SCREEN_MENU) {
+      if (curr_screen_mode != SCREEN_MENU || settings_changed || bri_changed) {
+        drawMenu(new_wifi_enabled, new_brightness, new_sleep_locked, new_led_enabled);
+      }
     } else {
-      new_led_color = drawSummary(curr_showing_qr);
+      new_led_color = drawSummary(curr_screen_mode != SCREEN_SUMMARY);
     }
 
     canvas.pushSprite(&M5.Display, 0, 0);
-    curr_showing_qr = new_showing_qr;
+    curr_screen_mode = new_screen_mode;
   } else {
-    curr_showing_qr = false;
+    curr_screen_mode = SCREEN_SUMMARY;
   }
+
+  if (!new_led_enabled) new_led_color = 0;
 
   //LEDの色変更
   static uint16_t curr_led_color = 0;
@@ -248,12 +301,14 @@ void loop() {
   }
 
   // WebSocketのクリーンアップ
-  ws.cleanupClients();
+  if (curr_wifi_enabled) ws.cleanupClients();
 
   //ディレイ　更新の必要があればすぐに次のループへ
   for (int i = 0; i < 5; i++) {
     if (sleeping != curr_sleeping) break;
-    if (!sleeping && (current_brightness != curr_brightness || showing_qr != curr_showing_qr)) break;
+    if (!sleeping && (current_brightness != curr_brightness || screen_mode != curr_screen_mode ||
+                      wifi_enabled != curr_wifi_enabled || sleep_locked != curr_sleep_locked ||
+                      led_enabled != curr_led_enabled)) break;
     delay(50);
   }
 }
@@ -320,9 +375,6 @@ void init_svr() {
       client->close(1008, "Too many clients");
       return;
     }
-
-    //現在の画面輝度を配信
-    client->text("Bri_"+String(current_brightness));
   });
 
   //WebSocket受信イベント
@@ -332,9 +384,7 @@ void init_svr() {
     memcpy(msg, data, len);
     msg[len] = '\0';//データ終わりをマーク
 
-    if(strncmp(msg, "bri_", 4) == 0 && isdigit((unsigned char)msg[4])) {
-      current_brightness = constrain(atoi(msg + 4), 0, 255);
-    } else if(strncmp(msg, "CALIBTIME", 9) == 0 && len == 23){
+    if(strncmp(msg, "CALIBTIME", 9) == 0 && len == 23){
       int year, month, day, hour, minute, second;
 
       //頭9文字無視、各変数に代入
@@ -358,16 +408,25 @@ void init_display() {
   canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
 
   //ボタンイベント
-  qrBtn.initButtonUL(&canvas, 10, 160, 63, 70, COLOR_GrayText, COLOR_LightBG, COLOR_GrayText, "QR");
-  qrBtn.setDrawCb([](LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool invert, const char* long_name) {
-    uint16_t fill = invert ? COLOR_GrayText : COLOR_LightBG;
-    gfx->fillRoundRect(x, y, w, h, 4, fill);
-    gfx->drawRoundRect(x, y, w, h, 4, COLOR_GrayText);
-    gfx->setTextColor(invert ? COLOR_LightBG : COLOR_GrayText, fill);
-    gfx->setTextDatum(MC_DATUM);
-    gfx->drawString(long_name ? long_name : "QR", x + w / 2, y + h / 2);
-    gfx->setTextDatum(0);
-  });
+  qrBtn.initButtonUL  (&canvas,  19, 170,  45, 49, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "QR");
+  menuBtn.initButtonUL(&canvas, 256, 170,  45, 49, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "Menu");
+  backBtn.initButtonUL(&canvas, 256, 170,  45, 49, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  wifiBtn.initButtonUL(&canvas,  10,  35, 145, 54, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  briBtn.initButtonUL (&canvas, 165,  35, 145, 54, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  lockBtn.initButtonUL(&canvas,  10,  99, 145, 54, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  ledBtn.initButtonUL (&canvas, 165,  99, 145, 54, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  LGFX_Button* btns[] = { &qrBtn, &menuBtn, &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
+  for (auto* b : btns) b->setDrawCb(drawBtnCb);
+}
+
+void drawBtnCb(LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool invert, const char* long_name) {
+  uint16_t fill = invert ? COLOR_GrayText : COLOR_BtnBG;
+  gfx->fillRoundRect(x, y, w, h, 4, fill);
+  gfx->drawRoundRect(x, y, w, h, 4, COLOR_BtnBD);
+  gfx->setTextColor(invert ? COLOR_BtnBG : COLOR_GrayText, fill);
+  gfx->setTextDatum(MC_DATUM);
+  gfx->drawString(long_name ? long_name : "", x + w / 2, y + h / 2);
+  gfx->setTextDatum(0);
 }
 
 
@@ -404,9 +463,9 @@ uint16_t drawSummary(bool force_shindo) {
   //詳細情報
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
   canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
-  canvas.setTextColor(WHITE);
+  canvas.setTextColor(COLOR_GrayText);
   canvas.setCursor(10, 130);
-  canvas.printf("PGA(10s): %.2fgal  接続: %zu台", PGA, ws.count());
+  canvas.printf("PGA_10s: %.2fgal / %zu devices", PGA, ws.count());
 
   //震度の計算（間引く）
   static float shindo_n = -99.0f;
@@ -433,30 +492,71 @@ uint16_t drawSummary(bool force_shindo) {
 
   //操作ボタン類
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-  qrBtn.drawButton();
+  qrBtn.drawButton(false, "QR");
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
+  menuBtn.drawButton(false, "Menu");
 
   return (shindo_n >= 2.5f) ? shindo.background : 0;
 }
 
 //QR画面の描画
-void drawQR() {
+void drawQR(bool wifiOn) {
   canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
 
-  // 左 (Wi-Fi, V4, 99x99）
-  canvas.fillRect(22, 50, 120, 120, WHITE);
-  canvas.qrcode("WIFI:T:WPA;S:" + String(WIFI_SSID) + ";P:" + String(WIFI_PWD) + ";;", 32, 60, 99, 4);
+  if (wifiOn) {
+    // 左 (Wi-Fi, V4, 99x99）
+    canvas.fillRect(22, 50, 120, 120, WHITE);
+    canvas.qrcode("WIFI:T:WPA;S:" + String(WIFI_SSID) + ";P:" + String(WIFI_PWD) + ";;", 32, 60, 99, 4);
 
-  // 右 (URL, V2, 100x100）
-  canvas.fillRect(178, 50, 120, 120, WHITE);
-  canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
+    // 右 (URL, V2, 100x100）
+    canvas.fillRect(178, 50, 120, 120, WHITE);
+    canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
 
-  // 真ん中の右矢印
-  canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
-  canvas.drawCentreString("→", 160, 102, &fonts::lgfxJapanGothicP_16);
+    // 真ん中の右矢印
+    canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
+    canvas.drawCentreString("→", 160, 102, &fonts::lgfxJapanGothicP_16);
+  } else {
+    canvas.setTextColor(WHITE, COLOR_LightBG);
+    canvas.drawCentreString("Wi-Fi OFF", 160, 102, &fonts::lgfxJapanGothicP_16);
+  }
 
   // 下部ヒント
   canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
-  canvas.drawCentreString("画面タップで戻る", 160, 208, &fonts::lgfxJapanGothicP_12);
+  canvas.drawCentreString("Tap to return", 160, 208, &fonts::lgfxJapanGothicP_12);
+}
+
+//設定メニュー画面の描画
+void drawMenu(bool wifiOn, uint8_t bri, bool lockOn, bool ledOn) {
+  canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+
+  const char* briStr = (bri < 100) ? "Disp: Low" : (bri < 200) ? "Disp: Mid" : "Disp: High";
+  wifiBtn.drawButton(false, wifiOn ? "WiFi: ON" : "WiFi: OFF");
+  briBtn.drawButton (false, briStr);
+  lockBtn.drawButton(false, lockOn ? "Lock: ON" : "Lock: OFF");
+  ledBtn.drawButton (false, ledOn  ? "LED: ON"  : "LED: OFF");
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
+  backBtn.drawButton(false, "Prev");
+}
+
+//Wi-Fi AP起動・停止
+void startWiFiAP() {
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(WIFI_SSID, WIFI_PWD);
+  WiFi.softAPConfig(ip, ip, subnet);
+  int dns_retry = 0;
+  while (!MDNS.begin(MDNS_NAME) && dns_retry < 10) {
+    delay(100);
+    dns_retry++;
+  }
+}
+
+void stopWiFiAP() {
+  MDNS.end();
+  ws.closeAll();
+  ws.cleanupClients();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_OFF);
 }
 
 //波形の下処理（サマリー画面用）
@@ -867,13 +967,30 @@ void TouchTask(void *pvParameters){
     auto t = M5.Touch.getDetail();
     static bool Ignore_touch = false;
 
-    if (!sleeping && !Ignore_touch) {
+    LGFX_Button* allBtns[] = { &qrBtn, &menuBtn, &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
+    if (sleeping || Ignore_touch) {
+      for (auto* b : allBtns) b->press(false);
+      if (sleeping) screen_mode = SCREEN_SUMMARY;
+    } else if (screen_mode == SCREEN_SUMMARY) {
       qrBtn.press(t.isPressed() && qrBtn.contains(t.x, t.y));
-      if (showing_qr && t.wasPressed()) showing_qr = false; // 表示中にタップで閉じる
-      else if (qrBtn.justPressed())     showing_qr = true;  // 通常時にボタンで開く
-    } else {
-      qrBtn.press(false);
-      showing_qr = false;
+      menuBtn.press(t.isPressed() && menuBtn.contains(t.x, t.y));
+      if (qrBtn.justPressed())        screen_mode = SCREEN_QR;
+      else if (menuBtn.justPressed()) screen_mode = SCREEN_MENU;
+    } else if (screen_mode == SCREEN_QR) {
+      if (t.wasPressed()) screen_mode = SCREEN_SUMMARY;
+    } else if (screen_mode == SCREEN_MENU) {
+      LGFX_Button* menuBtns[] = { &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
+      for (auto* b : menuBtns) b->press(t.isPressed() && b->contains(t.x, t.y));
+
+      if (backBtn.justPressed())      screen_mode = SCREEN_SUMMARY;
+      else if (wifiBtn.justPressed()) wifi_enabled = !wifi_enabled;
+      else if (lockBtn.justPressed()) sleep_locked = !sleep_locked;
+      else if (ledBtn.justPressed())  led_enabled  = !led_enabled;
+      else if (briBtn.justPressed()) {
+        if (current_brightness < 100)      current_brightness = 140;
+        else if (current_brightness < 200) current_brightness = 255;
+        else                               current_brightness = 40;
+      }
     }
 
     if (M5.Touch.getCount() > 0) {
@@ -884,7 +1001,7 @@ void TouchTask(void *pvParameters){
       Ignore_touch = false;
     }
 
-    if (!sleeping && (long)(millis() - lastInteractionTime) > SLEEP_TIMEOUT_MS) {
+    if (!sleeping && !sleep_locked && (long)(millis() - lastInteractionTime) > SLEEP_TIMEOUT_MS) {
       sleeping = true;
     }
   }
