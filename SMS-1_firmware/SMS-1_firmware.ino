@@ -5,7 +5,6 @@
 #include <SPI.h>
 #include <SD.h>
 #include <Wire.h>
-#pragma GCC optimize ("O3")
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <AsyncTCP.h>
