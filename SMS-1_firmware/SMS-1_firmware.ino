@@ -758,10 +758,10 @@ void form_acc_array(float *arr, float *b, int length, int current_i) {
     memcpy(b + len1, arr, len2 * sizeof(float));
 }
 // ADXL355のレジスタを読み込み
-void readADXL(uint8_t reg) {
+uint8_t readADXL(uint8_t reg) {
   Wire.beginTransmission(0x1D);
   Wire.write(reg);
-  if (!Wire.endTransmission(false)) return 0;//error
+  if (Wire.endTransmission(false)) return 0;//error
   if (Wire.requestFrom(0x1D, 1) != 1) return 0;//error
   return Wire.read();
 }
