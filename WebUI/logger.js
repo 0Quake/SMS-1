@@ -223,7 +223,7 @@ function idb_add() {
     openWaveformDB((_iDB) => {
         addSomeRecord(_iDB);
     }, () => {
-        alert("DBが更新されたためクローズした。");
+        alert("DBが更新されたためクローズしました。");
     });
 
     function addSomeRecord(_iDb) {
