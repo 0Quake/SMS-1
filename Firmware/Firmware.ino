@@ -462,7 +462,7 @@ uint16_t drawSummary(bool force_shindo) {
 
   //画面表示用波形の選択
   const char* axisLabels[] = { "NS", "EW", "UD" };
-  float*      axisWaves[]  = { x_highpass, y_highpass, z_highpass };
+  float*      axisWaves[]  = { y_highpass, x_highpass, z_highpass };
   const char* axisLabel = axisLabels[current_axis];//当軸名文字列
   float*      wavePtr   = axisWaves[current_axis]; //当軸の波形
       
@@ -503,7 +503,11 @@ uint16_t drawSummary(bool force_shindo) {
           
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
   canvas.setCursor(190, 195);
-  canvas.printf("(%.1f)", shindo_n);
+  if (shindo_n <= -10.0f) {
+    canvas.print("(-.-)");
+  } else {
+    canvas.printf("(%.1f)", shindo_n);
+  }
 
   //波形エリア
   drawWaveform(
@@ -588,6 +592,8 @@ void prepareWaveforms(){
   portENTER_CRITICAL(&indexMux);
   local_current_index = current_index;
   portEXIT_CRITICAL(&indexMux);
+
+  if (local_current_index < 0) return;
 
   //加速度配列を時刻歴に並び替え（余白付きリングバッファのためリトライ不要）
   sort_waveform(x_hist0, x_highpass, sample_num, buffer_num, local_current_index);
