@@ -48,6 +48,9 @@ const ctx_r = canvas_r.getContext("2d");
 
 //共通イベント登録・遅延計測タイマー・Canvas リサイズ監視の初期化
 function initCommon() {
+  const wsDialog = document.getElementById("ws_dialog");
+  if (wsDialog && !wsDialog.open) wsDialog.show();
+
   window.addEventListener("load", function () {
     wsConnect();
   });
@@ -286,6 +289,13 @@ function decode_packet(packet) {
 //WebSocket接続状態表示の更新
 function connection_status(str) {
   document.getElementById("connection_status").innerText = str;
+  const wsDialog = document.getElementById("ws_dialog");
+  if (!wsDialog) return;
+  if (str === "接続済" || str === "受信中") {
+    if (wsDialog.open) wsDialog.close();
+  } else {
+    if (!wsDialog.open) wsDialog.show();
+  }
 }
 
 //センサー最終記録表示の更新（該当要素があるページのみ）

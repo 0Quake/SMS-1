@@ -206,3 +206,19 @@ canvas {
 .zoom_wrap input[type=range] {
   width: 100%;
 }
+
+
+#ws_dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  padding: 1em 2em;
+  background: var(--bg-bar);
+  color: #fff;
+  border: 2px solid rgb(191, 32, 32);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .5);
+  z-index: 1000;
+}
