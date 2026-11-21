@@ -650,8 +650,8 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
 void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
     packet->sensorId = sensorId;
 
-    //クライアントが居ないときはマーカーだけ更新して終了
-    if (ws.count() == 0) {
+    //クライアントが居ない・WiFi無効時はマーカーだけ更新して終了
+    if (!wifi_enabled || ws.count() == 0) {
       last_i = local_current_index;
       return;
     }
@@ -766,10 +766,12 @@ float calc_shindo(float *data_X,float *data_Y,float *data_Z){
 
   // ターゲット値の取り出しと平方根
   float target_val = sqrt(result[target_index]);//0.3秒目の1データにのみベクトル合成のsqrt()をやる
+  
+  if (target_val <= 0.0f) return -99.0f;//-Inf回避
+  
   float shindo = log10(target_val)*2.0f+0.94f;
   shindo = float(int(round(shindo * 100.0f) / 10.0f))/10.0f;
 
-  if (shindo <= -99.0f) return -99.0f;//-Inf回避
   else return shindo;
 }
 
@@ -968,6 +970,7 @@ void TouchTask(void *pvParameters){
     auto t = M5.Touch.getDetail();
     static bool Ignore_touch = false;
 
+    ScreenMode prev_mode = screen_mode;
     LGFX_Button* allBtns[] = { &qrBtn, &menuBtn, &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
     if (sleeping || Ignore_touch) {
       for (auto* b : allBtns) b->press(false);
@@ -992,6 +995,11 @@ void TouchTask(void *pvParameters){
         else if (current_brightness < 200) current_brightness = 255;
         else                               current_brightness = 40;
       }
+    }
+
+    if (screen_mode != prev_mode) {
+      for (auto* b : allBtns) b->press(false);
+      Ignore_touch = true;
     }
 
     if (M5.Touch.getCount() > 0) {

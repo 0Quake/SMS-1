@@ -32,6 +32,7 @@
             margin: 5px 5px 5px 0;
             transition: 0.1s;
             line-height: 1.5;
+            cursor: pointer;
         }
 
         button:hover {
@@ -58,7 +59,6 @@
             right: 0;
             text-align: center;
             background: #222225;
-            padding-top: 20px;
         }
 
         footer main {
@@ -70,19 +70,22 @@
             max-width: 100vw;
         }
 
-        footer main h2 {
-            position: absolute;
-            top: -20px;
-            line-height: 18px;
-            font-size: 14px;
-            color: #CCC;
-            margin: 0;
-            font-weight: normal;
-        }
-
         #footer_s2 {
             flex-grow: 1;
             text-align: left;
+        }
+
+        #status {
+            font-size: 16px;
+        }
+
+        #status_detail {
+            font-size: 12px;
+            color: #999;
+        }
+
+        #change_threshold {
+            text-decoration: none;
         }
 
         section {
@@ -126,8 +129,6 @@
             line-height: 32px;
         }
 
-
-        /* ===== データ管理・波形ビュー (data.html) ===== */
         .d_title {
             font-family: ui-monospace, monospace;
         }
@@ -201,8 +202,8 @@
         dialog header {
             position: sticky;
             top: 0;
+            text-align: left;
             padding: 0;
-            text-align: center;
             background: #222225;
             color: #CCC;
             height: 35px;
@@ -211,7 +212,8 @@
         }
 
         dialog header h1 {
-            display: inline-block;
+            padding: 0 15px;
+            display: inline;
             font-size: 18px;
             font-weight: normal;
         }
@@ -315,7 +317,6 @@
             margin: 4px;
             text-align: left;
             border-top: solid 1px #62626c;
-            border-bottom: solid 1px #62626c
         }
 
         .zoom_wrap {
@@ -377,7 +378,7 @@
 
 <body>
     <header>
-        <h1><span>SMS-1地震計</span> <span>自動記録ロガー</span></h1>
+        <h1><span>SMS-1地震計</span> <span>データロガー</span></h1>
         <button id="removeAll">データ全削除</button>
     </header>
     <main>
@@ -464,15 +465,17 @@
     </main>
     <footer>
         <main>
-            <h2>進行中の記録</h2>
             <section>
                 <div id="shindo">
                     <div id="shindo_val">?</div>
                 </div>
             </section>
             <section id="footer_s2">
-                <div id="status">停止中</div>
-                <div>震度<span id="d_obsint">-.-</span> / 閾値<span id="d_threshold">99</span><a id="change_threshold" href="javascript:void(0)">変更</a></div>
+                <div id="status">記録停止中</div>
+                <div id="status_detail">
+                    震度<span id="d_obsint">-.-</span> / 閾値<span id="d_threshold">99</span>
+                    <a id="change_threshold" href="javascript:void(0)">変更</a>
+                </div>
             </section>
             <section>
                 <button id="rec_btn" class="stop">
@@ -637,15 +640,15 @@
             if (recording) {
                 btn.classList.add("rec");
                 btn.title = "記録中：クリックして停止"
-                status.innerText = "記録中";
+                status.innerText = "記録記録中";
             } else if (!Suspended) {
                 btn.classList.add("pause");
                 btn.title = "待機中：クリックして停止"
-                status.innerText = "待機中";
+                status.innerText = "記録待機中";
             } else {
                 btn.classList.add("stop");
                 btn.title = "停止中：クリックして開始"
-                status.innerText = "停止中";
+                status.innerText = "記録停止中";
             }
         }
 
@@ -1157,9 +1160,9 @@
                     xzoomfactor = 1;
                     x_scroll = 0.5;
 
-                    document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleTimeString("ja-jp")}～(${lenStr})`;
+                    document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleString("ja-jp")}`;
 
-                    document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${group.decoded.maxInt}`
+                    document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})`
 
                     //グラフの縦軸範囲自動決定
                     var max_amp = 0.001;
