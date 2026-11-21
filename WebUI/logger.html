@@ -22,6 +22,11 @@
             accent-color: #CCC;
         }
 
+        html:has(dialog#waveform_view:modal) {
+            overflow: hidden;
+            scrollbar-gutter: stable;
+        }
+
         button {
             border-radius: 4px;
             border: solid 1px #62626c;
@@ -59,6 +64,8 @@
             right: 0;
             text-align: center;
             background: #222225;
+            border-top: solid 1px #3f3f42;
+            box-shadow: 0 0 15px rgba(0, 0, 0, .3);
         }
 
         footer main {
@@ -67,7 +74,20 @@
             align-items: center;
             justify-content: space-between;
             width: 600px;
-            max-width: 100vw;
+            height: 70px;
+            max-width: 100%;
+            padding: 5px 12px;
+            gap: 10px;
+        }
+
+        footer section {
+            padding: 0;
+        }
+
+        #footer_s1,
+        .left_block {
+            width: 42px;
+            text-align: left;
         }
 
         #footer_s2 {
@@ -84,17 +104,37 @@
             color: #999;
         }
 
-        #change_threshold {
+        .inline_button {
+            display: inline;
+            background: none;
+            border: none;
+            margin: 0;
+            padding: 0;
+            font-size: inherit;
             text-decoration: none;
+            color: #87a2ce;
+            box-shadow: none;
+            padding: 0 0.2em;
+        }
+
+        .inline_button:hover {
+            color: rgb(139, 174, 229);
+            background: #92a6c726;
         }
 
         section {
             padding: 5px;
         }
 
+        #title_container {
+            display: inline-block;
+            text-align: left;
+        }
+
         h1 {
             margin: 0;
             font-size: 30px;
+            width: fit-content;
         }
 
         h1 span {
@@ -108,9 +148,9 @@
 
         body>main {
             width: 600px;
-            max-width: 100vw;
+            max-width: 100%;
             margin: 0 auto;
-            padding: 20px 16px;
+            padding: 20px 0 90px 0;
         }
 
         #shindo {
@@ -121,7 +161,6 @@
             padding: 4px;
             text-align: center;
             font-weight: 700;
-            margin: 8px;
             border: 1px solid rgba(0, 0, 0, .4);
             background: rgb(191, 191, 191);
             color: rgb(68, 68, 68);
@@ -133,46 +172,69 @@
             font-family: ui-monospace, monospace;
         }
 
-        .right_block {
-            float: right;
+        .center_block {
+            flex-grow: 1;
+        }
+
+        .btn_menu,
+        .btn_menu:hover {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: none;
+            border: none;
+            box-shadow: none;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            padding: 0;
+        }
+
+
+        .btn_menu svg {
+            fill: #CCC;
+            width: 20px;
+            height: 20px;
+        }
+
+        #items {
+            display: flex;
+            flex-direction: column;
+            padding: 0 12px;
+        }
+
+        #items>*+* {
+            border-top: 1px solid #62626C;
         }
 
         .record_item {
-            height: 34px;
-            padding: 5px 12px;
-            border-radius: 4px;
-            outline: solid 0px transparent;
-            transition: 0.1s;
+            display: flex;
+            padding: 10px 0;
+            transition: background 0.1s;
+            cursor: pointer;
+            align-items: center;
+            gap: 10px;
         }
 
-        .record_item:nth-child(even) {
+        .record_item:active,
+        .record_item:focus {
             background: #3f3f42;
         }
 
-        .record_item:hover,
-        .record_item:active,
         .record_item:focus {
-            outline: solid 2px #666;
-        }
-
-        .record_item button {
-            margin: 0 3px;
-            height: 24px;
-            font-size: 12px;
-            padding: 4px 7px;
-            line-height: normal;
+            outline: solid 2px #999;
         }
 
         .maxInt {
             display: inline-block;
-            height: 30px;
-            width: 30px;
-            line-height: 30px;
+            height: 35px;
+            width: 35px;
+            line-height: 35px;
             border-radius: 4px;
             text-align: center;
             font-size: 18px;
-            margin: 0 5px;
             border: 1px solid rgba(0, 0, 0, .4);
+            font-weight: 700;
         }
 
         .cvs_wrap {
@@ -180,26 +242,33 @@
             height: 150px
         }
 
-        dialog {
+        dialog#waveform_view {
+            position: fixed;
+            margin: 0 auto;
+            top: 100px;
+            right: 0;
+            left: 0;
+            bottom: 0;
             background: #363639;
             border-radius: 5px;
             box-shadow: 3px 3px 6px 2px rgba(0, 0, 0, .4);
             padding: 0;
-            width: 80vw;
-            height: 80vh;
+            width: 100%;
+            max-width: 800px;
+            height: auto;
             border: solid 1px #666;
         }
 
-        dialog::backdrop {
+        dialog#waveform_view::backdrop {
             background-color: rgba(20, 20, 20, 0.6);
             backdrop-filter: blur(10px);
         }
 
-        dialog main {
+        dialog#waveform_view main {
             padding: 5px;
         }
 
-        dialog header {
+        dialog#waveform_view header {
             position: sticky;
             top: 0;
             text-align: left;
@@ -211,14 +280,14 @@
             border-bottom: solid 1px #666;
         }
 
-        dialog header h1 {
+        dialog#waveform_view header h1 {
             padding: 0 15px;
             display: inline;
             font-size: 18px;
             font-weight: normal;
         }
 
-        dialog header button {
+        dialog#waveform_view header button {
             float: right;
             width: 30px;
             height: 30px;
@@ -343,6 +412,7 @@
             border: none;
             box-shadow: none;
             padding: 5px;
+            margin: 0;
         }
 
         #rec_btn svg {
@@ -373,42 +443,97 @@
         #rec_btn.stop:hover #icon_rec {
             display: inline-block;
         }*/
+
+        #dialog_dataControl {
+            position-anchor: --active-trigger;
+            margin: 0;
+            inset: auto;
+            padding: 0;
+            position: fixed;
+            right: anchor(left);
+            top: anchor(top);
+            position-try-fallbacks: flip-block;
+            background: #222225;
+            border: solid 1px #181818;
+            font-size: 0;
+            border-radius: 5px;
+            padding: 2px;
+        }
+
+        #dialog_dataControl::backdrop {
+            background: none;
+        }
+
+        #dialog_dataControl button {
+            display: block;
+            margin: 0;
+            width: 120px;
+            height: 33px;
+            text-align: left;
+            font-size: 16px;
+            color: #CCC;
+            border: none;
+            background: none;
+            box-shadow: none;
+            border-radius: 5px;
+        }
+
+        #dialog_dataControl button:hover,
+        #dialog_dataControl button:active {
+            color: #FFF;
+            background: #363639;
+        }
+
+        #connection_control {
+            display: inline;
+            font-size: 14px;
+            color: #CCC;
+        }
     </style>
 </head>
 
 <body>
     <header>
-        <h1><span>SMS-1地震計</span> <span>データロガー</span></h1>
-        <button id="removeAll">データ全削除</button>
+        <div id="title_container">
+            <h1><span>SMS-1地震計</span> <span>データロガー</span></h1>
+            <button id="removeAll">データ全削除</button>
+            <div id="connection_control">
+                <span id="connection_status">未接続</span> (遅延<span id="d_latency">-</span>)：
+                <button id="connect" class="inline_button">再接続</button>
+                <button id="disconnect" class="inline_button">切断</button>
+            </div>
+        </div>
     </header>
     <main>
-
-        <section>
-            <div>
-                <h3>接続状態</h3>
-                <div id="connection_status">未接続</div>
-                <div id="sensor_status"></div>
-                <button id="connect">再接続</button><button id="disconnect">切断</button>
-                遅延：<span id="d_latency">-</span>
-            </div>
-        </section>
-
 
         <section id="items">
             データがありません。
         </section>
         <template id="template1">
             <div class="record_item" tabindex="0">
-                <div class="maxInt">?</div>
-                <span class="d_title"></span>
+                <div class="left_block">
+                    <div class="maxInt">?</div>
+                </div>
+                <div class="center_block">
+                    <span class="d_title"></span>
+                </div>
                 <div class="right_block">
-                    <button class="d_dl" aria-label="このデータを保存" title="このデータを保存">💾</button>
-                    <button class="d_del" aria-label="このデータを削除" title="このデータを削除">🗑️</button>
+                    <button class="btn_menu">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                            <path d="M12,20q-0.82,0-1.41-0.59T10,18t0.59-1.41T12,16t1.41,0.59Q14,17.18 14,18t-0.59,1.41T12,20Zm0-6q-0.82,0-1.41-0.59T10,12t0.59-1.41T12,10t1.41,0.59Q14,11.18 14,12t-0.59,1.41T12,14Zm0-6q-0.82,0-1.41-0.59T10,6t0.59-1.41T12,4t1.41,0.59Q14,5.18 14,6T13.41,7.41T12,8Z" />
+                        </svg>
+                    </button>
                 </div>
             </div>
         </template>
+        <dialog id="dialog_dataControl" closedby="any">
+            <main>
+                <button class="d_dl" aria-label="このデータを保存" title="このデータを保存">保存</button>
+                <button class="d_del" aria-label="このデータを削除" title="このデータを削除">削除</button>
+            </main>
+        </dialog>
 
-        <dialog id="waveform_view">
+        <dialog id="waveform_view" closedby="any">
             <header>
                 <h1 id="view_ttl"></h1>
                 <button id="di_close" title="閉じる" aria-label="ダイアログを閉じる">×</button>
@@ -465,7 +590,7 @@
     </main>
     <footer>
         <main>
-            <section>
+            <section id="footer_s1">
                 <div id="shindo">
                     <div id="shindo_val">?</div>
                 </div>
@@ -474,10 +599,10 @@
                 <div id="status">記録停止中</div>
                 <div id="status_detail">
                     震度<span id="d_obsint">-.-</span> / 閾値<span id="d_threshold">99</span>
-                    <a id="change_threshold" href="javascript:void(0)">変更</a>
+                    <button id="change_threshold" class="inline_button">変更</button>
                 </div>
             </section>
-            <section>
+            <section id="footer_s3">
                 <button id="rec_btn" class="stop">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_pause">
                         <path d="M14,19V5h4V19H14ZM6,19V5h4V19H6Z" />
@@ -486,7 +611,7 @@
                         <path d="M15.54,15.54Q17,14.08 17,12q0-2.08-1.46-3.54T12,7Q9.93,7 8.46,8.46T7,12t1.46,3.54T12,17t3.54-1.46ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Z" />
                     </svg>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_stop">
-                        <path d="M6,18V6H18V18H6Z" />
+                        <path d="M12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.9 2.79,8.09T4.93,4.93l1.4,1.4q-1.1,1.1-1.71,2.55T4,12q0,3.35 2.33,5.68T12,20t5.68-2.32T20,12q0-1.68-0.61-3.13T17.68,6.32l1.4-1.4q1.35,1.35 2.14,3.16T22,12q0,2.07-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm-1-9V2h2V13H11Z" />
                     </svg>
                 </button>
             </section>
@@ -673,7 +798,7 @@
             manual_disconnect = true;
             if (reconnect_timer) clearTimeout(reconnect_timer);
             if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
-            else connection_status("切断");
+            else connection_status("切断済");
         });
 
         var socket;
@@ -684,17 +809,17 @@
             manual_disconnect = false;
             socket = new WebSocket("ws://192.168.4.1:80/ws");
             socket.binaryType = 'arraybuffer';
-            connection_status("接続試行中...");
+            connection_status("接続中");
 
             socket.addEventListener("open", (event) => {
-                connection_status("接続確立");
+                connection_status("接続済");
             });
             socket.addEventListener("close", (event) => {
                 if (event.code === 1008) {
-                    connection_status("接続数上限");
+                    connection_status("接続制限");
                     return alert("同時接続数制限に達しました。他の端末を切断してください。\n自動的に再接続を試行します。");
                 }
-                connection_status("切断");
+                connection_status("切断済");
                 if (reconnect_timer) clearTimeout(reconnect_timer)
                 if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000)
             });
@@ -758,17 +883,12 @@
             }
             packBuff = newBuff;
 
-            sensor_status(`最終記録 ${last_repDate.getHours()}:${last_repDate.getMinutes()}:${last_repDate.getSeconds()} (データ長:${length})`)
 
             update_view();
         }
 
         function connection_status(str) {
-            document.getElementById("connection_status").innerText = `${str} (${new Date().getHours()}:${new Date().getMinutes()}:${new Date().getSeconds()}.${Math.floor(new Date().getMilliseconds() / 10)})`;
-        }
-
-        function sensor_status(status) {
-            document.getElementById("sensor_status").innerText = status;
+            document.getElementById("connection_status").innerText = str;
         }
 
         var sample_num = 6000;
@@ -1061,6 +1181,8 @@
                 return;
             }
             var prevDate = "";
+            var dialog_dataControl = document.getElementById("dialog_dataControl");
+
             groups.reverse().forEach(function (group) {
                 var dateStr = group.decoded.startDate.toLocaleDateString("ja-jp")
                 if (prevDate != dateStr) {
@@ -1086,62 +1208,20 @@
                 clone.querySelector(".maxInt").style.background = c.background
                 clone.querySelector(".maxInt").style.color = c.color
 
-
-
-                clone.querySelector(".d_del").addEventListener("click", function (e) {
+                clone.querySelector(".btn_menu").addEventListener("click", function (e) {
                     e.stopPropagation();
-                    if (confirm("削除しますか？")) {
-                        {
-                            const openRequest = indexedDB.open("WaveformDatabase", 2);
-                            openRequest.onupgradeneeded = (e) => {
-                                const _db = e.target.result;
-                                _db.onerror = (e) => {
-                                    console.warn("DB読み込み失敗", e);
-                                }
-                                if (!_db.objectStoreNames.contains("Store1")) {
-                                    const objectStore = _db.createObjectStore("Store1", { keyPath: "uid" });
-                                    objectStore.transaction.oncomplete = function (_e) {
-                                        //console.log("ObjectStore 作成完了");
-                                    }
-                                }
-                            }
-                            openRequest.onsuccess = (_e1) => {
-                                const _iDB = _e1.target.result;
-                                _iDB.onversionchange = () => _iDB.close();
-                                const _tx = _iDB.transaction(["Store1"], "readwrite");
-                                const _objStore = _tx.objectStore("Store1");
-                                group.packets.forEach(function (packet) {
-                                    const _dbReq = _objStore.delete(packet.uid);
-                                    _dbReq.onsuccess = (_e) => {
-                                        console.warn("削除成功");
-                                    };
-                                    _dbReq.onerror = (_e) => {
-                                        console.log("削除失敗 or 削除済");
-                                    };
-                                })
-                                _tx.oncomplete = () => {
-                                    _iDB.close();
-                                    loadWindow();
-                                };
-                            }
-                        }
-                    }
-                })
 
-                clone.querySelector(".d_dl").addEventListener("click", function (e) {
-                    e.stopPropagation();
-                    var fileName_d = `SMS-1_AutoSaved_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-")}`
-                    var fileName = prompt("保存するファイル名を指定", fileName_d);
-                    if (fileName) {
-                        var csv = create_csv(group)
 
-                        let blob = new Blob([csv], { type: "text/csv" });
-                        let link = document.createElement("a");
-                        link.href = window.URL.createObjectURL(blob);
-                        link.download = fileName;
-                        link.click();
-                    }
-                })
+                    // 前のボタンにアンカーが残っていれば消す（同時に1つだけアンカーを存在させる）
+                    activeBtn?.style.removeProperty('anchor-name');
+
+                    // 今回クリックされたボタンをアンカーにする
+                    this.style.anchorName = '--active-trigger';
+                    activeBtn = this;
+                    ctrlGroup = group;
+
+                    dialog_dataControl.showModal();
+                });
                 var itemEl = clone.querySelector(".record_item");
                 itemEl.addEventListener("click", function () {
                     view_sample_num = group.decoded.x.length;
@@ -1187,9 +1267,90 @@
                 document.getElementById('items').appendChild(clone);
             })
         }
+
+        let activeBtn = null;
+        let ctrlGroup = null; // 保存・削除ダイアログの対象グループ
+
+        // ダイアログが閉じたらクリーンアップ（backdropクリックやEscで閉じた時も発火する）
+        dialog_dataControl.addEventListener('close', () => {
+            activeBtn?.style.removeProperty('anchor-name');
+            activeBtn = null;
+        });
+
         document.getElementById("di_close").addEventListener("click", function () {
             document.getElementById("waveform_view").close();
+        });
+
+        document.querySelector(".d_del").addEventListener("click", function (e) {
+            e.stopPropagation();
+            if (ctrlGroup) deleteGroup(ctrlGroup);
+            dialog_dataControl.close();
+        });
+        document.querySelector(".d_dl").addEventListener("click", function (e) {
+            e.stopPropagation();
+            if (ctrlGroup) saveGroup(ctrlGroup);
+            dialog_dataControl.close();
+        });
+
+        window.addEventListener("scroll", function () {
+            if (dialog_dataControl.open) dialog_dataControl.close();
         })
+
+        // グループの削除
+        function deleteGroup(group) {
+            if (confirm("削除しますか？")) {
+                dialog_dataControl.close();
+                {
+                    const openRequest = indexedDB.open("WaveformDatabase", 2);
+                    openRequest.onupgradeneeded = (e) => {
+                        const _db = e.target.result;
+                        _db.onerror = (e) => {
+                            console.warn("DB読み込み失敗", e);
+                        }
+                        if (!_db.objectStoreNames.contains("Store1")) {
+                            const objectStore = _db.createObjectStore("Store1", { keyPath: "uid" });
+                            objectStore.transaction.oncomplete = function (_e) {
+                                //console.log("ObjectStore 作成完了");
+                            }
+                        }
+                    }
+                    openRequest.onsuccess = (_e1) => {
+                        const _iDB = _e1.target.result;
+                        _iDB.onversionchange = () => _iDB.close();
+                        const _tx = _iDB.transaction(["Store1"], "readwrite");
+                        const _objStore = _tx.objectStore("Store1");
+                        group.packets.forEach(function (packet) {
+                            const _dbReq = _objStore.delete(packet.uid);
+                            _dbReq.onsuccess = (_e) => {
+                                console.warn("削除成功");
+                            };
+                            _dbReq.onerror = (_e) => {
+                                console.log("削除失敗 or 削除済");
+                            };
+                        })
+                        _tx.oncomplete = () => {
+                            _iDB.close();
+                            loadWindow();
+                        };
+                    }
+                }
+            }
+        }
+
+        // グループのCSV保存
+        function saveGroup(group) {
+            var fileName_d = `SMS-1_AutoSaved_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-")}`
+            var fileName = prompt("保存するファイル名を指定", fileName_d);
+            if (fileName) {
+                var csv = create_csv(group)
+
+                let blob = new Blob([csv], { type: "text/csv" });
+                let link = document.createElement("a");
+                link.href = window.URL.createObjectURL(blob);
+                link.download = fileName;
+                link.click();
+            }
+        }
 
         function create_csv(g) {
             try {
