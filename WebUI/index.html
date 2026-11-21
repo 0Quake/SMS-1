@@ -69,28 +69,28 @@
                         <div class=v_max></div><span>NS<div class="graph_unit">[gal]</div></span>
                         <div class=v_min></div>
                     </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_y width=400></canvas></div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_y width=400 role="img" aria-label="NS方向 波形グラフ"></canvas></div>
                 </div>
                 <div class=wf_wrap>
                     <div class=wf_left>
                         <div class=v_max></div><span>EW<div class="graph_unit">[gal]</div></span>
                         <div class=v_min></div>
                     </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_x width=400></canvas></div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_x width=400 role="img" aria-label="EW方向 波形グラフ"></canvas></div>
                 </div>
                 <div class=wf_wrap>
                     <div class=wf_left>
                         <div class=v_max></div><span>UD<div class="graph_unit">[gal]</div></span>
                         <div class=v_min></div>
                     </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_z width=400></canvas></div>
+                    <div class=cvs_wrap><canvas height=200 id=waveform_z width=400 role="img" aria-label="UD方向 波形グラフ"></canvas></div>
                 </div>
                 <div class=wf_wrap id="wf_r_wrap">
                     <div class=wf_left>
                         <div class=v_max></div><span>合成<div class="graph_unit">[gal]</div></span>
                         <div class=v_min_r>0</div>
                     </div>
-                    <div class=cvs_wrap id="cvs_r_wrap"><canvas height=200 id=waveform_res width=400></canvas></div>
+                    <div class=cvs_wrap id="cvs_r_wrap"><canvas height=200 id=waveform_res width=400 role="img" aria-label="3軸合成 波形グラフ"></canvas></div>
                 </div>
                 <div id=bottom-scale>
                     <div class=wf_wrap>
@@ -98,15 +98,15 @@
                         <div id=date_scale><span id=date_start>--:--:--</span> <span id=date_range>Δt=--</span> <span id=date_end>--:--:--</span></div>
                     </div>
                     <div id=controls>
-                        <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1 disabled> <label><input type=checkbox id=auto-v-max checked>自動</label></div>
-                        <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.01 value=0> <label style=visibility:hidden><input type=checkbox>自動</label></div>
+                        <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1 aria-label="縦軸ズーム" disabled> <label><input type=checkbox id=auto-v-max checked>自動</label></div>
+                        <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.01 value=0 aria-label="横軸ズーム"> <label style=visibility:hidden aria-hidden="true"><input type=checkbox tabindex="-1">自動</label></div>
                     </div>
                 </div>
             </div>
             <div id="pref_wrap">
                 <div>
                     <h3>接続状態</h3>
-                    <div id="connection_status">未接続</div>
+                    <div id="connection_status" aria-live="polite">未接続</div>
                     <div id="sensor_status"></div>
                     <div>遅延：<span id=d_latency>-</span></div>
                     <button id="connect">再接続</button><button id="disconnect">切断</button>
@@ -116,7 +116,7 @@
                     <div id="calib_wrap">
                         <h4>水平調整</h4>
                         <div id="meter_circle">
-                            <svg width="200" height="200" viewBox="0 0 200 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+                            <svg aria-hidden="true" width="200" height="200" viewBox="0 0 200 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
                                 <circle cx="100" cy="100" r="3" fill="#fff" />
                                 <circle cx="100" cy="100" r="10" fill="none" stroke="#62626C" />
                                 <circle cx="100" cy="100" r="20" fill="none" stroke="#62626C" />
@@ -143,28 +143,28 @@
             <label class="menu_btn" role="button">
                 <div class="menu_bg">
                     <input type="radio" name="tab" value="acc" checked>
-                    <div class="menu_icn">α'</div>
+                    <div class="menu_icn" aria-hidden="true">α'</div>
                     <div class="menu_cap">加速度</div>
                 </div>
             </label>
             <label class="menu_btn" role="button">
                 <div class="menu_bg">
                     <input type="radio" name="tab" value="raw">
-                    <div class="menu_icn">α</div>
+                    <div class="menu_icn" aria-hidden="true">α</div>
                     <div class="menu_cap">加速度(生)</div>
                 </div>
             </label>
             <label class="menu_btn" role="button">
                 <div class="menu_bg">
                     <input type="radio" name="tab" value="spd">
-                    <div class="menu_icn">v</div>
+                    <div class="menu_icn" aria-hidden="true">v</div>
                     <div class="menu_cap">速度波形</div>
                 </div>
             </label>
             <label class="menu_btn" role="button">
                 <div class="menu_bg">
                     <input type="radio" name="tab" value="pref">
-                    <div class="menu_icn">
+                    <div class="menu_icn" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path d="M10.83,22q-0.68,0-1.16-0.45t-0.59-1.1L8.85,18.8q-0.32-0.13-0.61-0.3T7.68,18.13L6.13,18.77Q5.5,19.05 4.88,18.83T3.9,18.02L2.73,15.98q-0.35-0.57-0.2-1.22T3.2,13.68l1.33-1Q4.5,12.5 4.5,12.34q0-0.16 0-0.34t0-0.34t0.03-0.34l-1.33-1Q2.68,9.9 2.53,9.25t0.2-1.23L3.9,5.97Q4.25,5.4 4.88,5.18T6.13,5.22L7.68,5.88Q7.95,5.68 8.25,5.5t0.6-0.3L9.08,3.55q0.1-0.65 0.59-1.1T10.83,2h2.35q0.68,0 1.16,0.45t0.59,1.1L15.15,5.2q0.33,0.13 0.61,0.3t0.56,0.38l1.55-0.65q0.63-0.27 1.25-0.05t0.98,0.8l1.18,2.05q0.35,0.58 0.2,1.23T20.8,10.33l-1.32,1q0.02,0.18 0.02,0.34t0,0.34t0,0.34t-0.05,0.34l1.32,1q0.52,0.43 0.68,1.08t-0.2,1.22l-1.2,2.05q-0.35,0.58-0.98,0.8t-1.25-0.05l-1.5-0.65q-0.27,0.2-0.57,0.38t-0.6,0.3l-0.22,1.65q-0.1,0.65-0.59,1.1T13.18,22H10.83Zm1.22-6.5q1.45,0 2.47-1.03T15.55,12T14.53,9.52T12.05,8.5q-1.47,0-2.49,1.02T8.55,12t1.01,2.47t2.49,1.03Z" />
                         </svg>
@@ -174,8 +174,8 @@
             </label>
             <label class="menu_btn" role="button">
                 <div class="menu_bg">
-                    <button id="open_logger"></button>
-                    <div class="menu_icn">
+                    <button id="open_logger" aria-label="データロガーを新しいタブで開く" title="データロガーを開く"></button>
+                    <div class="menu_icn" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path d="M18.38,9.82Q21,8.65 21,7T18.38,4.17T12,3T5.63,4.17T3,7T5.63,9.82T12,11t6.38-1.18Zm-3.81,3.46q1.54-0.21 2.96-0.69t2.45-1.24T21,9.5V12q0,1.1-1.02,1.86q-1.03,0.76-2.45,1.24t-2.96,0.69Q13.03,16 12,16T9.44,15.79T6.48,15.1T4.03,13.86T3,12V9.5q0,1.1 1.03,1.86q1.03,0.76 2.45,1.24t2.96,0.69T12,13.5q1.03,0 2.56-0.21Zm0,5q1.54-0.21 2.96-0.69t2.45-1.24T21,14.5V17q0,1.1-1.02,1.86T17.53,20.1t-2.96,0.69Q13.03,21 12,21T9.44,20.79T6.48,20.1T4.03,18.86T3,17V14.5q0,1.1 1.03,1.86T6.48,17.6t2.96,0.69T12,18.5q1.03,0 2.56-0.21Z" />
                         </svg>

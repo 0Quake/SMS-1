@@ -120,14 +120,17 @@ function update_status() {
     if (recording) {
         btn.classList.add("rec");
         btn.title = "記録中：クリックして停止";
+        btn.setAttribute("aria-label", "記録中：クリックして停止");
         status.innerText = "記録記録中";
     } else if (!Suspended) {
         btn.classList.add("pause");
         btn.title = "待機中：クリックして停止";
+        btn.setAttribute("aria-label", "待機中：クリックして停止");
         status.innerText = "記録待機中";
     } else {
         btn.classList.add("stop");
         btn.title = "停止中：クリックして開始";
+        btn.setAttribute("aria-label", "停止中：クリックして開始");
         status.innerText = "記録停止中";
     }
 }
@@ -155,9 +158,9 @@ function update_view() {
         };
     }
 
-    if (last_recDate)
+    if (last_recDate) {
         update_representative_value();
-}
+    }
 }
 
 //現在の計測震度を算出し閾値超過かつ待機解除中ならIndexedDBへ記録（300ms間引き）

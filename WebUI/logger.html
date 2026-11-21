@@ -16,7 +16,7 @@
             <h1><span>SMS-1地震計</span> <span>データロガー</span></h1>
             <button id="removeAll">データ全削除</button>
             <div id="connection_control">
-                <span id="connection_status">未接続</span> (遅延<span id="d_latency">-</span>)：
+                <span id="connection_status" aria-live="polite">未接続</span> (遅延<span id="d_latency">-</span>)：
                 <button id="connect" class="inline_button">再接続</button>
                 <button id="disconnect" class="inline_button">切断</button>
             </div>
@@ -36,22 +36,22 @@
                     <span class="d_title"></span>
                 </div>
                 <div class="right_block">
-                    <button class="btn_menu">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <button class="btn_menu" aria-label="操作メニューを開く" title="操作メニュー">
+                        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path d="M12,20q-0.82,0-1.41-0.59T10,18t0.59-1.41T12,16t1.41,0.59Q14,17.18 14,18t-0.59,1.41T12,20Zm0-6q-0.82,0-1.41-0.59T10,12t0.59-1.41T12,10t1.41,0.59Q14,11.18 14,12t-0.59,1.41T12,14Zm0-6q-0.82,0-1.41-0.59T10,6t0.59-1.41T12,4t1.41,0.59Q14,5.18 14,6T13.41,7.41T12,8Z" />
                         </svg>
                     </button>
                 </div>
             </div>
         </template>
-        <dialog id="dialog_dataControl" closedby="any">
+        <dialog id="dialog_dataControl" closedby="any" aria-label="データ操作メニュー">
             <main>
                 <button class="d_dl" aria-label="このデータを保存" title="このデータを保存">保存</button>
                 <button class="d_del" aria-label="このデータを削除" title="このデータを削除">削除</button>
             </main>
         </dialog>
 
-        <dialog id="waveform_view" closedby="any">
+        <dialog id="waveform_view" closedby="any" aria-labelledby="view_ttl">
             <header>
                 <h1 id="view_ttl"></h1>
                 <button id="di_close" title="閉じる" aria-label="ダイアログを閉じる">×</button>
@@ -64,28 +64,28 @@
                             <div class=v_max></div><span>NS<div class="graph_unit">[gal]</div></span>
                             <div class=v_min></div>
                         </div>
-                        <div class=cvs_wrap><canvas height=200 id=waveform_y width=400></canvas></div>
+                        <div class=cvs_wrap><canvas height=200 id=waveform_y width=400 role="img" aria-label="NS方向 波形グラフ"></canvas></div>
                     </div>
                     <div class=wf_wrap>
                         <div class=wf_left>
                             <div class=v_max></div><span>EW<div class="graph_unit">[gal]</div></span>
                             <div class=v_min></div>
                         </div>
-                        <div class=cvs_wrap><canvas height=200 id=waveform_x width=400></canvas></div>
+                        <div class=cvs_wrap><canvas height=200 id=waveform_x width=400 role="img" aria-label="EW方向 波形グラフ"></canvas></div>
                     </div>
                     <div class=wf_wrap>
                         <div class=wf_left>
                             <div class=v_max></div><span>UD<div class="graph_unit">[gal]</div></span>
                             <div class=v_min></div>
                         </div>
-                        <div class=cvs_wrap><canvas height=200 id=waveform_z width=400></canvas></div>
+                        <div class=cvs_wrap><canvas height=200 id=waveform_z width=400 role="img" aria-label="UD方向 波形グラフ"></canvas></div>
                     </div>
                     <div class=wf_wrap id="wf_r_wrap">
                         <div class=wf_left>
                             <div class=v_max></div><span>合成<div class="graph_unit">[gal]</div></span>
                             <div class=v_min_r>0</div>
                         </div>
-                        <div class=cvs_wrap id="cvs_r_wrap"><canvas height=200 id=waveform_res width=400></canvas></div>
+                        <div class=cvs_wrap id="cvs_r_wrap"><canvas height=200 id=waveform_res width=400 role="img" aria-label="3軸合成 波形グラフ"></canvas></div>
                     </div>
                     <div id=bottom-scale>
                         <div class=wf_wrap>
@@ -93,8 +93,8 @@
                             <div id=date_scale><span id=date_start></span> <span id=date_range></span> <span id=date_end></span></div>
                         </div>
                         <div id=controls>
-                            <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1> </div>
-                            <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.001 value=0></div>
+                            <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1 aria-label="縦軸ズーム"> </div>
+                            <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.001 value=0 aria-label="横軸ズーム"></div>
                         </div>
                     </div>
                 </div>
@@ -114,21 +114,21 @@
                 </div>
             </section>
             <section id="footer_s2">
-                <div id="status">記録停止中</div>
+                <div id="status" aria-live="polite">記録停止中</div>
                 <div id="status_detail">
                     震度<span id="d_obsint">-.-</span> / 閾値<span id="d_threshold">99</span>
-                    <button id="change_threshold" class="inline_button">変更</button>
+                    <button id="change_threshold" class="inline_button" aria-label="記録開始震度の閾値を変更" title="記録開始震度の閾値を変更">変更</button>
                 </div>
             </section>
             <section id="footer_s3">
-                <button id="rec_btn" class="stop">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_pause">
+                <button id="rec_btn" class="stop" aria-label="停止中：クリックして開始" title="停止中：クリックして開始">
+                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_pause">
                         <path d="M14,19V5h4V19H14ZM6,19V5h4V19H6Z" />
                     </svg>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_rec">
+                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_rec">
                         <path d="M15.54,15.54Q17,14.08 17,12q0-2.08-1.46-3.54T12,7Q9.93,7 8.46,8.46T7,12t1.46,3.54T12,17t3.54-1.46ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Z" />
                     </svg>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_stop">
+                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_stop">
                         <path d="M12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.9 2.79,8.09T4.93,4.93l1.4,1.4q-1.1,1.1-1.71,2.55T4,12q0,3.35 2.33,5.68T12,20t5.68-2.32T20,12q0-1.68-0.61-3.13T17.68,6.32l1.4-1.4q1.35,1.35 2.14,3.16T22,12q0,2.07-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm-1-9V2h2V13H11Z" />
                     </svg>
                 </button>

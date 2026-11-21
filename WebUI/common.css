@@ -61,6 +61,11 @@ button:active {
     box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
 }
 
+:focus-visible {
+    outline: 2px solid #8ab4f8;
+    outline-offset: 2px;
+}
+
 h1 span {
     display: inline-block;
     white-space: nowrap;
