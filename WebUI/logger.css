@@ -33,7 +33,7 @@
 
         #status_detail {
             font-size: 12px;
-            color: #999;
+            color: var(--text-muted);
         }
 
         .inline_button {
@@ -113,7 +113,7 @@
 
 
         .btn_menu svg {
-            fill: #CCC;
+            fill: var(--text-sub);
             width: 20px;
             height: 20px;
         }
@@ -125,7 +125,7 @@
         }
 
         #items>*+* {
-            border-top: 1px solid #62626C;
+            border-top: 1px solid var(--border-ui);
         }
 
         .record_item {
@@ -139,11 +139,11 @@
 
         .record_item:active,
         .record_item:focus {
-            background: #3f3f42;
+            background: var(--bg-hover);
         }
 
         .record_item:focus {
-            outline: solid 2px #999;
+            outline: solid 2px var(--text-muted);
         }
 
         .maxInt {
@@ -165,7 +165,7 @@
             right: 0;
             left: 0;
             bottom: 0;
-            background: #363639;
+            background: var(--bg-main);
             border-radius: 5px;
             box-shadow: 3px 3px 6px 2px rgba(0, 0, 0, .4);
             padding: 0;
@@ -189,8 +189,8 @@
             top: 0;
             text-align: left;
             padding: 0;
-            background: #222225;
-            color: #CCC;
+            background: var(--bg-bar);
+            color: var(--text-sub);
             height: 35px;
             line-height: 35px;
             border-bottom: solid 1px #666;
@@ -217,7 +217,7 @@
         #detail {
             margin: 0 8px 8px 8px;
             font-size: 14px;
-            border: solid 1px #62626C;
+            border: solid 1px var(--border-ui);
             border-radius: 4px;
             padding: 4px;
         }
@@ -227,7 +227,7 @@
         }
 
         #detail small {
-            color: #CCC;
+            color: var(--text-sub);
         }
 
         #bottom-scale {
@@ -266,7 +266,7 @@
 
         #rec_btn.stop #icon_stop {
             display: inline-block;
-            fill: #999;
+            fill: var(--text-muted);
         }
 
         /*#rec_btn.rec:hover #icon_stop,
@@ -287,8 +287,8 @@
             right: anchor(left);
             top: anchor(top);
             position-try-fallbacks: flip-block;
-            background: #222225;
-            border: solid 1px #181818;
+            background: var(--bg-bar);
+            border: solid 1px var(--bg-dark);
             font-size: 0;
             border-radius: 5px;
             padding: 2px;
@@ -305,7 +305,7 @@
             height: 33px;
             text-align: left;
             font-size: 16px;
-            color: #CCC;
+            color: var(--text-sub);
             border: none;
             background: none;
             box-shadow: none;
@@ -315,11 +315,11 @@
         #dialog_dataControl button:hover,
         #dialog_dataControl button:active {
             color: #FFF;
-            background: #363639;
+            background: var(--bg-main);
         }
 
         #connection_control {
             display: inline;
             font-size: 14px;
-            color: #CCC;
+            color: var(--text-sub);
         }

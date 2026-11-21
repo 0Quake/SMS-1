@@ -1,6 +1,7 @@
 var sampling_freq = 100;
 var sample_num = 6000;
 var FFT_num = 8192;
+const GRAVITY_GAL = 980.665;
 
 var shindoColor = {
     "?": { background: "rgb(191, 191, 191)", color: "rgb(68, 68, 68)", },

@@ -1,7 +1,5 @@
         body {
             padding-bottom: 70px;
-            overflow-y: scroll;
-            /*常時スクロールバーだしとく　ガクガク防止*/
         }
 
         body>main {
@@ -26,8 +24,8 @@
             flex-direction: column;
             height: 60px;
             width: 100%;
-            color: #999;
-            fill: #999;
+            color: var(--text-muted);
+            fill: var(--text-muted);
             border-radius: 13px;
             transition: 80ms;
             overflow: hidden;
@@ -123,7 +121,7 @@
             margin-right: 5px;
             padding: 1px 5px;
             background: #4e4e51;
-            border: solid 1px #62626c;
+            border: solid 1px var(--border-ui);
             box-sizing: border-box;
             height: 25px;
             line-height: 24px;
@@ -156,7 +154,7 @@
 
         .c_unit {
             font-size: 12px;
-            color: #CCC;
+            color: var(--text-sub);
         }
 
         #shindo_wrap {
@@ -225,7 +223,7 @@
             width: 300px;
             padding: 20px;
             text-align: center;
-            border: solid 1px #62626C;
+            border: solid 1px var(--border-ui);
             margin: 13px 0;
             border-radius: 5px;
         }
@@ -246,7 +244,7 @@
             width: 200px;
             height: 200px;
             border-radius: 100px;
-            background: #222225;
+            background: var(--bg-bar);
         }
 
         #meter_circle svg {

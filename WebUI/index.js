@@ -91,8 +91,8 @@ function update_view() {
 
     if (acc && acc.x.length > 0) {
         var gauge_max = 5;//deg
-        var xx = Math.asin(Math.max(-1, Math.min(1, acc.x.at(-1) / 980.665))) * 180 / Math.PI;
-        var yy = -Math.asin(Math.max(-1, Math.min(1, acc.y.at(-1) / 980.665))) * 180 / Math.PI;
+        var xx = Math.asin(Math.max(-1, Math.min(1, acc.x.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
+        var yy = -Math.asin(Math.max(-1, Math.min(1, acc.y.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
         var rr = Math.sqrt(xx ** 2 + yy ** 2);
         if (rr > gauge_max) {
             xx = xx / rr * gauge_max;
@@ -108,20 +108,20 @@ var update_representative_value = throttle(function () {
     //各種代表値
     var Int = calc_shindo();
     document.getElementById("d_obsint").innerText = `(${Int ? Int.toFixed(1) : "-.-"})`;
-    var pga10 = Math.max(...acc_d.r.slice(-1000));
+    var pga10 = Math.max(...acc_d.r.slice(-sampling_freq * 10));
     document.getElementById("d_pga10").innerText = pga10.toFixed(1);
-    var pgv10 = Math.max(...vel_d.r.slice(100).slice(-1000));
+    var pgv10 = Math.max(...vel_d.r.slice(sampling_freq).slice(-sampling_freq * 10));
     document.getElementById("d_pgv10").innerText = pgv10.toFixed(1);
 
     var pga60 = Math.max(...acc_d.r);
     document.getElementById("d_pga60").innerText = pga60.toFixed(1);
-    var pgv60 = Math.max(...vel_d.r.slice(100));
+    var pgv60 = Math.max(...vel_d.r.slice(sampling_freq));
     document.getElementById("d_pgv60").innerText = pgv60.toFixed(1);
     var mmi_table = [null, "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"];
     var mmi_color = [null, ["rgb(80, 81, 83)", "rgb(194, 195, 197)",], ["rgb(157, 175, 194)", "rgb(61, 64, 89)",], ["rgb(89, 123, 171)", "rgb(0, 1, 6)",], ["rgb(69, 72, 130)", "rgb(216, 217, 235)",], ["rgb(217, 215, 98)", "rgb(67, 67, 71)",], ["rgb(224, 157, 0)", "rgb(38, 38, 38)",], ["rgb(232, 93, 19)", "rgb(0, 0, 0)",], ["rgb(194, 26, 0)", "rgb(255, 255, 255)",], ["rgb(128, 0, 21)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",],];
 
     var pgv60_h = 0;
-    for (let i = 100; i < vel_d.x.length; i++) {
+    for (let i = sampling_freq; i < vel_d.x.length; i++) {
         var ax = Math.abs(vel_d.x[i]);
         var ay = Math.abs(vel_d.y[i]);
         if (ax > pgv60_h) pgv60_h = ax;
@@ -167,7 +167,7 @@ function draw_graphs() {
     var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
     var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
 
-    var data_start_date = last_repDate - (sample_num / 100 * 1000);
+    var data_start_date = last_repDate - (sample_num / sampling_freq * 1000);
     var data_end_date = last_repDate;
 
     var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num);
@@ -202,15 +202,15 @@ function draw_graphs() {
 }
 
 function format_wave(wave) {
-    if (wave.x.length >= 6000) {
+    if (wave.x.length >= sample_num) {
         //パケット単位の都合ではみ出た部分を切る
-        wave.x = wave.x.slice(-6000);
-        wave.y = wave.y.slice(-6000);
-        wave.z = wave.z.slice(-6000);
-        wave.r = wave.r.slice(-6000);
+        wave.x = wave.x.slice(-sample_num);
+        wave.y = wave.y.slice(-sample_num);
+        wave.z = wave.z.slice(-sample_num);
+        wave.r = wave.r.slice(-sample_num);
     } else {
         //足りない部分をゼロ埋め
-        while (wave.x.length < 6000) {
+        while (wave.x.length < sample_num) {
             wave.x.unshift(0);
             wave.y.unshift(0);
             wave.z.unshift(0);
@@ -236,7 +236,7 @@ function calcTWInt() {
     }
 
 
-    var pga_t = Math.max(...acc_tw.r.slice(100));//データはじめのスパイクを除外する為１秒分捨てる
+    var pga_t = Math.max(...acc_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
     if (pga_t < 0.8) return "0";
     else if (pga_t < 2.5) return "1";
     else if (pga_t < 8.0) return "2";
@@ -258,7 +258,7 @@ function calcTWInt() {
             vel_tw.r.push(Math.sqrt(vel_tw.x[i] ** 2 + vel_tw.y[i] ** 2 + vel_tw.z[i] ** 2));
         }
 
-        var pgv_t = Math.max(...vel_tw.r.slice(100));//データはじめのスパイクを除外する為１秒分捨てる
+        var pgv_t = Math.max(...vel_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
         if (pgv_t < 15) return "4";
         else if (pgv_t < 30) return "5-";
         else if (pgv_t < 50) return "5+";
