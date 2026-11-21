@@ -208,7 +208,7 @@ canvas {
 }
 
 
-#ws_dialog {
+#ws_dialog[open] {
   position: fixed;
   inset: 0;
   margin: auto;
