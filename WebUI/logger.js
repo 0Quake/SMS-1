@@ -91,12 +91,7 @@
             }
         }, 300)
 
-        function idb_add() {
-            var dataToRec = packBuff.filter(function (p) {
-                return !p.recorded
-            })
-            if (dataToRec.length == 0) return;
-
+        function openWaveformDB(onSuccess, onVersionChange) {
             const openRequest = indexedDB.open("WaveformDatabase", 2);
             openRequest.onupgradeneeded = (e) => {
                 const _db = e.target.result;
@@ -110,20 +105,30 @@
                     }
                 }
             }
-
             openRequest.onerror = (e) => {
                 console.error(e);
             }
-
             openRequest.onsuccess = (_e1) => {
                 const _iDB = _e1.target.result;
                 _iDB.onversionchange = () => {
                     _iDB.close();
-                    alert("DBが更新されたためクローズした。");
+                    if (onVersionChange) onVersionChange();
                 };
-
-                addSomeRecord(_iDB);
+                onSuccess(_iDB);
             }
+        }
+
+        function idb_add() {
+            var dataToRec = packBuff.filter(function (p) {
+                return !p.recorded
+            })
+            if (dataToRec.length == 0) return;
+
+            openWaveformDB((_iDB) => {
+                addSomeRecord(_iDB);
+            }, () => {
+                alert("DBが更新されたためクローズした。");
+            });
 
             function addSomeRecord(_iDb) {
                 const _tx = _iDb.transaction(["Store1"], "readwrite");
@@ -146,41 +151,23 @@
         // データ管理・波形ビュー (data.html)
         // ==========================================
         function loadWindow() {
-            {
-                const openRequest = indexedDB.open("WaveformDatabase", 2);
-                openRequest.onupgradeneeded = (e) => {
-                    const _db = e.target.result;
-                    _db.onerror = (e) => {
-                        console.warn("DB読み込み失敗", e);
-                    }
-                    if (!_db.objectStoreNames.contains("Store1")) {
-                        const objectStore = _db.createObjectStore("Store1", { keyPath: "uid" });
-                        objectStore.transaction.oncomplete = function (_e) {
-                            //console.log("ObjectStore 作成完了");
+            openWaveformDB((_iDB) => {
+                const _tx = _iDB.transaction(["Store1"]);
+                const _objStore = _tx.objectStore("Store1");
+                const _reqs = _objStore.getAll();
+                _reqs.onsuccess = (_e) => {
+                    if (_e.target.result !== undefined) {
+
+                        const _resArr = _e.target.result;
+                        if (Array.isArray(_resArr)) {
+                            drawItem(_resArr);
+                            return;
                         }
                     }
+                    console.warn("リスト取得失敗");
                 }
-                openRequest.onsuccess = (_e1) => {
-                    const _iDB = _e1.target.result;
-                    _iDB.onversionchange = () => _iDB.close();
-                    const _tx = _iDB.transaction(["Store1"]);
-                    const _objStore = _tx.objectStore("Store1");
-                    const _reqs = _objStore.getAll();
-                    _reqs.onsuccess = (_e) => {
-                        if (_e.target.result !== undefined) {
-
-                            const _resArr = _e.target.result;
-                            if (Array.isArray(_resArr)) {
-                                drawItem(_resArr);
-                                return;
-                            }
-                        }
-                        console.warn("リスト取得失敗");
-                    }
-                    _tx.oncomplete = () => _iDB.close();
-                }
-            }
-
+                _tx.oncomplete = () => _iDB.close();
+            });
         }
 
         function process_groups(group) {
@@ -338,6 +325,12 @@
             document.getElementById("waveform_view").close();
         });
 
+        ["dialog_dataControl", "waveform_view"].forEach(function (id) {
+            document.getElementById(id).addEventListener("click", function (e) {
+                if (e.target === this) this.close();
+            });
+        });
+
         document.querySelector(".d_del").addEventListener("click", function (e) {
             e.stopPropagation();
             if (ctrlGroup) deleteGroup(ctrlGroup);
@@ -357,40 +350,23 @@
         function deleteGroup(group) {
             if (confirm("削除しますか？")) {
                 dialog_dataControl.close();
-                {
-                    const openRequest = indexedDB.open("WaveformDatabase", 2);
-                    openRequest.onupgradeneeded = (e) => {
-                        const _db = e.target.result;
-                        _db.onerror = (e) => {
-                            console.warn("DB読み込み失敗", e);
-                        }
-                        if (!_db.objectStoreNames.contains("Store1")) {
-                            const objectStore = _db.createObjectStore("Store1", { keyPath: "uid" });
-                            objectStore.transaction.oncomplete = function (_e) {
-                                //console.log("ObjectStore 作成完了");
-                            }
-                        }
-                    }
-                    openRequest.onsuccess = (_e1) => {
-                        const _iDB = _e1.target.result;
-                        _iDB.onversionchange = () => _iDB.close();
-                        const _tx = _iDB.transaction(["Store1"], "readwrite");
-                        const _objStore = _tx.objectStore("Store1");
-                        group.packets.forEach(function (packet) {
-                            const _dbReq = _objStore.delete(packet.uid);
-                            _dbReq.onsuccess = (_e) => {
-                                console.warn("削除成功");
-                            };
-                            _dbReq.onerror = (_e) => {
-                                console.log("削除失敗 or 削除済");
-                            };
-                        })
-                        _tx.oncomplete = () => {
-                            _iDB.close();
-                            loadWindow();
+                openWaveformDB((_iDB) => {
+                    const _tx = _iDB.transaction(["Store1"], "readwrite");
+                    const _objStore = _tx.objectStore("Store1");
+                    group.packets.forEach(function (packet) {
+                        const _dbReq = _objStore.delete(packet.uid);
+                        _dbReq.onsuccess = (_e) => {
+                            console.warn("削除成功");
                         };
-                    }
-                }
+                        _dbReq.onerror = (_e) => {
+                            console.log("削除失敗 or 削除済");
+                        };
+                    })
+                    _tx.oncomplete = () => {
+                        _iDB.close();
+                        loadWindow();
+                    };
+                });
             }
         }
 

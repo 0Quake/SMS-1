@@ -375,12 +375,7 @@ function draw_waveform(xyz_acc, canvas, ctx) {
 
     var start_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll));
     var end_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
-    var trimed_data = [];
-    var i2 = 0;
-    for (let i = start_index; i < end_index; i++) {
-        trimed_data[i2] = xyz_acc[i];
-        i2++;
-    }
+    var trimed_data = xyz_acc.slice(start_index, end_index);
 
     var max_points = 2000;
     if (trimed_data.length > max_points) {

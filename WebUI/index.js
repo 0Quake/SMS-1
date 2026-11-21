@@ -5,12 +5,8 @@ document.getElementById("auto-v-max").addEventListener("change", function () {
 });
 document.getElementById("rtc_sync").addEventListener("click", function () {
     var d = new Date();
-    var YYYYMMDDhhmmss = d.getFullYear() +
-        String(d.getMonth() + 1).padStart(2, '0') +
-        String(d.getDate()).padStart(2, '0') +
-        String(d.getHours()).padStart(2, '0') +
-        String(d.getMinutes()).padStart(2, '0') +
-        String(d.getSeconds()).padStart(2, '0')
+    var YYYYMMDDhhmmss = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]
+        .map(n => String(n).padStart(2, '0')).join('');
     socket.send(`CALIBTIME${YYYYMMDDhhmmss}`);
     setTimeout(function () {
         alert("時刻を同期しました。")
