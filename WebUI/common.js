@@ -44,6 +44,7 @@ const ctx_r = canvas_r.getContext("2d");
 //   初期化・イベント登録
 //
 
+//共通イベント登録・遅延計測タイマー・Canvas リサイズ監視の初期化
 function initCommon() {
     window.addEventListener("load", function () {
         wsConnect();
@@ -105,7 +106,7 @@ initCommon();
 //   ネットワーク
 //
 
-//WebSocket接続
+//WebSocket接続の開始と再接続・エラーイベント登録
 function wsConnect() {
     manual_disconnect = false;
     socket = new WebSocket("ws://192.168.4.1:80/ws");
@@ -138,6 +139,7 @@ function wsConnect() {
     });
 }
 
+//受信したバイナリパケットをバッファへ格納し画面を更新
 function handleData(data) {
     var decoded_p = decode_packet(data);
 
@@ -187,6 +189,7 @@ function handleData(data) {
     update_view();
 }
 
+//バイナリパケット（先頭12Bヘッダ＋3軸Float32波形）をデコード
 function decode_packet(packet) {
     let view = new DataView(packet);
 
@@ -234,10 +237,12 @@ function decode_packet(packet) {
     };
 }
 
+//WebSocket接続状態表示の更新
 function connection_status(str) {
     document.getElementById("connection_status").innerText = str;
 }
 
+//センサー最終記録表示の更新（該当要素があるページのみ）
 function sensor_status(status) {
     var el = document.getElementById("sensor_status");
     if (el) el.innerText = status;
@@ -247,6 +252,7 @@ function sensor_status(status) {
 //   波形描画・操作
 //
 
+//単一軸の波形をCanvasへ描画（2000点超は間引き）
 function draw_waveform(xyz_acc, canvas, ctx) {
     if (!xyz_acc) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -256,7 +262,7 @@ function draw_waveform(xyz_acc, canvas, ctx) {
     ctx.lineWidth = 3;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#FFF";
-    ctx.beginPath(); // 新しいパスを開始する
+    ctx.beginPath();
 
     var start_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll));
     var end_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
@@ -278,17 +284,19 @@ function draw_waveform(xyz_acc, canvas, ctx) {
         const x = (i / (trimed_data.length - 1)) * canvas.width;
         const y = ((-trimed_data[i] / (vertical_max * 2) + 0.5) * canvas.height);
 
-        if (i == 0) ctx.moveTo(x, y); // 座標(x, y)の点に移動する
-        else ctx.lineTo(x, y); // 現在の点から座標(x, y)の点までの直線を引く
+        if (i == 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
     }
-    ctx.stroke(); // 描画を実行する
+    ctx.stroke();
 }
 
+//グラフ背景の時間軸・振幅軸グリッドを描画
 function drawScale(canvas, ctx, len = sample_num) {
     drawTimeGrid(canvas, ctx, len);
     drawAmplitudeGrid(canvas, ctx);
 }
 
+//時間軸（縦線）のグリッド描画（表示幅に応じて間隔を自動調整）
 function drawTimeGrid(canvas, ctx, len) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#3f3f42";
@@ -321,6 +329,7 @@ function drawTimeGrid(canvas, ctx, len) {
     }
 }
 
+//振幅軸（横線）のグリッド描画
 function drawAmplitudeGrid(canvas, ctx) {
     //縦軸目盛
     var line_count = GetMaxDigit(vertical_max);
@@ -344,6 +353,7 @@ function drawAmplitudeGrid(canvas, ctx) {
     }
 }
 
+//縦軸の最大振幅を更新しズームUIと目盛ラベルへ反映
 function set_vertical_max(val) {
     vertical_max = Math.max(MathCeilToMaxDigit(val), 0.001);//最大位までで切り上げ
     document.getElementById("set-v-zoom").value = -Math.log10(vertical_max);
@@ -353,17 +363,20 @@ function set_vertical_max(val) {
     document.querySelectorAll(".v_min").forEach(function (el) { el.innerText = "-" + vm_str; });
 }
 
+//縦軸ズームスライダー変更時のハンドラ
 function setVzoom() {
     set_vertical_max(10 ** -this.value);
     draw_graphs();
 }
 
+//横軸ズームスライダー変更時のハンドラ
 function setHzoom() {
     var len = (typeof view_sample_num !== "undefined" && view_sample_num > 0) ? view_sample_num : sample_num;
     xzoomfactor = Math.max(2 / len, 1 - Number(this.value));
     draw_graphs();
 }
 
+//横ズーム中のキャンバスドラッグによる時間スクロール処理
 function pointermove(e) {
     if (drag_startX !== null && xzoomfactor !== 1) {
         var el = document.querySelector(".cvs_wrap canvas");
@@ -375,12 +388,14 @@ function pointermove(e) {
     }
 }
 
+//最上位桁で切り上げ（縦軸最大値の丸め用）
 function MathCeilToMaxDigit(a) {
     if (a == 0) return 0;
     var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
     return Math.ceil(a / c) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
 }
 
+//最上位桁の数字を取得（縦軸目盛の本数決定用）
 function GetMaxDigit(a) {
     if (a == 0) return 0;
     var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
@@ -391,6 +406,7 @@ function GetMaxDigit(a) {
 //   信号処理・FFT
 //
 
+//非ゼロ区間の平均値を引いてDC成分（重力・オフセット）を除去
 function DCRemoval(data) {
     data = Array.from(data);
     var start_num = 0;
@@ -413,6 +429,7 @@ function DCRemoval(data) {
     return data;
 }
 
+//FFT→周波数領域フィルタ乗算→IFFTによる波形フィルタリング
 function filter_wave(acc, filter_func) {
     var acc_complex = new Array(FFT_num).fill(0);
     acc.forEach(function (val, i) {
@@ -440,7 +457,7 @@ function filter_wave(acc, filter_func) {
     return ifft_r.slice(0, sample_num);
 }
 
-//FFT IFFT
+//基数2 Cooley-Tukey 再帰FFT本体（複素数演算を内包）
 function fftrec(c, T, N, s = 0, w = 1) {
     function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
     function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
@@ -455,10 +472,12 @@ function fftrec(c, T, N, s = 0, w = 1) {
     }
     return rec;
 }
+//順離散フーリエ変換 (FFT)
 function fft(f) {
     const N = f.length, T = -2 * Math.PI / N;
     return fftrec(f, T, N);
 }
+//逆離散フーリエ変換 (IFFT)
 function ifft(F) {
     const N = F.length, T = 2 * Math.PI / N;
     return fftrec(F, T, N).map(([r, i]) => [r / N, i / N]);
@@ -468,6 +487,7 @@ function ifft(F) {
 //   震度関連
 //
 
+//DC除去済み加速度波形(acc_d)から気象庁計測震度を算出
 function calc_shindo() {
     try {
         if (!acc_d) return NaN;
@@ -492,8 +512,9 @@ function calc_shindo() {
     }
 }
 
+//気象庁計測震度用の周波数特性フィルタ（ハイカット・ローカット・周期効果）
 function filterFunc_jmaint(freq) {
-    if (freq == 0) {//直流成分は除去する(後述のFCがZeroDivisionにならないよう、例外処理する)
+    if (freq == 0) {//直流成分は除去する(後のFCがZeroDivisionにならないよう、例外処理する)
         return 0;
     } else {
         var FH = 1 / Math.sqrt(1 + 0.694 * (freq / 10) ** 2 + 0.241 * (freq / 10) ** 4 + 0.0557 * (freq / 10) ** 6 + 0.009664 * (freq / 10) ** 8 + 0.00134 * (freq / 10) ** 10 + 0.000155 * (freq / 10) ** 12);
@@ -503,6 +524,7 @@ function filterFunc_jmaint(freq) {
     }
 }
 
+//計測震度から震度階級文字列（0〜7）へ変換
 function shindo_kaikyu(shindo) {
     if (!shindo) return "?";
     if (shindo < 0.5) return "0";
@@ -522,6 +544,7 @@ function shindo_kaikyu(shindo) {
 //   ユーティリティ
 //
 
+//指定時間(limit ms)あたり最大1回に実行を間引くラッパー
 function throttle(func, limit) {
     let inThrottle = false;
     return function (...args) {

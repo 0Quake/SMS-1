@@ -19,6 +19,7 @@ var dialog_dataControl = document.getElementById("dialog_dataControl");
 //   初期化・イベント登録
 //
 
+//閾値復元・起動時DB読込・録画ボタン・ダイアログ等のイベント登録
 function initLogger() {
     var localThresh = localStorage.getItem('logger_threshold_shindo');
     if (localThresh !== null) update_record_threshold(localThresh);
@@ -88,6 +89,7 @@ initLogger();
 //   ロガー記録制御
 //
 
+//記録開始震度の閾値を検証してlocalStorage・表示へ反映
 function update_record_threshold(val) {
     if (!isFinite(val)) return false;
     if (val === null || val.trim() === "") return false;
@@ -98,6 +100,7 @@ function update_record_threshold(val) {
     return true;
 }
 
+//録画ボタンのアイコン・ツールチップ・ステータス表示を更新
 function update_status() {
     var btn = document.getElementById("rec_btn");
     var status = document.getElementById("status");
@@ -117,6 +120,7 @@ function update_status() {
     }
 }
 
+//受信バッファから3軸加速度・DC除去を更新し代表値・録画判定へ渡す
 function update_view() {
     acc = null;
     if (packBuff.length > 0) {
@@ -142,6 +146,7 @@ function update_view() {
     if (last_recDate) update_representative_value();
 }
 
+//現在の計測震度を算出し閾値超過かつ待機解除中ならIndexedDBへ記録（300ms間引き）
 var update_representative_value = throttle(function () {
     var Int = calc_shindo();
     document.getElementById("d_obsint").innerText = (Int || Int == 0) ? Int.toFixed(1) : "-";
@@ -165,6 +170,7 @@ var update_representative_value = throttle(function () {
 //   IndexedDB 操作
 //
 
+//IndexedDB(WaveformDatabase)を開きStore1初期化後にコールバックを実行
 function openWaveformDB(onSuccess, onVersionChange) {
     const openRequest = indexedDB.open("WaveformDatabase", 2);
     openRequest.onupgradeneeded = (e) => {
@@ -192,6 +198,7 @@ function openWaveformDB(onSuccess, onVersionChange) {
     };
 }
 
+//未保存パケットをIndexedDBへ追記し一覧を再描画
 function idb_add() {
     var dataToRec = packBuff.filter(function (p) {
         return !p.recorded;
@@ -221,6 +228,7 @@ function idb_add() {
     }
 }
 
+//IndexedDBから全記録パケットを取得し一覧を描画
 function loadWindow() {
     openWaveformDB((_iDB) => {
         const _tx = _iDB.transaction(["Store1"]);
@@ -241,7 +249,7 @@ function loadWindow() {
     });
 }
 
-// グループの削除
+//指定グループの全パケットをIndexedDBから削除し一覧を再描画
 function deleteGroup(group) {
     if (confirm("削除しますか？")) {
         dialog_dataControl.close();
@@ -269,6 +277,7 @@ function deleteGroup(group) {
 //   データ一覧・波形ビュー
 //
 
+//グループ内のパケットを結合し開始/終了時刻・最大震度を算出
 function process_groups(group) {
 
     var groupData = {
@@ -295,6 +304,7 @@ function process_groups(group) {
     return groupData;
 }
 
+//保存済みパケットを時系列ソートしprev_uidの連続性でイベント単位にグループ化
 function groupPackets(_resArr) {
     _resArr = _resArr.sort((a, b) => a.receiveDate - b.receiveDate);//時系列ソート
     var groups = [];
@@ -318,6 +328,7 @@ function groupPackets(_resArr) {
     return groups;
 }
 
+//IndexedDBから読み込んだ記録一覧を日付見出し付きでDOM描画
 function drawItem(_resArr) {
     var groups = groupPackets(_resArr);
 
@@ -342,6 +353,7 @@ function drawItem(_resArr) {
     });
 }
 
+//1イベント分のリスト行DOMをテンプレートから生成しメニュー・モーダルイベントを登録
 function createRecordElement(group) {
     var template = document.getElementById('template1');
     var clone = template.content.cloneNode(true);
@@ -386,6 +398,7 @@ function createRecordElement(group) {
     return clone;
 }
 
+//選択した記録イベントのDC除去波形を準備し波形ビューモーダルを表示
 function openRecordView(group) {
     view_sample_num = group.decoded.x.length;
     waveform_to_draw = {
@@ -420,6 +433,7 @@ function openRecordView(group) {
     document.getElementById("waveform_view").showModal();
 }
 
+//波形ビューモーダル内の時間軸ラベル更新と4軸Canvas描画
 function draw_graphs() {
     var waveform = waveform_to_draw;
     if (!waveform) return;
@@ -447,7 +461,7 @@ function draw_graphs() {
 //   CSV 出力
 //
 
-// グループのCSV保存
+//指定グループをCSVファイルとしてダウンロード保存
 function saveGroup(group) {
     var fileName_d = `SMS-1_AutoSaved_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-")}`;
     var fileName = prompt("保存するファイル名を指定", fileName_d);
@@ -462,6 +476,7 @@ function saveGroup(group) {
     }
 }
 
+//グループ波形データからヘッダ付きCSV文字列を生成
 function create_csv(g) {
     try {
         var stDate = decode_packet(g.packets.at(0).body).reportDate;

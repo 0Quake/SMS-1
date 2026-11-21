@@ -9,6 +9,7 @@ var current_int = -999;
 //   初期化・イベント登録
 //
 
+//UI操作（ズーム自動・RTC同期・タブ切替・ロガー起動）のイベント登録
 function initIndex() {
     document.getElementById("auto-v-max").addEventListener("change", function () {
         document.getElementById("set-v-zoom").disabled = this.checked;
@@ -43,6 +44,7 @@ initIndex();
 //   画面描画・代表値更新
 //
 
+//受信バッファから3軸加速度・DC除去・速度波形を再構成し描画・代表値を更新
 function update_view() {
     acc = null;
     if (packBuff.length > 0) {
@@ -95,6 +97,7 @@ function update_view() {
     update_level_meter();
 }
 
+//最新加速度から傾斜角を算出し水平器バブルの位置と角度表示を更新
 function update_level_meter() {
     if (acc && acc.x.length > 0) {
         var gauge_max = 5;//deg
@@ -111,6 +114,7 @@ function update_level_meter() {
     }
 }
 
+//震度・PGA・PGV・MMI・CWA震度などサマリーカードの代表値を更新（300ms間引き）
 var update_representative_value = throttle(function () {
     //各種代表値
     var Int = calc_shindo();
@@ -143,6 +147,7 @@ var update_representative_value = throttle(function () {
 
 }, 300);
 
+//水平2軸の最大速度(PGV)から推定MMIとカード配色を更新
 function update_mmi_card() {
     var mmi_table = [null, "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"];
     var mmi_color = [null, ["rgb(80, 81, 83)", "rgb(194, 195, 197)",], ["rgb(157, 175, 194)", "rgb(61, 64, 89)",], ["rgb(89, 123, 171)", "rgb(0, 1, 6)",], ["rgb(69, 72, 130)", "rgb(216, 217, 235)",], ["rgb(217, 215, 98)", "rgb(67, 67, 71)",], ["rgb(224, 157, 0)", "rgb(38, 38, 38)",], ["rgb(232, 93, 19)", "rgb(0, 0, 0)",], ["rgb(194, 26, 0)", "rgb(255, 255, 255)",], ["rgb(128, 0, 21)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",],];
@@ -162,6 +167,7 @@ function update_mmi_card() {
     document.getElementById("d_mmi").style.color = mmi_color[mmi_index][1];
 }
 
+//選択中タブの波形・時間軸・単位を更新し4軸Canvasを描画
 function draw_graphs() {
     var waveform;
     if (current_tab == "acc") {
@@ -212,6 +218,7 @@ function draw_graphs() {
     draw_waveform(waveform.r, canvas_r, ctx_r);
 }
 
+//波形配列を表示ウィンドウ長(sample_num)に合わせて先頭ゼロ埋めまたは末尾トリム
 function format_wave(wave) {
     if (wave.x.length >= sample_num) {
         //パケット単位の都合ではみ出た部分を切る
@@ -235,6 +242,7 @@ function format_wave(wave) {
 //   震度・速度計算
 //
 
+//台湾CWA震度階級を算出（PGA基準、80 gal以上はPGV基準で判定）
 function calcTWInt() {
     var acc_tw = {
         x: filter_wave(acc_d.x, filterFunc_taiwan),
@@ -280,6 +288,7 @@ function calcTWInt() {
     return "?";
 }
 
+//台形積分により加速度波形[gal]から速度波形[cm/s]へ変換
 function acc2vel(acc_waveform, bypass_jmaFilter) {
     if (!bypass_jmaFilter) acc_waveform = filter_wave(acc_waveform, jma_lowcut);
     var speed_waveform = [];
