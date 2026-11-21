@@ -93,6 +93,8 @@ LGFX_Button wifiBtn, briBtn, lockBtn, ledBtn;
 
 enum ScreenMode { SCREEN_SUMMARY, SCREEN_QR, SCREEN_MENU };
 volatile ScreenMode screen_mode = SCREEN_SUMMARY;
+enum WaveformAxis { NS, EW, UD };
+volatile WaveformAxis current_axis = UD;
 volatile bool wifi_enabled = true;
 volatile bool sleep_locked = false;
 volatile bool led_enabled  = true;
@@ -448,18 +450,24 @@ uint16_t drawSummary(bool force_shindo) {
   static bool shindo_bypass = false;
 
   prepareWaveforms();
+
+  //画面表示用波形の選択
+  const char* axisLabels[] = { "NS", "EW", "UD" };
+  float*      axisWaves[]  = { x_highpass, y_highpass, z_highpass };
+  const char* axisLabel = axisLabels[current_axis];//当軸名文字列
+  float*      wavePtr   = axisWaves[current_axis]; //当軸の波形
       
-  //PGA(3d,UD)計算
-  float PGA   = 0;
-  float PGA_z = 0;
+  //PGA(3d,選択軸)計算
+  float PGA    = 0;
+  float PGA_1AX = 0;
   for (int i = sample_num - WAVE_SAMPLES; i < sample_num; i++) {
-    float GA   = x_highpass[i]*x_highpass[i] + y_highpass[i]*y_highpass[i] + z_highpass[i]*z_highpass[i];//ベクトル合成のsqrt()はあとでやる
-    float GA_z = z_highpass[i]*z_highpass[i];
-    if(PGA   < GA  ) { PGA   = GA; }
-    if(PGA_z < GA_z) { PGA_z = GA_z; }
+    float GA     = x_highpass[i]*x_highpass[i] + y_highpass[i]*y_highpass[i] + z_highpass[i]*z_highpass[i];//ベクトル合成のsqrt()はあとでやる
+    float GA_1AX = wavePtr[i]*wavePtr[i];
+    if(PGA     < GA    ) { PGA     = GA; }
+    if(PGA_1AX < GA_1AX) { PGA_1AX = GA_1AX; }
   }
-  PGA   = sqrt(PGA);
-  PGA_z = sqrt(PGA_z);
+  PGA     = sqrt(PGA);
+  PGA_1AX = sqrt(PGA_1AX);
 
   //詳細情報
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
@@ -489,7 +497,11 @@ uint16_t drawSummary(bool force_shindo) {
   canvas.printf("(%.1f)", shindo_n);
 
   //波形エリア
-  drawWaveform(z_highpass, PGA_z, "UD");
+  drawWaveform(
+    wavePtr, //当軸の波形
+    PGA_1AX,   //当軸のPGA
+    axisLabel  //当軸の名前
+  );
 
   //操作ボタン類
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
@@ -641,6 +653,11 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   canvas.clearClipRect();
 }
 
+//画面に表示する波形の軸を変更
+void switch_axis() {
+  //UD->NS->EW->UD...の順に変える
+  current_axis = (WaveformAxis)((current_axis + 1) % 3);
+}
 
 //
 //   ネットワーク
@@ -973,15 +990,26 @@ void TouchTask(void *pvParameters){
     ScreenMode prev_mode = screen_mode;
     LGFX_Button* allBtns[] = { &qrBtn, &menuBtn, &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
     if (sleeping || Ignore_touch) {
-      for (auto* b : allBtns) b->press(false);
+      for (auto* b : allBtns) {
+        b->press(false);
+      }
       if (sleeping) screen_mode = SCREEN_SUMMARY;
+    
     } else if (screen_mode == SCREEN_SUMMARY) {
       qrBtn.press(t.isPressed() && qrBtn.contains(t.x, t.y));
       menuBtn.press(t.isPressed() && menuBtn.contains(t.x, t.y));
+      
       if (qrBtn.justPressed())        screen_mode = SCREEN_QR;
       else if (menuBtn.justPressed()) screen_mode = SCREEN_MENU;
+      
+      if (t.wasPressed() && t.x >= 10 && t.x < 310 && t.y >= 35 && t.y < 115) {
+        //波形エリアタップ
+        switch_axis();
+      }
+    
     } else if (screen_mode == SCREEN_QR) {
       if (t.wasPressed()) screen_mode = SCREEN_SUMMARY;
+    
     } else if (screen_mode == SCREEN_MENU) {
       LGFX_Button* menuBtns[] = { &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
       for (auto* b : menuBtns) b->press(t.isPressed() && b->contains(t.x, t.y));
