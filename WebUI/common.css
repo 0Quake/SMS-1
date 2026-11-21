@@ -129,7 +129,6 @@ footer main {
   display: inline-block;
   writing-mode: vertical-rl;
   text-orientation: sideways;
-  transform: rotate(180deg);
   text-align: center;
   line-height: 1;
 }
