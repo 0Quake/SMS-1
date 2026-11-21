@@ -36,10 +36,6 @@ function initIndex() {
       draw_graphs();
     });
   });
-
-  document.getElementById("open_logger").addEventListener("click", function () {
-    window.open('./logger.html', '_blank', 'noopener,noreferrer');
-  });
 }
 initIndex();
 

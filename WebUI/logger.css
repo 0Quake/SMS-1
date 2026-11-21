@@ -1,11 +1,6 @@
 /* ==========================================
    レイアウト・ベース調整
    ========================================== */
-html:has(dialog#waveform_view:modal) {
-  overflow: hidden;
-  scrollbar-gutter: stable;
-}
-
 body>main {
   width: 600px;
   max-width: 100%;
@@ -51,6 +46,10 @@ h1 {
   width: fit-content;
 }
 
+h2{
+  font-size: 20px;
+}
+
 #connection_control {
   display: inline;
   font-size: 14px;
@@ -66,26 +65,56 @@ h1 {
   padding: 0 12px;
 }
 
-#items>*+* {
+.record_list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#items>*+*,
+.record_list>*+* {
   border-top: 1px solid var(--border-ui);
 }
 
 .record_item {
   display: flex;
-  padding: 10px 0;
-  transition: background 0.1s;
-  cursor: pointer;
   align-items: center;
-  gap: 10px;
+  transition: background 0.1s;
 }
 
-.record_item:active,
-.record_item:focus {
+.record_open_btn {
+  display: flex;
+  flex-grow: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 0;
+  margin: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.record_open_btn:hover,
+.record_open_btn:active {
+  background: none;
+}
+
+.record_open_btn:focus-visible {
+  outline: none;
+}
+
+.record_item:hover,
+.record_item:has(.record_open_btn:is(:active, :focus-visible)) {
   background: var(--bg-hover);
 }
 
-.record_item:focus {
-  outline: solid 2px var(--text-muted);
+.record_item:has(.record_open_btn:focus-visible) {
+  outline: 2px solid #8ab4f8;
+  outline-offset: 2px;
 }
 
 #footer_s1,
@@ -114,8 +143,7 @@ h1 {
   font-family: ui-monospace, monospace;
 }
 
-.btn_menu,
-.btn_menu:hover {
+.btn_menu {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -126,6 +154,11 @@ h1 {
   height: 35px;
   border-radius: 50%;
   padding: 0;
+  border: solid 0 transparent;
+}
+
+.btn_menu:hover {
+  border: solid 1px #666;
 }
 
 .btn_menu svg {
@@ -202,7 +235,7 @@ dialog#waveform_view::backdrop {
   backdrop-filter: blur(10px);
 }
 
-dialog#waveform_view main {
+dialog#waveform_view .dialog_body {
   padding: 5px;
 }
 
@@ -254,8 +287,9 @@ dialog#waveform_view header button {
   padding: 4px;
 }
 
-#detail h3 {
+#detail h2 {
   margin: 0;
+  font-size: 1.17em;
 }
 
 #detail small {
@@ -265,12 +299,12 @@ dialog#waveform_view header button {
 /* ==========================================
    フッター・録画ステータス
    ========================================== */
-footer main {
+footer .footer_inner {
   padding: 5px 12px;
   gap: 10px;
 }
 
-footer section {
+footer .footer_inner > div {
   padding: 0;
 }
 

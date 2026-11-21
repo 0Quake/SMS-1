@@ -150,8 +150,15 @@ header {
   bottom: 78px;
 }
 
-.zoom_wrap label {
+.zoom_wrap label,
+.zoom_spacer {
   min-width: fit-content;
+}
+
+.zoom_spacer {
+  visibility: hidden;
+  user-select: none;
+  padding-left: 19px;
 }
 
 #controls {
@@ -190,7 +197,7 @@ header {
   }
 }
 
-#calib_wrap h4 {
+#calib_wrap h3 {
   margin: 0 0 20px 0;
 }
 
@@ -224,12 +231,12 @@ header {
 /* ==========================================
    フッター・タブメニュー
    ========================================== */
-footer main {
+footer .footer_inner {
   padding: 0;
 }
 
-#tab_wrap input {
-  display: none;
+.tab_radiogroup {
+  display: contents;
 }
 
 .menu_btn {
@@ -239,9 +246,11 @@ footer main {
   flex-shrink: 1;
   flex-basis: 120px;
   min-width: 0;
+  cursor: pointer;
 }
 
-button.menu_btn {
+button.menu_btn,
+a.menu_btn {
   background: none;
   border: none;
   box-shadow: none;
@@ -249,6 +258,12 @@ button.menu_btn {
   font: inherit;
   color: inherit;
   line-height: inherit;
+  text-decoration: none;
+}
+
+.menu_btn:has(:focus-visible) .menu_bg {
+  outline: 2px solid #8ab4f8;
+  outline-offset: 2px;
 }
 
 .menu_bg {

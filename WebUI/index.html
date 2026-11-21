@@ -1,56 +1,57 @@
 <!doctype html>
-<html lang=ja>
+<html lang="ja">
 
 <head>
-    <meta charset=UTF-8>
-    <meta content="width=device-width,initial-scale=1" name=viewport>
-    <meta content=dark name=color-scheme>
+    <meta charset="UTF-8">
+    <meta content="width=device-width,initial-scale=1" name="viewport">
+    <meta content="dark" name="color-scheme">
     <title>SMS-1地震計 リアルタイムデータ</title>
     <link rel="stylesheet" href="common.css">
     <link rel="stylesheet" href="index.css">
 </head>
 
 <body>
+    <a href="#main_content" class="skip-link visually-hidden">メインコンテンツへ移動</a>
     <header>
         <h1><span>SMS-1地震計</span> <span>リアルタイムデータ</span></h1>
 
 
-        <section id=summary_sect>
-            <div id=shindo_wrap>
-                <div id=shindo>
+        <div id="summary_sect" role="region" aria-label="リアルタイム計測サマリー">
+            <div id="shindo_wrap">
+                <div id="shindo" role="group" aria-label="現在の震度">
                     <span>震度</span>
                     <span id=shindo_val>?</span>
                     <span id=d_obsint>(-.-)</span>
                 </div>
             </div>
-            <div id="cards_wrap">
-                <div class="card-row">
-                    <div class="card colored_card" id=d_mmi>
+            <div id="cards_wrap" role="list" aria-label="地震指標">
+                <div class="card-row" role="presentation">
+                    <div class="card colored_card" id="d_mmi" role="listitem">
                         <div class="c_label">MMI<sub>近似値</sub></div>
                         <div class="c_val" id="d_mmi_val">-</div>
                     </div>
-                    <div class=card>
+                    <div class="card" role="listitem">
                         <div class="c_label">PGA<sub>10s</sub></div>
                         <div class="c_val" id=d_pga10>-</div>
                         <div class="c_unit">cm/s<sup>2</sup></div>
                     </div>
-                    <div class=card>
+                    <div class="card" role="listitem">
                         <div class="c_label">PGV<sub>10s</sub></div>
                         <div class="c_val" id=d_pgv10>-</div>
                         <div class="c_unit">cm/s</div>
                     </div>
                 </div>
-                <div class="card-row">
-                    <div class="card colored_card" id=d_twInt>
+                <div class="card-row" role="presentation">
+                    <div class="card colored_card" id="d_twInt" role="listitem">
                         <div class="c_label">CWA震度</div>
                         <div class="c_val" id="d_twInt_val">-</div>
                     </div>
-                    <div class=card>
+                    <div class="card" role="listitem">
                         <div class="c_label">PGA<sub>60s</sub></div>
                         <div class="c_val" id=d_pga60>-</div>
                         <div class="c_unit">cm/s<sup>2</sup></div>
                     </div>
-                    <div class=card>
+                    <div class="card" role="listitem">
                         <div class="c_label">PGV<sub>60s</sub></div>
                         <div class="c_val" id=d_pgv60>-</div>
                         <div class="c_unit">cm/s</div>
@@ -58,64 +59,64 @@
                 </div>
             </div>
 
-        </section>
+        </div>
 
     </header>
-    <main>
-        <section id=waveform_sect>
+    <main id="main_content" tabindex="-1">
+        <div id="waveform_sect">
             <div id="graph_wrap">
-                <div class=wf_wrap>
-                    <div class=wf_left>
-                        <div class=v_max></div><span>NS<div class="graph_unit">[gal]</div></span>
-                        <div class=v_min></div>
+                <div class="wf_wrap">
+                    <div class="wf_left">
+                        <div class="v_max"></div><span>NS<span class="graph_unit">[gal]</span></span>
+                        <div class="v_min"></div>
                     </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_y width=400 role="img" aria-label="NS方向 波形グラフ"></canvas></div>
+                    <div class="cvs_wrap"><canvas height="200" id="waveform_y" width="400" role="img" aria-label="NS方向 波形グラフ"></canvas></div>
                 </div>
-                <div class=wf_wrap>
-                    <div class=wf_left>
-                        <div class=v_max></div><span>EW<div class="graph_unit">[gal]</div></span>
-                        <div class=v_min></div>
+                <div class="wf_wrap">
+                    <div class="wf_left">
+                        <div class="v_max"></div><span>EW<span class="graph_unit">[gal]</span></span>
+                        <div class="v_min"></div>
                     </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_x width=400 role="img" aria-label="EW方向 波形グラフ"></canvas></div>
+                    <div class="cvs_wrap"><canvas height="200" id="waveform_x" width="400" role="img" aria-label="EW方向 波形グラフ"></canvas></div>
                 </div>
-                <div class=wf_wrap>
-                    <div class=wf_left>
-                        <div class=v_max></div><span>UD<div class="graph_unit">[gal]</div></span>
-                        <div class=v_min></div>
+                <div class="wf_wrap">
+                    <div class="wf_left">
+                        <div class="v_max"></div><span>UD<span class="graph_unit">[gal]</span></span>
+                        <div class="v_min"></div>
                     </div>
-                    <div class=cvs_wrap><canvas height=200 id=waveform_z width=400 role="img" aria-label="UD方向 波形グラフ"></canvas></div>
+                    <div class="cvs_wrap"><canvas height="200" id="waveform_z" width="400" role="img" aria-label="UD方向 波形グラフ"></canvas></div>
                 </div>
-                <div class=wf_wrap id="wf_r_wrap">
-                    <div class=wf_left>
-                        <div class=v_max></div><span>合成<div class="graph_unit">[gal]</div></span>
-                        <div class=v_min_r>0</div>
+                <div class="wf_wrap" id="wf_r_wrap">
+                    <div class="wf_left">
+                        <div class="v_max"></div><span>合成<span class="graph_unit">[gal]</span></span>
+                        <div class="v_min_r">0</div>
                     </div>
-                    <div class=cvs_wrap id="cvs_r_wrap"><canvas height=200 id=waveform_res width=400 role="img" aria-label="3軸合成 波形グラフ"></canvas></div>
+                    <div class="cvs_wrap" id="cvs_r_wrap"><canvas height="200" id="waveform_res" width="400" role="img" aria-label="3軸合成 波形グラフ"></canvas></div>
                 </div>
-                <div id=bottom-scale>
-                    <div class=wf_wrap>
-                        <div class=wf_left></div>
-                        <div id=date_scale><span id=date_start>--:--:--</span> <span id=date_range>Δt=--</span> <span id=date_end>--:--:--</span></div>
+                <div id="bottom-scale">
+                    <div class="wf_wrap">
+                        <div class="wf_left"></div>
+                        <div id="date_scale" role="group" aria-label="表示時間範囲"><span id="date_start">--:--:--</span> <span id="date_range">Δt=--</span> <span id="date_end">--:--:--</span></div>
                     </div>
-                    <div id=controls>
-                        <div class=zoom_wrap><span>縦軸ズーム</span> <input type=range id=set-v-zoom max=2 min=-4 step=0.01 value=1 aria-label="縦軸ズーム" disabled> <label><input type=checkbox id=auto-v-max checked>自動</label></div>
-                        <div class=zoom_wrap><span>横軸ズーム</span> <input type=range id=set-h-zoom max=1 min=0 step=0.01 value=0 aria-label="横軸ズーム"> <label style=visibility:hidden aria-hidden="true"><input type=checkbox tabindex="-1">自動</label></div>
+                    <div id="controls" role="group" aria-label="グラフズーム設定">
+                        <div class="zoom_wrap"><label for="set-v-zoom">縦軸ズーム</label> <input type="range" id="set-v-zoom" max="2" min="-4" step="0.01" value="1" disabled> <label for="auto-v-max"><input type="checkbox" id="auto-v-max" checked>自動</label></div>
+                        <div class="zoom_wrap"><label for="set-h-zoom">横軸ズーム</label> <input type="range" id="set-h-zoom" max="1" min="0" step="0.01" value="0"> <span class="zoom_spacer" aria-hidden="true">自動</span></div>
                     </div>
                 </div>
             </div>
             <div id="pref_wrap">
-                <div>
-                    <h3>接続状態</h3>
-                    <div id="connection_status" aria-live="polite">未接続</div>
-                    <div id="sensor_status"></div>
-                    <div>遅延：<span id=d_latency>-</span></div>
-                    <button id="connect">再接続</button><button id="disconnect">切断</button>
-                </div>
-                <div>
-                    <h3>校正</h3>
+                <section>
+                    <h2>接続状態</h2>
+                    <div id="connection_status" role="status" aria-live="polite">未接続</div>
+                    <div id="sensor_status" role="status" aria-live="polite"></div>
+                    <div>遅延：<span id="d_latency">-</span></div>
+                    <button type="button" id="connect">再接続</button><button type="button" id="disconnect">切断</button>
+                </section>
+                <section>
+                    <h2>校正</h2>
                     <div id="calib_wrap">
-                        <h4>水平調整</h4>
-                        <div id="meter_circle">
+                        <h3 id="calib_title">水平調整</h3>
+                        <div id="meter_circle" role="img" aria-labelledby="calib_title" aria-describedby="calib_desc">
                             <svg aria-hidden="true" width="200" height="200" viewBox="0 0 200 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
                                 <circle cx="100" cy="100" r="3" fill="#fff" />
                                 <circle cx="100" cy="100" r="10" fill="none" stroke="#62626C" />
@@ -130,62 +131,64 @@
                             </svg>
                             <div id="bubble"></div>
                         </div>
-                        <div>目盛1本 = 0.5°<br>現在の傾き : <span id="show_katamuki">-</span>°</div>
+                        <div id="calib_desc">目盛1本 = 0.5°<br>現在の傾き : <span id="show_katamuki">-</span>°</div>
                     </div>
-                    <button id="rtc_sync">内部時計の同期</button>
-                </div>
+                    <button type="button" id="rtc_sync">内部時計の同期</button>
+                </section>
             </div>
-        </section>
+        </div>
     </main>
 
     <footer id="tab_wrap">
-        <main>
-            <label class="menu_btn" role="button">
-                <div class="menu_bg">
-                    <input type="radio" name="tab" value="acc" checked>
-                    <div class="menu_icn" aria-hidden="true">α'</div>
-                    <div class="menu_cap">加速度</div>
-                </div>
-            </label>
-            <label class="menu_btn" role="button">
-                <div class="menu_bg">
-                    <input type="radio" name="tab" value="raw">
-                    <div class="menu_icn" aria-hidden="true">α</div>
-                    <div class="menu_cap">加速度(生)</div>
-                </div>
-            </label>
-            <label class="menu_btn" role="button">
-                <div class="menu_bg">
-                    <input type="radio" name="tab" value="spd">
-                    <div class="menu_icn" aria-hidden="true">v</div>
-                    <div class="menu_cap">速度波形</div>
-                </div>
-            </label>
-            <label class="menu_btn" role="button">
-                <div class="menu_bg">
-                    <input type="radio" name="tab" value="pref">
-                    <div class="menu_icn" aria-hidden="true">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                            <path d="M10.83,22q-0.68,0-1.16-0.45t-0.59-1.1L8.85,18.8q-0.32-0.13-0.61-0.3T7.68,18.13L6.13,18.77Q5.5,19.05 4.88,18.83T3.9,18.02L2.73,15.98q-0.35-0.57-0.2-1.22T3.2,13.68l1.33-1Q4.5,12.5 4.5,12.34q0-0.16 0-0.34t0-0.34t0.03-0.34l-1.33-1Q2.68,9.9 2.53,9.25t0.2-1.23L3.9,5.97Q4.25,5.4 4.88,5.18T6.13,5.22L7.68,5.88Q7.95,5.68 8.25,5.5t0.6-0.3L9.08,3.55q0.1-0.65 0.59-1.1T10.83,2h2.35q0.68,0 1.16,0.45t0.59,1.1L15.15,5.2q0.33,0.13 0.61,0.3t0.56,0.38l1.55-0.65q0.63-0.27 1.25-0.05t0.98,0.8l1.18,2.05q0.35,0.58 0.2,1.23T20.8,10.33l-1.32,1q0.02,0.18 0.02,0.34t0,0.34t0,0.34t-0.05,0.34l1.32,1q0.52,0.43 0.68,1.08t-0.2,1.22l-1.2,2.05q-0.35,0.58-0.98,0.8t-1.25-0.05l-1.5-0.65q-0.27,0.2-0.57,0.38t-0.6,0.3l-0.22,1.65q-0.1,0.65-0.59,1.1T13.18,22H10.83Zm1.22-6.5q1.45,0 2.47-1.03T15.55,12T14.53,9.52T12.05,8.5q-1.47,0-2.49,1.02T8.55,12t1.01,2.47t2.49,1.03Z" />
-                        </svg>
-                    </div>
-                    <div class="menu_cap">調整</div>
-                </div>
-            </label>
-            <button class="menu_btn" id="open_logger" aria-label="データロガーを新しいタブで開く" title="データロガーを開く">
-                <div class="menu_bg">
-                    <div class="menu_icn" aria-hidden="true">
+        <nav class="footer_inner" aria-label="表示切替">
+            <div class="tab_radiogroup" role="radiogroup" aria-label="表示モード">
+                <label class="menu_btn">
+                    <span class="menu_bg">
+                        <input type="radio" name="tab" value="acc" class="visually-hidden" checked>
+                        <span class="menu_icn" aria-hidden="true">α'</span>
+                        <span class="menu_cap">加速度</span>
+                    </span>
+                </label>
+                <label class="menu_btn">
+                    <span class="menu_bg">
+                        <input type="radio" name="tab" value="raw" class="visually-hidden">
+                        <span class="menu_icn" aria-hidden="true">α</span>
+                        <span class="menu_cap">加速度(生)</span>
+                    </span>
+                </label>
+                <label class="menu_btn">
+                    <span class="menu_bg">
+                        <input type="radio" name="tab" value="spd" class="visually-hidden">
+                        <span class="menu_icn" aria-hidden="true">v</span>
+                        <span class="menu_cap">速度波形</span>
+                    </span>
+                </label>
+                <label class="menu_btn">
+                    <span class="menu_bg">
+                        <input type="radio" name="tab" value="pref" class="visually-hidden">
+                        <span class="menu_icn" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                                <path d="M10.83,22q-0.68,0-1.16-0.45t-0.59-1.1L8.85,18.8q-0.32-0.13-0.61-0.3T7.68,18.13L6.13,18.77Q5.5,19.05 4.88,18.83T3.9,18.02L2.73,15.98q-0.35-0.57-0.2-1.22T3.2,13.68l1.33-1Q4.5,12.5 4.5,12.34q0-0.16 0-0.34t0-0.34t0.03-0.34l-1.33-1Q2.68,9.9 2.53,9.25t0.2-1.23L3.9,5.97Q4.25,5.4 4.88,5.18T6.13,5.22L7.68,5.88Q7.95,5.68 8.25,5.5t0.6-0.3L9.08,3.55q0.1-0.65 0.59-1.1T10.83,2h2.35q0.68,0 1.16,0.45t0.59,1.1L15.15,5.2q0.33,0.13 0.61,0.3t0.56,0.38l1.55-0.65q0.63-0.27 1.25-0.05t0.98,0.8l1.18,2.05q0.35,0.58 0.2,1.23T20.8,10.33l-1.32,1q0.02,0.18 0.02,0.34t0,0.34t0,0.34t-0.05,0.34l1.32,1q0.52,0.43 0.68,1.08t-0.2,1.22l-1.2,2.05q-0.35,0.58-0.98,0.8t-1.25-0.05l-1.5-0.65q-0.27,0.2-0.57,0.38t-0.6,0.3l-0.22,1.65q-0.1,0.65-0.59,1.1T13.18,22H10.83Zm1.22-6.5q1.45,0 2.47-1.03T15.55,12T14.53,9.52T12.05,8.5q-1.47,0-2.49,1.02T8.55,12t1.01,2.47t2.49,1.03Z" />
+                            </svg>
+                        </span>
+                        <span class="menu_cap">調整</span>
+                    </span>
+                </label>
+            </div>
+            <a href="./logger.html" target="_blank" rel="noopener noreferrer" class="menu_btn" id="open_logger" aria-label="データロガーを新しいタブで開く">
+                <span class="menu_bg">
+                    <span class="menu_icn" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path d="M18.38,9.82Q21,8.65 21,7T18.38,4.17T12,3T5.63,4.17T3,7T5.63,9.82T12,11t6.38-1.18Zm-3.81,3.46q1.54-0.21 2.96-0.69t2.45-1.24T21,9.5V12q0,1.1-1.02,1.86q-1.03,0.76-2.45,1.24t-2.96,0.69Q13.03,16 12,16T9.44,15.79T6.48,15.1T4.03,13.86T3,12V9.5q0,1.1 1.03,1.86q1.03,0.76 2.45,1.24t2.96,0.69T12,13.5q1.03,0 2.56-0.21Zm0,5q1.54-0.21 2.96-0.69t2.45-1.24T21,14.5V17q0,1.1-1.02,1.86T17.53,20.1t-2.96,0.69Q13.03,21 12,21T9.44,20.79T6.48,20.1T4.03,18.86T3,17V14.5q0,1.1 1.03,1.86T6.48,17.6t2.96,0.69T12,18.5q1.03,0 2.56-0.21Z" />
                         </svg>
-                    </div>
-                    <div class="menu_cap">ロガー↗</div>
-                </div>
-            </button>
-        </main>
+                    </span>
+                    <span class="menu_cap">ロガー<span aria-hidden="true">↗</span></span>
+                </span>
+            </a>
+        </nav>
     </footer>
     <dialog id="ws_dialog" aria-label="接続状態">
-        <span>本体と通信できません。接続を確認してください。</span>
+        <span role="alert">本体と通信できません。接続を確認してください。</span>
     </dialog>
     <script src="common.js"></script>
     <script src="index.js"></script>

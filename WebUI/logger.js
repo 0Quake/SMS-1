@@ -88,10 +88,21 @@ function initLogger() {
   });
 
   ["dialog_dataControl", "waveform_view"].forEach(function (id) {
-    document.getElementById(id).addEventListener("click", function (e) {
-      if (e.target === this) {
+    const dlg = document.getElementById(id);
+    let pressedOutside = false;
+    const isOutside = (e) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    dlg.addEventListener("pointerdown", function (e) {
+      pressedOutside = isOutside(e);
+    });
+    dlg.addEventListener("click", function (e) {
+      if (pressedOutside && isOutside(e)) {
+        e.stopPropagation();
         this.close();
       }
+      pressedOutside = false;
     });
   });
 
@@ -418,18 +429,23 @@ function drawItem(_resArr) {
     return;
   }
   var prevDate = "";
+  var currentList = null;
 
   groups.reverse().forEach(function (group) {
     var dateStr = group.decoded.startDate.toLocaleDateString("ja-jp");
     if (prevDate != dateStr) {
-      var h3 = document.createElement("h3");
-      h3.innerText = dateStr;
-      document.getElementById('items').appendChild(h3);
+      var h2 = document.createElement("h2");
+      h2.innerText = `${dateStr} のデータ`;
+      document.getElementById('items').appendChild(h2);
+
+      currentList = document.createElement("ul");
+      currentList.className = "record_list";
+      document.getElementById('items').appendChild(currentList);
 
       prevDate = dateStr;
     }
 
-    document.getElementById('items').appendChild(createRecordElement(group));
+    currentList.appendChild(createRecordElement(group));
   });
 }
 
@@ -440,8 +456,9 @@ function createRecordElement(group) {
 
   var totalSec = Math.round(group.decoded.length / sampling_freq);
   var lenStr = `${Math.floor(totalSec / 60)}m${String(totalSec % 60).padStart(2, '0')}s`;
+  var timeStr = group.decoded.startDate.toLocaleTimeString("ja-jp");
 
-  clone.querySelector(".d_title").innerText = `${group.decoded.startDate.toLocaleTimeString("ja-jp")} (${lenStr})`;
+  clone.querySelector(".d_title").innerText = `${timeStr} (${lenStr})`;
 
   var kaikyu = shindo_kaikyu(group.decoded.maxInt);
   clone.querySelector(".maxInt").innerText = kaikyu;
@@ -449,7 +466,9 @@ function createRecordElement(group) {
   clone.querySelector(".maxInt").style.background = c.background;
   clone.querySelector(".maxInt").style.color = c.color;
 
-  clone.querySelector(".btn_menu").addEventListener("click", function (e) {
+  var menuBtn = clone.querySelector(".btn_menu");
+  menuBtn.setAttribute("aria-label", `${timeStr} の操作メニューを開く`);
+  menuBtn.addEventListener("click", function (e) {
     e.stopPropagation();
 
 
@@ -463,18 +482,8 @@ function createRecordElement(group) {
 
     dialog_dataControl.showModal();
   });
-  var itemEl = clone.querySelector(".record_item");
-  itemEl.addEventListener("click", function () {
+  clone.querySelector(".record_open_btn").addEventListener("click", function () {
     openRecordView(group);
-  });
-  itemEl.addEventListener("keydown", function (e) {
-    if (e.target.closest("button")) {
-      return;
-    }
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      this.click();
-    }
   });
 
   return clone;
