@@ -22,14 +22,18 @@ var dialog_dataControl = document.getElementById("dialog_dataControl");
 //閾値復元・起動時DB読込・録画ボタン・ダイアログ等のイベント登録
 function initLogger() {
     var localThresh = localStorage.getItem('logger_threshold_shindo');
-    if (localThresh !== null) update_record_threshold(localThresh);
+    if (localThresh !== null) {
+        update_record_threshold(localThresh);
+    }
 
     window.addEventListener("load", loadWindow);
 
     document.getElementById("change_threshold").addEventListener("click", function () {
         var val = window.prompt("新しい閾値を入力してください。\nこの震度を超えているとき、データを記録します。", record_threshold);
         var res = update_record_threshold(val);
-        if (!res) alert("不正な入力のため無視されました。半角数字で入力してください。");
+        if (!res) {
+            alert("不正な入力のため無視されました。半角数字で入力してください。");
+        }
     });
 
     document.getElementById("rec_btn").addEventListener("click", function () {
@@ -64,23 +68,29 @@ function initLogger() {
 
     ["dialog_dataControl", "waveform_view"].forEach(function (id) {
         document.getElementById(id).addEventListener("click", function (e) {
-            if (e.target === this) this.close();
+            if (e.target === this) {
+                this.close();
+            }
         });
     });
 
     document.querySelector(".d_del").addEventListener("click", function (e) {
         e.stopPropagation();
         if (ctrlGroup) deleteGroup(ctrlGroup);
+
         dialog_dataControl.close();
     });
     document.querySelector(".d_dl").addEventListener("click", function (e) {
         e.stopPropagation();
         if (ctrlGroup) saveGroup(ctrlGroup);
+
         dialog_dataControl.close();
     });
 
     window.addEventListener("scroll", function () {
-        if (dialog_dataControl.open) dialog_dataControl.close();
+        if (dialog_dataControl.open) {
+            dialog_dataControl.close();
+        }
     });
 }
 initLogger();
@@ -92,7 +102,9 @@ initLogger();
 //記録開始震度の閾値を検証してlocalStorage・表示へ反映
 function update_record_threshold(val) {
     if (!isFinite(val)) return false;
-    if (val === null || val.trim() === "") return false;
+    if (val === null || val.trim() === "") {
+        return false;
+    }
 
     record_threshold = Number(val).toFixed(1);
     localStorage.setItem('logger_threshold_shindo', record_threshold);
@@ -143,7 +155,9 @@ function update_view() {
         };
     }
 
-    if (last_recDate) update_representative_value();
+    if (last_recDate)
+        update_representative_value();
+}
 }
 
 //現在の計測震度を算出し閾値超過かつ待機解除中ならIndexedDBへ記録（300ms間引き）
@@ -204,6 +218,7 @@ function idb_add() {
         return !p.recorded;
     });
     if (dataToRec.length == 0) return;
+
 
     openWaveformDB((_iDB) => {
         addSomeRecord(_iDB);
@@ -294,7 +309,9 @@ function process_groups(group) {
         groupData.y.push(...packet.decoded.y);
         groupData.z.push(...packet.decoded.z);
 
-        if (packet.int && !Number.isNaN(packet.int)) groupData.maxInt = Math.max(groupData.maxInt, packet.int);
+        if (packet.int && !Number.isNaN(packet.int)) {
+            groupData.maxInt = Math.max(groupData.maxInt, packet.int);
+        }
     });
 
     groupData.length = groupData.x.length;
@@ -388,7 +405,9 @@ function createRecordElement(group) {
         openRecordView(group);
     });
     itemEl.addEventListener("keydown", function (e) {
-        if (e.target.closest("button")) return;
+        if (e.target.closest("button")) {
+            return;
+        }
         if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             this.click();
@@ -424,7 +443,9 @@ function openRecordView(group) {
     var max_amp = 0.001;
     [...waveform_to_draw.x, ...waveform_to_draw.y, ...waveform_to_draw.z, ...waveform_to_draw.r]
         .forEach(function (val) {
-            if (max_amp < Math.abs(val)) max_amp = Math.abs(val);
+            if (max_amp < Math.abs(val)) {
+                max_amp = Math.abs(val);
+            }
         });
     set_vertical_max(max_amp);
 

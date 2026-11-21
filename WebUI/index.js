@@ -92,7 +92,9 @@ function update_view() {
     //各種グラフ描画
     draw_graphs();
 
-    if (last_recDate) update_representative_value();
+    if (last_recDate) {
+        update_representative_value();
+    }
 
     update_level_meter();
 }
@@ -156,8 +158,12 @@ function update_mmi_card() {
     for (let i = sampling_freq; i < vel_d.x.length; i++) {
         var ax = Math.abs(vel_d.x[i]);
         var ay = Math.abs(vel_d.y[i]);
-        if (ax > pgv60_h) pgv60_h = ax;
-        if (ay > pgv60_h) pgv60_h = ay;
+        if (ax > pgv60_h) {
+            pgv60_h = ax;
+        }
+        if (ay > pgv60_h) {
+            pgv60_h = ay;
+        }
     }
     var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60_h) ** 0.524);
     var mmi_index = Math.min(12, Math.max(1, Math.round(estimated_mmi)));
@@ -199,16 +205,22 @@ function draw_graphs() {
         var max_amp = 0.001;
         [...waveform.x, ...waveform.y, ...waveform.z, ...waveform.r]
             .forEach(function (val) {
-                if (max_amp < Math.abs(val)) max_amp = Math.abs(val);
+                if (max_amp < Math.abs(val)) {
+                    max_amp = Math.abs(val);
+                }
             });
         set_vertical_max(max_amp);
     }
 
     //グラフの単位表示
     document.querySelectorAll(".graph_unit").forEach(function (el) {
-        if (current_tab == "acc" || current_tab == "raw") var unit = "[gal]";
-        else if (current_tab == "spd") var unit = "[cm/s]";
-        else var unit = "";
+        if (current_tab == "acc" || current_tab == "raw") {
+            var unit = "[gal]";
+        } else if (current_tab == "spd") {
+            var unit = "[cm/s]";
+        } else {
+            var unit = "";
+        }
         el.innerText = unit;
     });
 
@@ -256,12 +268,17 @@ function calcTWInt() {
 
 
     var pga_t = Math.max(...acc_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
-    if (pga_t < 0.8) return "0";
-    else if (pga_t < 2.5) return "1";
-    else if (pga_t < 8.0) return "2";
-    else if (pga_t < 25) return "3";
-    else if (pga_t < 80) return "4";
-    else {
+    if (pga_t < 0.8) {
+        return "0";
+    } else if (pga_t < 2.5) {
+        return "1";
+    } else if (pga_t < 8.0) {
+        return "2";
+    } else if (pga_t < 25) {
+        return "3";
+    } else if (pga_t < 80) {
+        return "4";
+    } else {
         var vel_tw = {
             x: acc2vel(acc_d.x, true),
             y: acc2vel(acc_d.y, true),
@@ -278,19 +295,28 @@ function calcTWInt() {
         }
 
         var pgv_t = Math.max(...vel_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
-        if (pgv_t < 15) return "4";
-        else if (pgv_t < 30) return "5-";
-        else if (pgv_t < 50) return "5+";
-        else if (pgv_t < 80) return "6-";
-        else if (pgv_t < 140) return "6+";
-        else if (140 <= pgv_t) return "7";
+        if (pgv_t < 15) {
+            return "4";
+        } else if (pgv_t < 30) {
+            return "5-";
+        } else if (pgv_t < 50) {
+            return "5+";
+        } else if (pgv_t < 80) {
+            return "6-";
+        } else if (pgv_t < 140) {
+            return "6+";
+        } else if (140 <= pgv_t) {
+            return "7";
+        }
     }
     return "?";
 }
 
 //台形積分により加速度波形[gal]から速度波形[cm/s]へ変換
 function acc2vel(acc_waveform, bypass_jmaFilter) {
-    if (!bypass_jmaFilter) acc_waveform = filter_wave(acc_waveform, jma_lowcut);
+    if (!bypass_jmaFilter) {
+        acc_waveform = filter_wave(acc_waveform, jma_lowcut);
+    }
     var speed_waveform = [];
     var timeSpan = 1 / sampling_freq;//１データの長さ（秒）
     for (let i = 0; i < acc_waveform.length; i++) {

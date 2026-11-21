@@ -59,15 +59,25 @@ function initCommon() {
 
     document.getElementById("connect").addEventListener("click", function () {
         manual_disconnect = false;
-        if (reconnect_timer) clearTimeout(reconnect_timer);
-        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
-        else wsConnect();
+        if (reconnect_timer) {
+            clearTimeout(reconnect_timer);
+        }
+        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+            socket.close();
+        } else {
+            wsConnect();
+        }
     });
     document.getElementById("disconnect").addEventListener("click", function () {
         manual_disconnect = true;
-        if (reconnect_timer) clearTimeout(reconnect_timer);
-        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
-        else connection_status("切断");
+        if (reconnect_timer) {
+            clearTimeout(reconnect_timer);
+        }
+        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+            socket.close();
+        } else {
+            connection_status("切断");
+        }
     });
 
     document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50));
@@ -122,13 +132,23 @@ function wsConnect() {
             return alert("同時接続数制限に達しました。他の端末を切断してください。\n自動的に再接続を試行します。");
         }
         connection_status("切断");
-        if (reconnect_timer) clearTimeout(reconnect_timer);
-        if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000);
+        if (reconnect_timer) {
+            clearTimeout(reconnect_timer);
+        }
+
+        if (!manual_disconnect) {
+            reconnect_timer = setTimeout(wsConnect, 1000);
+        }
     });
     socket.addEventListener("error", (event) => {
         connection_status("エラー");
-        if (reconnect_timer) clearTimeout(reconnect_timer);
-        if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000);
+        if (reconnect_timer) {
+            clearTimeout(reconnect_timer);
+        }
+
+        if (!manual_disconnect) {
+            reconnect_timer = setTimeout(wsConnect, 1000);
+        }
     });
     socket.addEventListener("message", (event) => {
         if (event.data instanceof ArrayBuffer) {
@@ -160,7 +180,9 @@ function handleData(data) {
 
     if (packBuff.length > 0 && packBuff.at(-1).uid) {
         var prev_uid = packBuff.at(-1).uid;
-    } else var prev_uid = null;
+    } else {
+        var prev_uid = null;
+    }
 
     packBuff.push({
         uid: Number(new Date()) * 1000 + Math.floor(Math.random() * 1000),
@@ -284,8 +306,11 @@ function draw_waveform(xyz_acc, canvas, ctx) {
         const x = (i / (trimed_data.length - 1)) * canvas.width;
         const y = ((-trimed_data[i] / (vertical_max * 2) + 0.5) * canvas.height);
 
-        if (i == 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        if (i == 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
     }
     ctx.stroke();
 }
@@ -307,16 +332,27 @@ function drawTimeGrid(canvas, ctx, len) {
     var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
 
     var freq;//sec
-    if (range > 240) freq = 16;
-    else if (range > 120) freq = 8;
-    else if (range > 60) freq = 4;
-    else if (range > 15) freq = 1;
-    else if (range > 7.5) freq = 0.5;
-    else freq = 0.25;
+    if (range > 240) {
+        freq = 16;
+    } else if (range > 120) {
+        freq = 8;
+    } else if (range > 60) {
+        freq = 4;
+    } else if (range > 15) {
+        freq = 1;
+    } else if (range > 7.5) {
+        freq = 0.5;
+    } else {
+        freq = 0.25;
+    }
+
 
     for (let i = start_index; i < end_index + 1; i++) {
-        if (i % (10 * sampling_freq) == 0 || (freq < 1 && i % (1 * sampling_freq) == 0)) ctx.lineWidth = 4;
-        else ctx.lineWidth = 2;
+        if (i % (10 * sampling_freq) == 0 || (freq < 1 && i % (1 * sampling_freq) == 0)) {
+            ctx.lineWidth = 4;
+        } else {
+            ctx.lineWidth = 2;
+        }
 
         if (i % (freq * sampling_freq) == 0) {
             var x = ((i - start_index) / (end_index - start_index)) * canvas.width;
@@ -391,6 +427,7 @@ function pointermove(e) {
 //最上位桁で切り上げ（縦軸最大値の丸め用）
 function MathCeilToMaxDigit(a) {
     if (a == 0) return 0;
+
     var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
     return Math.ceil(a / c) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
 }
@@ -398,6 +435,7 @@ function MathCeilToMaxDigit(a) {
 //最上位桁の数字を取得（縦軸目盛の本数決定用）
 function GetMaxDigit(a) {
     if (a == 0) return 0;
+
     var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
     return Math.floor(a / c);
 }
@@ -423,7 +461,9 @@ function DCRemoval(data) {
     }
     mean /= (data.length - start_num);
     for (var i = start_num; i < data.length; i++) {
-        if (data[i] !== 0) data[i] -= mean;
+        if (data[i] !== 0) {
+            data[i] -= mean;
+        }
     }
 
     return data;
@@ -443,7 +483,9 @@ function filter_wave(acc, filter_func) {
     fft_r.forEach(function (el, i) {
         if (i > FFT_num / 2) {//ナイキスト周波数以降の値は折り返し
             var i_tmp = FFT_num - i;
-        } else var i_tmp = i;
+        } else {
+            var i_tmp = i;
+        }
 
         var freq = i_tmp * sampling_freq / FFT_num;
         var filter = filter_func(freq);
@@ -464,6 +506,7 @@ function fftrec(c, T, N, s = 0, w = 1) {
     function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
     function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
     if (N === 1) return [c[s]];
+
     const Nh = N / 2, Td = T * 2, wd = w * 2;
     const rec = fftrec(c, Td, Nh, s, wd).concat(fftrec(c, Td, Nh, s + w, wd));
     for (let i = 0; i < Nh; i++) {
@@ -505,8 +548,11 @@ function calc_shindo() {
         var Int = 2 * Math.log10(a) + 0.94;
         Int = Math.floor(((Math.round(Int * 100) / 100) * 10)) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
 
-        if (Int < -10 || 100 < Int) return NaN;
-        else return Int;
+        if (Int < -10 || 100 < Int) {
+            return NaN;
+        } else {
+            return Int;
+        }
     } catch (err) {
         return NaN;
     }
@@ -527,16 +573,27 @@ function filterFunc_jmaint(freq) {
 //計測震度から震度階級文字列（0〜7）へ変換
 function shindo_kaikyu(shindo) {
     if (!shindo) return "?";
-    if (shindo < 0.5) return "0";
-    else if (shindo < 1.5) return "1";
-    else if (shindo < 2.5) return "2";
-    else if (shindo < 3.5) return "3";
-    else if (shindo < 4.5) return "4";
-    else if (shindo < 5.0) return "5-";
-    else if (shindo < 5.5) return "5+";
-    else if (shindo < 6.0) return "6-";
-    else if (shindo < 6.5) return "6+";
-    else if (6.5 <= shindo) return "7";
+    if (shindo < 0.5) {
+        return "0";
+    } else if (shindo < 1.5) {
+        return "1";
+    } else if (shindo < 2.5) {
+        return "2";
+    } else if (shindo < 3.5) {
+        return "3";
+    } else if (shindo < 4.5) {
+        return "4";
+    } else if (shindo < 5.0) {
+        return "5-";
+    } else if (shindo < 5.5) {
+        return "5+";
+    } else if (shindo < 6.0) {
+        return "6-";
+    } else if (shindo < 6.5) {
+        return "6+";
+    } else if (6.5 <= shindo) {
+        return "7";
+    }
     return "?";
 }
 
