@@ -350,6 +350,9 @@ function groupPackets(_resArr) {
 
 //IndexedDBから読み込んだ記録一覧を日付見出し付きでDOM描画
 function drawItem(_resArr) {
+  if (dialog_dataControl.open) {
+    dialog_dataControl.close();
+  }
   var groups = groupPackets(_resArr);
 
   document.getElementById("items").innerHTML = "";
