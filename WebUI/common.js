@@ -14,7 +14,7 @@ var shindoColor = {
     "6-": { background: "rgb(194, 26, 0)", color: "rgb(255, 255, 255)", },
     "6+": { background: "rgb(128, 0, 21)", color: "rgb(255, 255, 255)", },
     7: { background: "rgb(165, 0, 194)", color: "rgb(255, 255, 255)", },
-}
+};
 
 var socket;
 var reconnect_timer;
@@ -117,13 +117,13 @@ function wsConnect() {
             return alert("同時接続数制限に達しました。他の端末を切断してください。\n自動的に再接続を試行します。");
         }
         connection_status("切断");
-        if (reconnect_timer) clearTimeout(reconnect_timer)
-        if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000)
+        if (reconnect_timer) clearTimeout(reconnect_timer);
+        if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000);
     });
     socket.addEventListener("error", (event) => {
         connection_status("エラー");
-        if (reconnect_timer) clearTimeout(reconnect_timer)
-        if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000)
+        if (reconnect_timer) clearTimeout(reconnect_timer);
+        if (!manual_disconnect) reconnect_timer = setTimeout(wsConnect, 1000);
     });
     socket.addEventListener("message", (event) => {
         if (event.data instanceof ArrayBuffer) {
@@ -135,7 +135,7 @@ function wsConnect() {
 }
 
 function handleData(data) {
-    var decoded_p = decode_packet(data)
+    var decoded_p = decode_packet(data);
 
     last_repDate = decoded_p.reportDate;
 
@@ -178,7 +178,7 @@ function handleData(data) {
     }
     packBuff = newBuff;
 
-    sensor_status(`最終記録 ${last_repDate.getHours()}:${last_repDate.getMinutes()}:${last_repDate.getSeconds()} (データ長:${length})`)
+    sensor_status(`最終記録 ${last_repDate.getHours()}:${last_repDate.getMinutes()}:${last_repDate.getSeconds()} (データ長:${length})`);
 
     update_view();
 }
@@ -227,7 +227,7 @@ function decode_packet(packet) {
         x: x,
         y: y,
         z: z
-    }
+    };
 }
 
 function connection_status(str) {
@@ -337,8 +337,8 @@ function set_vertical_max(val) {
     document.getElementById("set-v-zoom").value = -Math.log10(vertical_max);
 
     var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
-    document.querySelectorAll(".v_max").forEach(function (el) { el.innerText = "+" + vm_str });
-    document.querySelectorAll(".v_min").forEach(function (el) { el.innerText = "-" + vm_str });
+    document.querySelectorAll(".v_max").forEach(function (el) { el.innerText = "+" + vm_str; });
+    document.querySelectorAll(".v_min").forEach(function (el) { el.innerText = "-" + vm_str; });
 }
 
 function setVzoom() {
@@ -405,7 +405,7 @@ function filter_wave(acc, filter_func) {
     var acc_complex = new Array(FFT_num).fill(0);
     acc.forEach(function (val, i) {
         acc_complex[i] = val;
-    })
+    });
 
     acc_complex = acc_complex.map(r => [r, 0]);
 
@@ -413,14 +413,14 @@ function filter_wave(acc, filter_func) {
 
     fft_r.forEach(function (el, i) {
         if (i > FFT_num / 2) {//ナイキスト周波数以降の値は折り返し
-            i_tmp = FFT_num - i;
-        } else i_tmp = i
+            var i_tmp = FFT_num - i;
+        } else var i_tmp = i;
 
         var freq = i_tmp * sampling_freq / FFT_num;
-        filter = filter_func(freq);
+        var filter = filter_func(freq);
         el[0] *= filter;
         el[1] *= filter;
-    })
+    });
 
     var ifft_r = ifft(fft_r);
     ifft_r = ifft_r.map(([r]) => r);
@@ -429,11 +429,11 @@ function filter_wave(acc, filter_func) {
 }
 
 //FFT IFFT
-function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
-function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
-function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
-function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
 function fftrec(c, T, N, s = 0, w = 1) {
+    function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
+    function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
+    function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
+    function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
     if (N === 1) return [c[s]];
     const Nh = N / 2, Td = T * 2, wd = w * 2;
     const rec = fftrec(c, Td, Nh, s, wd).concat(fftrec(c, Td, Nh, s + w, wd));
@@ -464,7 +464,7 @@ function calc_shindo() {
             y: filter_wave(acc_d.y, filterFunc_jmaint),
             z: filter_wave(acc_d.z, filterFunc_jmaint),
             r: []
-        }
+        };
         for (let i = 0; i < acc_f.x.length; i++) {
             acc_f.r.push(Math.sqrt(acc_f.x[i] ** 2 + acc_f.y[i] ** 2 + acc_f.z[i] ** 2));
         }
