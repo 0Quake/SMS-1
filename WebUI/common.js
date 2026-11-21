@@ -24,6 +24,8 @@ var packBuff = [];
 var last_repDate = null;
 var last_recDate = null;
 var last_seq = null;
+var uidCounter = 0;
+var current_int = -999;
 
 var vertical_max = 1;
 var xzoomfactor = 1;
@@ -94,17 +96,23 @@ function initCommon() {
   window.addEventListener('pointerup', (e) => {
     drag_startX = null;
   });
-  window.addEventListener('touchmove', pointermove);
-  window.addEventListener('mousemove', pointermove);
+  window.addEventListener('pointercancel', (e) => {
+    drag_startX = null;
+  });
+  window.addEventListener('pointermove', pointermove);
 
   const resizeObserver = new ResizeObserver(entries => {
+    var resized = false;
     entries.forEach(entry => {
       const { width, height } = entry.contentRect;
-      var pixratio = window.devicePixelRatio || 1;
-      entry.target.width = width * pixratio * 2;
-      entry.target.height = height * pixratio * 2;
-      draw_graphs();
+      if (width > 0 && height > 0) {
+        var pixratio = window.devicePixelRatio || 1;
+        entry.target.width = width * pixratio * 2;
+        entry.target.height = height * pixratio * 2;
+        resized = true;
+      }
     });
+    if (resized) draw_graphs();
   });
   document.querySelectorAll('canvas').forEach(function (el) {
     resizeObserver.observe(el);
@@ -127,14 +135,14 @@ function wsConnect() {
     connection_status("接続済");
   });
   socket.addEventListener("close", (event) => {
-    if (event.code === 1008) {
-      connection_status("接続制限");
-      return alert("同時接続数制限に達しました。他の端末を切断してください。\n自動的に再接続を試行します。");
-    }
-    connection_status("切断");
     if (reconnect_timer) {
       clearTimeout(reconnect_timer);
     }
+    if (event.code === 1008) {
+      connection_status("接続制限");
+      return alert("同時接続数制限に達しました。他の端末を切断してから再接続してください。");
+    }
+    connection_status("切断");
 
     if (!manual_disconnect) {
       reconnect_timer = setTimeout(wsConnect, 1000);
@@ -154,14 +162,15 @@ function wsConnect() {
     if (event.data instanceof ArrayBuffer) {
       //バイナリの場合
       handleData(event.data);
+      connection_status("受信中");
     }
-    connection_status("受信中");
   });
 }
 
 //受信したバイナリパケットをバッファへ格納し画面を更新
 function handleData(data) {
   var decoded_p = decode_packet(data);
+  if (!decoded_p) return;
 
   last_repDate = decoded_p.reportDate;
 
@@ -184,15 +193,16 @@ function handleData(data) {
     var prev_uid = null;
   }
 
-  packBuff.push({
-    uid: Number(new Date()) * 1000 + Math.floor(Math.random() * 1000),
+  var pkt = {
+    uid: Date.now() * 1000 + (uidCounter++ % 1000),
     prev_uid: prev_uid,
     receiveDate: new Date(),
     recorded: false,
     body: data,
     length: length,
     int: current_int
-  });
+  };
+  packBuff.push(pkt);
 
   var newBuff = [];
 
@@ -206,13 +216,17 @@ function handleData(data) {
   }
   packBuff = newBuff;
 
-  sensor_status(`最終記録 ${last_repDate.getHours()}:${last_repDate.getMinutes()}:${last_repDate.getSeconds()} (データ長:${length})`);
+  sensor_status(`最終記録 ${last_repDate.toLocaleTimeString("ja-JP")} (データ長:${length})`);
 
   update_view();
+  pkt.int = current_int;
 }
 
 //バイナリパケット（先頭12Bヘッダ＋3軸Float32波形）をデコード
 function decode_packet(packet) {
+  if (!packet || packet.byteLength < 12 || (packet.byteLength - 12) % 12 !== 0) {
+    return null;
+  }
   let view = new DataView(packet);
 
   // 0バイト目から uint8 として読み込む
@@ -224,7 +238,7 @@ function decode_packet(packet) {
   var minute = view.getUint8(6);
   var second = view.getUint8(7);
 
-  if (month <= 12 && day <= 31 && hour < 24 && minute < 60 && second < 60) {
+  if (month >= 0 && month < 12 && day >= 1 && day <= 31 && hour < 24 && minute < 60 && second < 60) {
     var reportDate = new Date(year, month, day, hour, minute, second);
   } else {
     var reportDate = new Date();
@@ -274,12 +288,12 @@ function sensor_status(status) {
 //   波形描画・操作
 //
 
-//単一軸の波形をCanvasへ描画（2000点超は間引き）
-function draw_waveform(xyz_acc, canvas, ctx) {
+//単一軸の波形をCanvasへ描画（2000点超はMin-Maxバケットで間引き）
+function draw_waveform(xyz_acc, canvas, ctx, startMs, endMs) {
   if (!xyz_acc) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  drawScale(canvas, ctx, xyz_acc.length);
+  drawScale(canvas, ctx, xyz_acc.length, startMs, endMs);
 
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
@@ -288,22 +302,36 @@ function draw_waveform(xyz_acc, canvas, ctx) {
 
   var start_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll));
   var end_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+  if (end_index <= start_index) return;
   var trimed_data = xyz_acc.slice(start_index, end_index);
 
   var max_points = 2000;
   if (trimed_data.length > max_points) {
-    var mabiki = Math.round(trimed_data.length / max_points);
+    var mabiki = Math.ceil(trimed_data.length / max_points);
     var mabikiData = [];
 
     for (let i = 0; i < trimed_data.length; i += mabiki) {
-      mabikiData.push(trimed_data[i]);
+      var bucketEnd = Math.min(i + mabiki, trimed_data.length);
+      var minVal = trimed_data[i], maxVal = trimed_data[i];
+      var minIdx = i, maxIdx = i;
+      for (let j = i + 1; j < bucketEnd; j++) {
+        if (trimed_data[j] < minVal) { minVal = trimed_data[j]; minIdx = j; }
+        if (trimed_data[j] > maxVal) { maxVal = trimed_data[j]; maxIdx = j; }
+      }
+      if (minIdx <= maxIdx) {
+        mabikiData.push(minVal);
+        if (maxIdx !== minIdx) mabikiData.push(maxVal);
+      } else {
+        mabikiData.push(maxVal);
+        mabikiData.push(minVal);
+      }
     }
 
     trimed_data = mabikiData;
   }
 
   for (let i = 0; i < trimed_data.length; i++) {
-    const x = (i / (trimed_data.length - 1)) * canvas.width;
+    const x = trimed_data.length > 1 ? (i / (trimed_data.length - 1)) * canvas.width : 0;
     const y = ((-trimed_data[i] / (vertical_max * 2) + 0.5) * canvas.height);
 
     if (i == 0) {
@@ -316,20 +344,25 @@ function draw_waveform(xyz_acc, canvas, ctx) {
 }
 
 //グラフ背景の時間軸・振幅軸グリッドを描画
-function drawScale(canvas, ctx, len = sample_num) {
-  drawTimeGrid(canvas, ctx, len);
+function drawScale(canvas, ctx, len = sample_num, startMs, endMs) {
+  drawTimeGrid(canvas, ctx, len, startMs, endMs);
   drawAmplitudeGrid(canvas, ctx);
 }
 
 //時間軸（縦線）のグリッド描画（表示幅に応じて間隔を自動調整）
-function drawTimeGrid(canvas, ctx, len) {
+function drawTimeGrid(canvas, ctx, len, startMs, endMs) {
   ctx.lineWidth = 2;
   ctx.strokeStyle = "#3f3f42";
 
-  var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
-  var end_index = Math.round(len * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
-
-  var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
+  var useTime = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs;
+  if (useTime) {
+    var range = (endMs - startMs) / 1000;//グラフ範囲（秒）
+  } else {
+    var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
+    var end_index = Math.round(len * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+    if (end_index <= start_index) return;
+    var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
+  }
 
   var freq;//sec
   if (range > 240) {
@@ -346,6 +379,21 @@ function drawTimeGrid(canvas, ctx, len) {
     freq = 0.25;
   }
 
+  if (useTime) {
+    var stepMs = freq * 1000;
+    var majorMs = freq < 1 ? 1000 : 10000;
+    var firstTick = Math.ceil(startMs / stepMs) * stepMs;
+    for (let t = firstTick; t <= endMs; t += stepMs) {
+      ctx.lineWidth = (t % majorMs === 0) ? 4 : 2;
+      var x = ((t - startMs) / (endMs - startMs)) * canvas.width;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    return;
+  }
 
   for (let i = start_index; i < end_index + 1; i++) {
     if (i % (10 * sampling_freq) == 0 || (freq < 1 && i % (1 * sampling_freq) == 0)) {
@@ -390,9 +438,14 @@ function drawAmplitudeGrid(canvas, ctx) {
 }
 
 //縦軸の最大振幅を更新しズームUIと目盛ラベルへ反映
-function set_vertical_max(val) {
+function set_vertical_max(val, syncSlider = true) {
+  if (!Number.isFinite(val)) return;
   vertical_max = Math.max(MathCeilToMaxDigit(val), 0.001);//最大位までで切り上げ
-  document.getElementById("set-v-zoom").value = -Math.log10(vertical_max);
+  if (syncSlider) {
+    var slider = document.getElementById("set-v-zoom");
+    var sVal = -Math.log10(vertical_max);
+    slider.value = Math.min(Number(slider.max), Math.max(Number(slider.min), sVal));
+  }
 
   var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
   document.querySelectorAll(".v_max").forEach(function (el) { el.innerText = "+" + vm_str; });
@@ -401,14 +454,14 @@ function set_vertical_max(val) {
 
 //縦軸ズームスライダー変更時のハンドラ
 function setVzoom() {
-  set_vertical_max(10 ** -this.value);
+  set_vertical_max(10 ** -this.value, false);
   draw_graphs();
 }
 
 //横軸ズームスライダー変更時のハンドラ
 function setHzoom() {
   var len = (typeof view_sample_num !== "undefined" && view_sample_num > 0) ? view_sample_num : sample_num;
-  xzoomfactor = Math.max(2 / len, 1 - Number(this.value));
+  xzoomfactor = Math.min(1, Math.max(2 / len, 1 - Number(this.value)));
   draw_graphs();
 }
 
@@ -416,7 +469,8 @@ function setHzoom() {
 function pointermove(e) {
   if (drag_startX !== null && xzoomfactor !== 1) {
     var el = document.querySelector(".cvs_wrap canvas");
-    var x = e.clientX || e.touches[0].clientX;
+    var x = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+    if (!el || !el.offsetWidth || x === undefined) return;
     var moved_pix = x - drag_startX;
 
     x_scroll = Math.min(1, Math.max(0, origin_scroll - (moved_pix / el.offsetWidth * 1 / (1 - xzoomfactor) * xzoomfactor)));
@@ -429,7 +483,7 @@ function MathCeilToMaxDigit(a) {
   if (a == 0) return 0;
 
   var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
-  return Math.ceil(a / c) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
+  return Math.ceil(Number((a / c).toPrecision(12))) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
 }
 
 //最上位桁の数字を取得（縦軸目盛の本数決定用）
@@ -437,7 +491,7 @@ function GetMaxDigit(a) {
   if (a == 0) return 0;
 
   var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
-  return Math.floor(a / c);
+  return Math.floor(Number((a / c).toPrecision(12)));
 }
 
 //
@@ -447,6 +501,7 @@ function GetMaxDigit(a) {
 //非ゼロ区間の平均値を引いてDC成分（重力・オフセット）を除去
 function DCRemoval(data) {
   data = Array.from(data);
+  if (data.length === 0) return data;
   var start_num = 0;
   for (var i = 0; i < data.length; i++) {
     if (data[i] != 0) {
@@ -461,9 +516,7 @@ function DCRemoval(data) {
   }
   mean /= (data.length - start_num);
   for (var i = start_num; i < data.length; i++) {
-    if (data[i] !== 0) {
-      data[i] -= mean;
-    }
+    data[i] -= mean;
   }
 
   return data;
@@ -471,7 +524,9 @@ function DCRemoval(data) {
 
 //FFT→周波数領域フィルタ乗算→IFFTによる波形フィルタリング
 function filter_wave(acc, filter_func) {
-  var acc_complex = new Array(FFT_num).fill(0);
+  var fft_len = FFT_num;
+  while (fft_len < acc.length) fft_len *= 2;
+  var acc_complex = new Array(fft_len).fill(0);
   acc.forEach(function (val, i) {
     acc_complex[i] = val;
   });
@@ -481,13 +536,13 @@ function filter_wave(acc, filter_func) {
   var fft_r = fft(acc_complex);
 
   fft_r.forEach(function (el, i) {
-    if (i > FFT_num / 2) {//ナイキスト周波数以降の値は折り返し
-      var i_tmp = FFT_num - i;
+    if (i > fft_len / 2) {//ナイキスト周波数以降の値は折り返し
+      var i_tmp = fft_len - i;
     } else {
       var i_tmp = i;
     }
 
-    var freq = i_tmp * sampling_freq / FFT_num;
+    var freq = i_tmp * sampling_freq / fft_len;
     var filter = filter_func(freq);
     el[0] *= filter;
     el[1] *= filter;
@@ -496,7 +551,7 @@ function filter_wave(acc, filter_func) {
   var ifft_r = ifft(fft_r);
   ifft_r = ifft_r.map(([r]) => r);
 
-  return ifft_r.slice(0, sample_num);
+  return ifft_r.slice(0, acc.length);
 }
 
 //基数2 Cooley-Tukey 再帰FFT本体（複素数演算を内包）
@@ -543,10 +598,13 @@ function calc_shindo() {
     for (let i = 0; i < acc_f.x.length; i++) {
       acc_f.r.push(Math.sqrt(acc_f.x[i] ** 2 + acc_f.y[i] ** 2 + acc_f.z[i] ** 2));
     }
-    var acc_s = acc_f.r.sort((a, b) => (a > b ? -1 : 1));
-    var a = acc_s[0.3 * sampling_freq - 1];
+    var acc_s = acc_f.r.sort((a, b) => b - a);
+    var idx = Math.round(0.3 * sampling_freq) - 1;
+    if (acc_s.length <= idx) return NaN;
+    var a = acc_s[idx];
+    if (!Number.isFinite(a) || a <= 0) return NaN;
     var Int = 2 * Math.log10(a) + 0.94;
-    Int = Math.floor(((Math.round(Int * 100) / 100) * 10)) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
+    Int = Math.trunc(Math.round(Int * 100) / 10) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
 
     if (Int < -10 || 100 < Int) {
       return NaN;
@@ -572,7 +630,7 @@ function filterFunc_jmaint(freq) {
 
 //計測震度から震度階級文字列（0〜7）へ変換
 function shindo_kaikyu(shindo) {
-  if (!shindo) return "?";
+  if (shindo === null || shindo === undefined || Number.isNaN(shindo)) return "?";
   if (shindo < 0.5) {
     return "0";
   } else if (shindo < 1.5) {

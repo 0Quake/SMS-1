@@ -2,7 +2,6 @@ var record_threshold = 99;
 var Suspended = true;
 var acc = null;
 var acc_d = null;
-var current_int = -999;
 var recording = false;
 
 var waveform_to_draw;
@@ -11,6 +10,7 @@ var view_sample_num = 0;//波形描画時用のダミー（ロガーのsample_nu
 
 let activeBtn = null;
 let ctrlGroup = null; // 保存・削除ダイアログの対象グループ
+let needsReload = false;
 
 var dialog_dataControl = document.getElementById("dialog_dataControl");
 
@@ -30,6 +30,7 @@ function initLogger() {
 
   document.getElementById("change_threshold").addEventListener("click", function () {
     var val = window.prompt("新しい閾値を入力してください。\nこの震度を超えているとき、データを記録します。", record_threshold);
+    if (val === null) return;
     var res = update_record_threshold(val);
     if (!res) {
       alert("不正な入力のため無視されました。半角数字で入力してください。");
@@ -37,9 +38,11 @@ function initLogger() {
   });
 
   document.getElementById("rec_btn").addEventListener("click", function () {
+    var wasRecording = recording;
     Suspended = !Suspended;
     if (Suspended) recording = false;
     update_status();
+    if (wasRecording && !recording) refreshListIfIdle();
   });
 
   document.getElementById("removeAll").addEventListener("click", function () {
@@ -48,6 +51,10 @@ function initLogger() {
 
       DBDeleteRequest.onerror = (event) => {
         console.error("削除エラー");
+      };
+
+      DBDeleteRequest.onblocked = (event) => {
+        alert("他のタブ等でデータベースが使用中のため削除できませんでした。");
       };
 
       DBDeleteRequest.onsuccess = (event) => {
@@ -60,6 +67,16 @@ function initLogger() {
   dialog_dataControl.addEventListener('close', () => {
     activeBtn?.style.removeProperty('anchor-name');
     activeBtn = null;
+    if (needsReload && !document.getElementById("waveform_view").open) {
+      needsReload = false;
+      loadWindow();
+    }
+  });
+  document.getElementById("waveform_view").addEventListener('close', () => {
+    if (needsReload && !dialog_dataControl.open) {
+      needsReload = false;
+      loadWindow();
+    }
   });
 
   document.getElementById("di_close").addEventListener("click", function () {
@@ -102,13 +119,13 @@ initLogger();
 //記録開始震度の閾値を検証してlocalStorage・表示へ反映
 function update_record_threshold(val) {
   if (!isFinite(val)) return false;
-  if (val === null || val.trim() === "") {
+  if (val === null || String(val).trim() === "") {
     return false;
   }
 
-  record_threshold = Number(val).toFixed(1);
-  localStorage.setItem('logger_threshold_shindo', record_threshold);
-  document.getElementById("d_threshold").innerText = record_threshold;
+  record_threshold = Number(Number(val).toFixed(1));
+  localStorage.setItem('logger_threshold_shindo', record_threshold.toFixed(1));
+  document.getElementById("d_threshold").innerText = record_threshold.toFixed(1);
   return true;
 }
 
@@ -121,7 +138,7 @@ function update_status() {
     btn.classList.add("rec");
     btn.title = "記録中：クリックして停止";
     btn.setAttribute("aria-label", "記録中：クリックして停止");
-    status.innerText = "記録記録中";
+    status.innerText = "記録中";
   } else if (!Suspended) {
     btn.classList.add("pause");
     btn.title = "待機中：クリックして停止";
@@ -142,6 +159,7 @@ function update_view() {
     acc = { x: [], y: [], z: [] };
     packBuff.forEach(function (packet) {
       var data = decode_packet(packet.body);
+      if (!data) return;
       acc.x.push(...data.x);
       acc.y.push(...data.y);
       acc.z.push(...data.z);
@@ -175,13 +193,32 @@ var update_representative_value = throttle(function () {
   document.getElementById("shindo").style.color = shindoColor[kaikyu].color;
 
   current_int = Int;
+  packBuff.forEach(function (p) {
+    if (!p.recorded && (p.int === -999 || Number.isNaN(p.int))) {
+      p.int = current_int;
+    }
+  });
+  if (packBuff.length > 0) packBuff.at(-1).int = current_int;
 
+  var prevRecording = recording;
   recording = Int >= record_threshold && !Suspended;
   update_status();
   if (recording) {
     idb_add();
+  } else if (prevRecording) {
+    refreshListIfIdle();
   }
 }, 300);
+
+//ダイアログが開いていなければ一覧を再読込、開いていれば閉じた後に再読込を予約
+function refreshListIfIdle() {
+  if (!dialog_dataControl.open && !document.getElementById("waveform_view").open) {
+    needsReload = false;
+    loadWindow();
+  } else {
+    needsReload = true;
+  }
+}
 
 //
 //   IndexedDB 操作
@@ -221,6 +258,7 @@ function idb_add() {
     return !p.recorded;
   });
   if (dataToRec.length == 0) return;
+  dataToRec.forEach(function (_addObj) { _addObj.recorded = true; });
 
 
   openWaveformDB((_iDB) => {
@@ -234,14 +272,19 @@ function idb_add() {
     const _objStr = _tx.objectStore("Store1");
 
     dataToRec.forEach(function (_addObj) {
-      _addObj.recorded = true;
-      const _dbReq = _objStr.add(_addObj);
+      const _dbReq = _objStr.put(_addObj);
       _dbReq.onsuccess = (_e) => {/* console.log(_e); console.log(`登録成功:${_addObj.uid}`);*/ };
       _dbReq.onerror = (_e) => { /*console.log("保存失敗 or 保存済", _e); */ };
     });
     _tx.oncomplete = () => {
       _iDb.close();
-      loadWindow();
+      if (!recording) {
+        refreshListIfIdle();
+      }
+    };
+    _tx.onerror = _tx.onabort = () => {
+      dataToRec.forEach(function (_addObj) { _addObj.recorded = false; });
+      _iDb.close();
     };
   }
 }
@@ -312,13 +355,14 @@ function process_groups(group) {
     groupData.y.push(...packet.decoded.y);
     groupData.z.push(...packet.decoded.z);
 
-    if (packet.int && !Number.isNaN(packet.int)) {
+    if (typeof packet.int === "number" && Number.isFinite(packet.int) && packet.int > -10) {
       groupData.maxInt = Math.max(groupData.maxInt, packet.int);
     }
   });
 
   groupData.length = groupData.x.length;
-  groupData.startDate = group.packets.at(0).decoded.reportDate;
+  var firstPkt = group.packets.at(0).decoded;
+  groupData.startDate = new Date(Number(firstPkt.reportDate) - (firstPkt.length / sampling_freq) * 1000);
   groupData.endDate = group.packets.at(-1).decoded.reportDate;
 
   return groupData;
@@ -326,18 +370,21 @@ function process_groups(group) {
 
 //保存済みパケットを時系列ソートしprev_uidの連続性でイベント単位にグループ化
 function groupPackets(_resArr) {
-  _resArr = _resArr.sort((a, b) => a.receiveDate - b.receiveDate);//時系列ソート
+  _resArr = _resArr.sort((a, b) => a.receiveDate - b.receiveDate || a.uid - b.uid);//時系列ソート
   var groups = [];
-  _resArr.forEach(function (packet, i) {
+  var prevPacket = null;
+  _resArr.forEach(function (packet) {
     packet.decoded = decode_packet(packet.body);
+    if (!packet.decoded) return;
 
-    if (packet.prev_uid && _resArr[i - 1] && packet.prev_uid == _resArr[i - 1].uid) {
+    if (packet.prev_uid && prevPacket && packet.prev_uid == prevPacket.uid) {
       groups[groups.length - 1].packets.push(packet);
     } else {
       groups.push({
         packets: [packet]
       });
     }
+    prevPacket = packet;
   });
 
 
@@ -350,9 +397,6 @@ function groupPackets(_resArr) {
 
 //IndexedDBから読み込んだ記録一覧を日付見出し付きでDOM描画
 function drawItem(_resArr) {
-  if (dialog_dataControl.open) {
-    dialog_dataControl.close();
-  }
   var groups = groupPackets(_resArr);
 
   document.getElementById("items").innerHTML = "";
@@ -381,8 +425,8 @@ function createRecordElement(group) {
   var template = document.getElementById('template1');
   var clone = template.content.cloneNode(true);
 
-  var len = group.decoded.length / sampling_freq;
-  var lenStr = `${Math.floor(len / 60)}m${String(Math.round(len % 60)).padStart(2, '0')}s`;
+  var totalSec = Math.round(group.decoded.length / sampling_freq);
+  var lenStr = `${Math.floor(totalSec / 60)}m${String(totalSec % 60).padStart(2, '0')}s`;
 
   clone.querySelector(".d_title").innerText = `${group.decoded.startDate.toLocaleTimeString("ja-jp")} (${lenStr})`;
 
@@ -443,33 +487,33 @@ function openRecordView(group) {
 
   document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleString("ja-jp")}`;
 
-  document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})`;
+  var maxIntStr = group.decoded.maxInt > -10 ? `${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})` : "? (-)";
+  document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${maxIntStr}`;
 
   //グラフの縦軸範囲自動決定
   var max_amp = 0.001;
-  [...waveform_to_draw.x, ...waveform_to_draw.y, ...waveform_to_draw.z, ...waveform_to_draw.r]
-    .forEach(function (val) {
-      if (max_amp < Math.abs(val)) {
-        max_amp = Math.abs(val);
-      }
-    });
+  [waveform_to_draw.x, waveform_to_draw.y, waveform_to_draw.z, waveform_to_draw.r].forEach(function (arr) {
+    for (let i = 0; i < arr.length; i++) {
+      var av = Math.abs(arr[i]);
+      if (max_amp < av) max_amp = av;
+    }
+  });
   set_vertical_max(max_amp);
 
-  draw_graphs();
-
   document.getElementById("waveform_view").showModal();
+  draw_graphs();
 }
 
 //波形ビューモーダル内の時間軸ラベル更新と4軸Canvas描画
 function draw_graphs() {
   var waveform = waveform_to_draw;
-  if (!waveform) return;
+  if (!waveform || view_sample_num <= 0) return;
 
   var start_index = Math.round(view_sample_num * ((1 - xzoomfactor) * x_scroll));
   var end_index = Math.round(view_sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
 
   var data_start_date = Number(groupData_to_draw.decoded.startDate);
-  var data_end_date = Number(groupData_to_draw.decoded.endDate);
+  var data_end_date = data_start_date + (view_sample_num / sampling_freq) * 1000;
 
   var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / view_sample_num);
   var end_date = data_end_date - ((data_end_date - data_start_date) * ((view_sample_num - end_index) / view_sample_num));
@@ -478,10 +522,10 @@ function draw_graphs() {
   document.getElementById("date_range").innerText = `Δt=${Math.round((end_date - start_date) / 1000)}s`;
   document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP");
 
-  draw_waveform(waveform.x, canvas_x, ctx_x);
-  draw_waveform(waveform.y, canvas_y, ctx_y);
-  draw_waveform(waveform.z, canvas_z, ctx_z);
-  draw_waveform(waveform.r, canvas_r, ctx_r);
+  draw_waveform(waveform.x, canvas_x, ctx_x, start_date, end_date);
+  draw_waveform(waveform.y, canvas_y, ctx_y, start_date, end_date);
+  draw_waveform(waveform.z, canvas_z, ctx_z, start_date, end_date);
+  draw_waveform(waveform.r, canvas_r, ctx_r, start_date, end_date);
 }
 
 //
@@ -490,16 +534,19 @@ function draw_graphs() {
 
 //指定グループをCSVファイルとしてダウンロード保存
 function saveGroup(group) {
-  var fileName_d = `SMS-1_AutoSaved_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-")}`;
+  var fileName_d = `SMS-1_AutoSaved_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-").replaceAll(":", "-")}.csv`;
   var fileName = prompt("保存するファイル名を指定", fileName_d);
   if (fileName) {
+    if (!fileName.toLowerCase().endsWith(".csv")) fileName += ".csv";
     var csv = create_csv(group);
+    if (!csv) return;
 
     let blob = new Blob([csv], { type: "text/csv" });
     let link = document.createElement("a");
     link.href = window.URL.createObjectURL(blob);
     link.download = fileName;
     link.click();
+    setTimeout(() => window.URL.revokeObjectURL(link.href), 1000);
   }
 }
 
@@ -509,8 +556,9 @@ function create_csv(g) {
     var stDate = decode_packet(g.packets.at(0).body).reportDate;
     var endDate = decode_packet(g.packets.at(-1).body).reportDate;
     var sid = decode_packet(g.packets.at(0).body).sid;
+    var maxInt = g.decoded.maxInt > -10 ? g.decoded.maxInt : "-";
 
-    var csv = `sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${g.decoded.maxInt};,,\n`;
+    var csv = `sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt};,,\n`;
     csv += "x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";
 
 
@@ -520,6 +568,6 @@ function create_csv(g) {
     return csv;
   } catch (err) {
     alert("書き出しに失敗しました。");
-    return "書き出しエラー";
+    return null;
   }
 }

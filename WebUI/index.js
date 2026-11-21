@@ -3,7 +3,6 @@ var current_tab = "acc";
 var acc = null;
 var acc_d = null;
 var vel_d = {};
-var current_int = -999;
 
 //
 //   初期化・イベント登録
@@ -13,9 +12,13 @@ var current_int = -999;
 function initIndex() {
   document.getElementById("auto-v-max").addEventListener("change", function () {
     document.getElementById("set-v-zoom").disabled = this.checked;
+    if (this.checked) draw_graphs();
   });
 
   document.getElementById("rtc_sync").addEventListener("click", function () {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      return alert("センサーに接続されていません。");
+    }
     var d = new Date();
     var YYYYMMDDhhmmss = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]
       .map(n => String(n).padStart(2, '0')).join('');
@@ -51,6 +54,7 @@ function update_view() {
     acc = { x: [], y: [], z: [], r: [] };
     packBuff.forEach(function (packet) {
       var data = decode_packet(packet.body);
+      if (!data) return;
       acc.x.push(...data.x);
       acc.y.push(...data.y);
       acc.z.push(...data.z);
@@ -86,6 +90,8 @@ function update_view() {
     for (let i = 0; i < vel_d.x.length; i++) {
       vel_d.r.push(Math.sqrt(vel_d.x[i] ** 2 + vel_d.y[i] ** 2 + vel_d.z[i] ** 2));
     }
+  } else {
+    vel_d = null;
   }
 
 
@@ -118,17 +124,21 @@ function update_level_meter() {
 
 //震度・PGA・PGV・MMI・CWA震度などサマリーカードの代表値を更新（300ms間引き）
 var update_representative_value = throttle(function () {
+  if (!acc_d || !vel_d || !vel_d.r) return;
   //各種代表値
   var Int = calc_shindo();
-  document.getElementById("d_obsint").innerText = `(${Int ? Int.toFixed(1) : "-.-"})`;
-  var pga10 = Math.max(...acc_d.r.slice(-sampling_freq * 10));
+  document.getElementById("d_obsint").innerText = `(${Number.isFinite(Int) ? Int.toFixed(1) : "-.-"})`;
+  var acc10 = acc_d.r.slice(-sampling_freq * 10);
+  var pga10 = acc10.length ? Math.max(...acc10) : 0;
   document.getElementById("d_pga10").innerText = pga10.toFixed(1);
-  var pgv10 = Math.max(...vel_d.r.slice(sampling_freq).slice(-sampling_freq * 10));
+  var vel10 = vel_d.r.slice(sampling_freq).slice(-sampling_freq * 10);
+  var pgv10 = vel10.length ? Math.max(...vel10) : 0;
   document.getElementById("d_pgv10").innerText = pgv10.toFixed(1);
 
-  var pga60 = Math.max(...acc_d.r);
+  var pga60 = acc_d.r.length ? Math.max(...acc_d.r) : 0;
   document.getElementById("d_pga60").innerText = pga60.toFixed(1);
-  var pgv60 = Math.max(...vel_d.r.slice(sampling_freq));
+  var vel60 = vel_d.r.slice(sampling_freq);
+  var pgv60 = vel60.length ? Math.max(...vel60) : 0;
   document.getElementById("d_pgv60").innerText = pgv60.toFixed(1);
 
   update_mmi_card();
@@ -165,6 +175,12 @@ function update_mmi_card() {
       pgv60_h = ay;
     }
   }
+  if (!Number.isFinite(pgv60_h) || pgv60_h <= 0) {
+    document.getElementById("d_mmi_val").innerText = "-";
+    document.getElementById("d_mmi").style.background = "";
+    document.getElementById("d_mmi").style.color = "";
+    return;
+  }
   var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60_h) ** 0.524);
   var mmi_index = Math.min(12, Math.max(1, Math.round(estimated_mmi)));
 
@@ -183,7 +199,7 @@ function draw_graphs() {
   } else if (current_tab == "spd") {
     waveform = vel_d;
   }
-  if (!waveform?.x) return;
+  if (!waveform?.x || !last_repDate) return;
 
   waveform = format_wave(waveform);//ゼロ埋めORトリム
 
@@ -191,7 +207,7 @@ function draw_graphs() {
   var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
 
   var data_start_date = last_repDate - (sample_num / sampling_freq * 1000);
-  var data_end_date = last_repDate;
+  var data_end_date = Number(last_repDate);
 
   var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num);
   var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num));
@@ -203,12 +219,12 @@ function draw_graphs() {
   //グラフの縦軸範囲自動決定
   if (document.getElementById("auto-v-max").checked) {
     var max_amp = 0.001;
-    [...waveform.x, ...waveform.y, ...waveform.z, ...waveform.r]
-      .forEach(function (val) {
-        if (max_amp < Math.abs(val)) {
-          max_amp = Math.abs(val);
-        }
-      });
+    [waveform.x, waveform.y, waveform.z, waveform.r].forEach(function (arr) {
+      for (let i = 0; i < arr.length; i++) {
+        var av = Math.abs(arr[i]);
+        if (max_amp < av) max_amp = av;
+      }
+    });
     set_vertical_max(max_amp);
   }
 
@@ -224,30 +240,32 @@ function draw_graphs() {
     el.innerText = unit;
   });
 
-  draw_waveform(waveform.x, canvas_x, ctx_x);
-  draw_waveform(waveform.y, canvas_y, ctx_y);
-  draw_waveform(waveform.z, canvas_z, ctx_z);
-  draw_waveform(waveform.r, canvas_r, ctx_r);
+  draw_waveform(waveform.x, canvas_x, ctx_x, start_date, end_date);
+  draw_waveform(waveform.y, canvas_y, ctx_y, start_date, end_date);
+  draw_waveform(waveform.z, canvas_z, ctx_z, start_date, end_date);
+  draw_waveform(waveform.r, canvas_r, ctx_r, start_date, end_date);
 }
 
-//波形配列を表示ウィンドウ長(sample_num)に合わせて先頭ゼロ埋めまたは末尾トリム
+//波形配列を表示ウィンドウ長(sample_num)に合わせて先頭ゼロ埋めまたは末尾トリム（非破壊）
 function format_wave(wave) {
-  if (wave.x.length >= sample_num) {
+  var len = wave.x.length;
+  if (len >= sample_num) {
     //パケット単位の都合ではみ出た部分を切る
-    wave.x = wave.x.slice(-sample_num);
-    wave.y = wave.y.slice(-sample_num);
-    wave.z = wave.z.slice(-sample_num);
-    wave.r = wave.r.slice(-sample_num);
-  } else {
-    //足りない部分をゼロ埋め
-    while (wave.x.length < sample_num) {
-      wave.x.unshift(0);
-      wave.y.unshift(0);
-      wave.z.unshift(0);
-      wave.r.unshift(0);
-    }
+    return {
+      x: wave.x.slice(-sample_num),
+      y: wave.y.slice(-sample_num),
+      z: wave.z.slice(-sample_num),
+      r: wave.r.slice(-sample_num)
+    };
   }
-  return wave;
+  //足りない部分をゼロ埋め
+  var pad = new Array(sample_num - len).fill(0);
+  return {
+    x: pad.concat(wave.x),
+    y: pad.concat(wave.y),
+    z: pad.concat(wave.z),
+    r: pad.concat(wave.r)
+  };
 }
 
 //
