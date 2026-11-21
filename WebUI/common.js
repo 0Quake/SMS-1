@@ -64,11 +64,7 @@ function initCommon() {
     if (reconnect_timer) {
       clearTimeout(reconnect_timer);
     }
-    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
-      socket.close();
-    } else {
-      wsConnect();
-    }
+    wsConnect();
   });
   document.getElementById("disconnect").addEventListener("click", function () {
     manual_disconnect = true;
@@ -89,6 +85,7 @@ function initCommon() {
 
   document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
     el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       drag_startX = e.clientX;
       origin_scroll = x_scroll;
     });
@@ -127,14 +124,25 @@ initCommon();
 //WebSocket接続の開始と再接続・エラーイベント登録
 function wsConnect() {
   manual_disconnect = false;
-  socket = new WebSocket("ws://192.168.4.1:80/ws");
-  socket.binaryType = 'arraybuffer';
+  if (reconnect_timer) {
+    clearTimeout(reconnect_timer);
+    reconnect_timer = null;
+  }
+  const prevSocket = socket;
+  const ws = new WebSocket("ws://192.168.4.1:80/ws");
+  ws.binaryType = 'arraybuffer';
+  socket = ws;
+  if (prevSocket && (prevSocket.readyState === WebSocket.OPEN || prevSocket.readyState === WebSocket.CONNECTING)) {
+    prevSocket.close();
+  }
   connection_status("接続中");
 
-  socket.addEventListener("open", (event) => {
+  ws.addEventListener("open", (event) => {
+    if (ws !== socket) return;
     connection_status("接続済");
   });
-  socket.addEventListener("close", (event) => {
+  ws.addEventListener("close", (event) => {
+    if (ws !== socket) return;
     if (reconnect_timer) {
       clearTimeout(reconnect_timer);
     }
@@ -148,7 +156,8 @@ function wsConnect() {
       reconnect_timer = setTimeout(wsConnect, 1000);
     }
   });
-  socket.addEventListener("error", (event) => {
+  ws.addEventListener("error", (event) => {
+    if (ws !== socket) return;
     connection_status("エラー");
     if (reconnect_timer) {
       clearTimeout(reconnect_timer);
@@ -158,7 +167,8 @@ function wsConnect() {
       reconnect_timer = setTimeout(wsConnect, 1000);
     }
   });
-  socket.addEventListener("message", (event) => {
+  ws.addEventListener("message", (event) => {
+    if (ws !== socket) return;
     if (event.data instanceof ArrayBuffer) {
       //バイナリの場合
       handleData(event.data);
@@ -224,7 +234,7 @@ function handleData(data) {
 
 //バイナリパケット（先頭12Bヘッダ＋3軸Float32波形）をデコード
 function decode_packet(packet) {
-  if (!packet || packet.byteLength < 12 || (packet.byteLength - 12) % 12 !== 0) {
+  if (!packet || packet.byteLength <= 12 || (packet.byteLength - 12) % 12 !== 0) {
     return null;
   }
   let view = new DataView(packet);
@@ -289,11 +299,11 @@ function sensor_status(status) {
 //
 
 //単一軸の波形をCanvasへ描画（2000点超はMin-Maxバケットで間引き）
-function draw_waveform(xyz_acc, canvas, ctx, startMs, endMs) {
+function draw_waveform(xyz_acc, canvas, ctx) {
   if (!xyz_acc) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  drawScale(canvas, ctx, xyz_acc.length, startMs, endMs);
+  drawScale(canvas, ctx, xyz_acc.length);
 
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
@@ -307,7 +317,7 @@ function draw_waveform(xyz_acc, canvas, ctx, startMs, endMs) {
 
   var max_points = 2000;
   if (trimed_data.length > max_points) {
-    var mabiki = Math.ceil(trimed_data.length / max_points);
+    var mabiki = Math.ceil(trimed_data.length / (max_points / 2));
     var mabikiData = [];
 
     for (let i = 0; i < trimed_data.length; i += mabiki) {
@@ -318,12 +328,12 @@ function draw_waveform(xyz_acc, canvas, ctx, startMs, endMs) {
         if (trimed_data[j] < minVal) { minVal = trimed_data[j]; minIdx = j; }
         if (trimed_data[j] > maxVal) { maxVal = trimed_data[j]; maxIdx = j; }
       }
-      if (minIdx <= maxIdx) {
+      if (minIdx === maxIdx) {
         mabikiData.push(minVal);
-        if (maxIdx !== minIdx) mabikiData.push(maxVal);
+      } else if (minIdx < maxIdx) {
+        mabikiData.push(minVal, maxVal);
       } else {
-        mabikiData.push(maxVal);
-        mabikiData.push(minVal);
+        mabikiData.push(maxVal, minVal);
       }
     }
 
@@ -336,6 +346,7 @@ function draw_waveform(xyz_acc, canvas, ctx, startMs, endMs) {
 
     if (i == 0) {
       ctx.moveTo(x, y);
+      if (trimed_data.length === 1) ctx.lineTo(canvas.width, y);
     } else {
       ctx.lineTo(x, y);
     }
@@ -344,25 +355,20 @@ function draw_waveform(xyz_acc, canvas, ctx, startMs, endMs) {
 }
 
 //グラフ背景の時間軸・振幅軸グリッドを描画
-function drawScale(canvas, ctx, len = sample_num, startMs, endMs) {
-  drawTimeGrid(canvas, ctx, len, startMs, endMs);
+function drawScale(canvas, ctx, len = sample_num) {
+  drawTimeGrid(canvas, ctx, len);
   drawAmplitudeGrid(canvas, ctx);
 }
 
 //時間軸（縦線）のグリッド描画（表示幅に応じて間隔を自動調整）
-function drawTimeGrid(canvas, ctx, len, startMs, endMs) {
+function drawTimeGrid(canvas, ctx, len) {
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "#3f3f42";
 
-  var useTime = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs;
-  if (useTime) {
-    var range = (endMs - startMs) / 1000;//グラフ範囲（秒）
-  } else {
-    var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
-    var end_index = Math.round(len * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
-    if (end_index <= start_index) return;
-    var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
-  }
+  var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
+  var end_index = Math.round(len * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+  if (end_index <= start_index) return;
+
+  var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
 
   var freq;//sec
   if (range > 240) {
@@ -379,27 +385,13 @@ function drawTimeGrid(canvas, ctx, len, startMs, endMs) {
     freq = 0.25;
   }
 
-  if (useTime) {
-    var stepMs = freq * 1000;
-    var majorMs = freq < 1 ? 1000 : 10000;
-    var firstTick = Math.ceil(startMs / stepMs) * stepMs;
-    for (let t = firstTick; t <= endMs; t += stepMs) {
-      ctx.lineWidth = (t % majorMs === 0) ? 4 : 2;
-      var x = ((t - startMs) / (endMs - startMs)) * canvas.width;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, canvas.height);
-      ctx.closePath();
-      ctx.stroke();
-    }
-    return;
-  }
-
   for (let i = start_index; i < end_index + 1; i++) {
     if (i % (10 * sampling_freq) == 0 || (freq < 1 && i % (1 * sampling_freq) == 0)) {
       ctx.lineWidth = 4;
+      ctx.strokeStyle = "#3f3f42";
     } else {
       ctx.lineWidth = 2;
+      ctx.strokeStyle = "#363639";
     }
 
     if (i % (freq * sampling_freq) == 0) {
@@ -418,6 +410,7 @@ function drawAmplitudeGrid(canvas, ctx) {
   //縦軸目盛
   var line_count = GetMaxDigit(vertical_max);
   ctx.lineWidth = 2;
+  ctx.strokeStyle = "#363639";
   var freq = line_count > 4 ? 2 : 1;//10本以上なら一個とばしに
   for (let i = 0; i <= line_count; i += freq) {
     var y = (canvas.height * 0.5) + (i / line_count / 2) * canvas.height;
@@ -427,7 +420,7 @@ function drawAmplitudeGrid(canvas, ctx) {
     ctx.closePath();
     ctx.stroke();
   }
-  for (let i = 0; i <= line_count; i += freq) {
+  for (let i = freq; i <= line_count; i += freq) {
     var y = (canvas.height * 0.5) - (i / line_count / 2) * canvas.height;
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -468,8 +461,12 @@ function setHzoom() {
 //横ズーム中のキャンバスドラッグによる時間スクロール処理
 function pointermove(e) {
   if (drag_startX !== null && xzoomfactor !== 1) {
+    if (e.pointerType === "mouse" && e.buttons === 0) {
+      drag_startX = null;
+      return;
+    }
     var el = document.querySelector(".cvs_wrap canvas");
-    var x = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+    var x = e.clientX;
     if (!el || !el.offsetWidth || x === undefined) return;
     var moved_pix = x - drag_startX;
 
@@ -659,14 +656,30 @@ function shindo_kaikyu(shindo) {
 //   ユーティリティ
 //
 
-//指定時間(limit ms)あたり最大1回に実行を間引くラッパー
+//指定時間(limit ms)あたり最大1回に実行を間引くラッパー（末尾の呼び出しも保証）
 function throttle(func, limit) {
   let inThrottle = false;
+  let lastArgs = null;
+  let lastThis = null;
   return function (...args) {
     if (!inThrottle) {
       func.apply(this, args);
       inThrottle = true;
-      setTimeout(() => inThrottle = false, limit);
+      setTimeout(function timer() {
+        if (lastArgs !== null) {
+          const argsToRun = lastArgs;
+          const thisToRun = lastThis;
+          lastArgs = null;
+          lastThis = null;
+          func.apply(thisToRun, argsToRun);
+          setTimeout(timer, limit);
+        } else {
+          inThrottle = false;
+        }
+      }, limit);
+    } else {
+      lastArgs = args;
+      lastThis = this;
     }
   };
 }

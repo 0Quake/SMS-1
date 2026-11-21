@@ -211,7 +211,7 @@ header {
 #bubble {
   position: absolute;
   top: 50%;
-  bottom: 50%;
+  left: 50%;
   transform: translate(-50%, -50%);
   display: inline-block;
   width: 12px;
@@ -228,18 +228,27 @@ footer main {
   padding: 0;
 }
 
-#tab_wrap input,
-#tab_wrap button {
+#tab_wrap input {
   display: none;
 }
 
-label.menu_btn {
+.menu_btn {
   padding: 5px 2vw;
   text-align: center;
   flex-grow: 0;
   flex-shrink: 1;
   flex-basis: 120px;
   min-width: 0;
+}
+
+button.menu_btn {
+  background: none;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  line-height: inherit;
 }
 
 .menu_bg {

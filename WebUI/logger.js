@@ -11,6 +11,7 @@ var view_sample_num = 0;//波形描画時用のダミー（ロガーのsample_nu
 let activeBtn = null;
 let ctrlGroup = null; // 保存・削除ダイアログの対象グループ
 let needsReload = false;
+let pendingIdbWrites = 0;
 
 var dialog_dataControl = document.getElementById("dialog_dataControl");
 
@@ -58,6 +59,7 @@ function initLogger() {
       };
 
       DBDeleteRequest.onsuccess = (event) => {
+        packBuff.forEach(function (p) { p.recorded = false; });
         loadWindow();
       };
     }
@@ -73,6 +75,8 @@ function initLogger() {
     }
   });
   document.getElementById("waveform_view").addEventListener('close', () => {
+    waveform_to_draw = null;
+    view_sample_num = 0;
     if (needsReload && !dialog_dataControl.open) {
       needsReload = false;
       loadWindow();
@@ -205,7 +209,7 @@ var update_representative_value = throttle(function () {
   update_status();
   if (recording) {
     idb_add();
-  } else if (prevRecording) {
+  } else if (prevRecording && pendingIdbWrites === 0) {
     refreshListIfIdle();
   }
 }, 300);
@@ -225,7 +229,7 @@ function refreshListIfIdle() {
 //
 
 //IndexedDB(WaveformDatabase)を開きStore1初期化後にコールバックを実行
-function openWaveformDB(onSuccess, onVersionChange) {
+function openWaveformDB(onSuccess, onVersionChange, onError) {
   const openRequest = indexedDB.open("WaveformDatabase", 2);
   openRequest.onupgradeneeded = (e) => {
     const _db = e.target.result;
@@ -241,6 +245,7 @@ function openWaveformDB(onSuccess, onVersionChange) {
   };
   openRequest.onerror = (e) => {
     console.error(e);
+    if (onError) onError(e);
   };
   openRequest.onsuccess = (_e1) => {
     const _iDB = _e1.target.result;
@@ -261,10 +266,15 @@ function idb_add() {
   dataToRec.forEach(function (_addObj) { _addObj.recorded = true; });
 
 
+  pendingIdbWrites++;
   openWaveformDB((_iDB) => {
     addSomeRecord(_iDB);
   }, () => {
+    pendingIdbWrites = Math.max(0, pendingIdbWrites - 1);
     alert("DBが更新されたためクローズしました。");
+  }, () => {
+    pendingIdbWrites = Math.max(0, pendingIdbWrites - 1);
+    dataToRec.forEach(function (_addObj) { _addObj.recorded = false; });
   });
 
   function addSomeRecord(_iDb) {
@@ -278,11 +288,13 @@ function idb_add() {
     });
     _tx.oncomplete = () => {
       _iDb.close();
-      if (!recording) {
+      pendingIdbWrites = Math.max(0, pendingIdbWrites - 1);
+      if (!recording && pendingIdbWrites === 0) {
         refreshListIfIdle();
       }
     };
     _tx.onerror = _tx.onabort = () => {
+      pendingIdbWrites = Math.max(0, pendingIdbWrites - 1);
       dataToRec.forEach(function (_addObj) { _addObj.recorded = false; });
       _iDb.close();
     };
@@ -313,6 +325,7 @@ function loadWindow() {
 //指定グループの全パケットをIndexedDBから削除し一覧を再描画
 function deleteGroup(group) {
   if (confirm("削除しますか？")) {
+    needsReload = false;
     dialog_dataControl.close();
     openWaveformDB((_iDB) => {
       const _tx = _iDB.transaction(["Store1"], "readwrite");
@@ -518,14 +531,15 @@ function draw_graphs() {
   var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / view_sample_num);
   var end_date = data_end_date - ((data_end_date - data_start_date) * ((view_sample_num - end_index) / view_sample_num));
 
+  var dt = (end_index - start_index) / sampling_freq;
   document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp");
-  document.getElementById("date_range").innerText = `Δt=${Math.round((end_date - start_date) / 1000)}s`;
+  document.getElementById("date_range").innerText = `Δt=${dt < 10 ? Number(dt.toFixed(2)) : Math.round(dt)}s`;
   document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP");
 
-  draw_waveform(waveform.x, canvas_x, ctx_x, start_date, end_date);
-  draw_waveform(waveform.y, canvas_y, ctx_y, start_date, end_date);
-  draw_waveform(waveform.z, canvas_z, ctx_z, start_date, end_date);
-  draw_waveform(waveform.r, canvas_r, ctx_r, start_date, end_date);
+  draw_waveform(waveform.x, canvas_x, ctx_x);
+  draw_waveform(waveform.y, canvas_y, ctx_y);
+  draw_waveform(waveform.z, canvas_z, ctx_z);
+  draw_waveform(waveform.r, canvas_r, ctx_r);
 }
 
 //
@@ -553,8 +567,8 @@ function saveGroup(group) {
 //グループ波形データからヘッダ付きCSV文字列を生成
 function create_csv(g) {
   try {
-    var stDate = decode_packet(g.packets.at(0).body).reportDate;
-    var endDate = decode_packet(g.packets.at(-1).body).reportDate;
+    var stDate = g.decoded.startDate;
+    var endDate = g.decoded.endDate;
     var sid = decode_packet(g.packets.at(0).body).sid;
     var maxInt = g.decoded.maxInt > -10 ? g.decoded.maxInt : "-";
 

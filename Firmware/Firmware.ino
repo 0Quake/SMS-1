@@ -53,6 +53,7 @@ float *result;//ベクトル合成後の加速度を格納する変数
 
 volatile int current_index = -1;
 SemaphoreHandle_t i2cMutex = NULL;
+SemaphoreHandle_t wsMutex = NULL;
 portMUX_TYPE indexMux = portMUX_INITIALIZER_UNLOCKED;
 float *x_hist0;
 float *y_hist0;
@@ -151,7 +152,8 @@ void setup() {
   //↑メモリ確保
 
   i2cMutex = xSemaphoreCreateMutex();
-  if (!i2cMutex) {
+  wsMutex = xSemaphoreCreateMutex();
+  if (!i2cMutex || !wsMutex) {
     die("Error: Mutex Init Failed");
   }
 
@@ -249,16 +251,19 @@ void loop() {
   //設定変更の反映と不揮発保存
   bool settings_changed = false;
   if (new_wifi_enabled != curr_wifi_enabled) {
-    if (new_wifi_enabled) {
-      startWiFiAP();
-      if (!svr_started) {
-        init_svr();
-        svr_started = true;
+    if (wsMutex != NULL && xSemaphoreTake(wsMutex, portMAX_DELAY) == pdTRUE) {
+      if (new_wifi_enabled) {
+        startWiFiAP();
+        if (!svr_started) {
+          init_svr();
+          svr_started = true;
+        }
+      } else {
+        stopWiFiAP();
       }
-    } else {
-      stopWiFiAP();
+      curr_wifi_enabled = new_wifi_enabled;
+      xSemaphoreGive(wsMutex);
     }
-    curr_wifi_enabled = new_wifi_enabled;
     prefs.putBool("wifi", new_wifi_enabled);
     settings_changed = true;
   }
@@ -305,7 +310,10 @@ void loop() {
   }
 
   // WebSocketのクリーンアップ
-  if (curr_wifi_enabled) ws.cleanupClients();
+  if (curr_wifi_enabled && wsMutex != NULL && xSemaphoreTake(wsMutex, pdMS_TO_TICKS(10)) == pdTRUE) {
+    ws.cleanupClients();
+    xSemaphoreGive(wsMutex);
+  }
 
   //ディレイ　更新の必要があればすぐに次のループへ
   for (int i = 0; i < 5; i++) {
@@ -715,7 +723,10 @@ void wsTask(void *pvParameters){
     local_current_index = current_index;
     portEXIT_CRITICAL(&indexMux);
 
-    send_ws_packet(0, x_hist0, y_hist0, z_hist0, last_index0, &Packet_Sensor0, sequence_Sensor0, local_current_index); 
+    if (wsMutex != NULL && xSemaphoreTake(wsMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+      send_ws_packet(0, x_hist0, y_hist0, z_hist0, last_index0, &Packet_Sensor0, sequence_Sensor0, local_current_index); 
+      xSemaphoreGive(wsMutex);
+    }
   }
 }
 
@@ -974,10 +985,11 @@ void TouchTask(void *pvParameters){
   lastInteractionTime = millis();
   while (true) {
     vTaskDelay(pdMS_TO_TICKS(sleeping ? 150 : 20));
-    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-      M5.update();
-      xSemaphoreGive(i2cMutex);
+    if (i2cMutex == NULL || xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) != pdTRUE) {
+      continue;
     }
+    M5.update();
+    xSemaphoreGive(i2cMutex);
     auto t = M5.Touch.getDetail();
     static bool Ignore_touch = false;
 

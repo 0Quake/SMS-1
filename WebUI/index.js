@@ -212,8 +212,9 @@ function draw_graphs() {
   var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num);
   var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num));
 
+  var dt = (end_index - start_index) / sampling_freq;
   document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp");
-  document.getElementById("date_range").innerText = `Δt=${Math.round((end_date - start_date) / 1000)}s`;
+  document.getElementById("date_range").innerText = `Δt=${dt < 10 ? Number(dt.toFixed(2)) : Math.round(dt)}s`;
   document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP");
 
   //グラフの縦軸範囲自動決定
@@ -240,10 +241,10 @@ function draw_graphs() {
     el.innerText = unit;
   });
 
-  draw_waveform(waveform.x, canvas_x, ctx_x, start_date, end_date);
-  draw_waveform(waveform.y, canvas_y, ctx_y, start_date, end_date);
-  draw_waveform(waveform.z, canvas_z, ctx_z, start_date, end_date);
-  draw_waveform(waveform.r, canvas_r, ctx_r, start_date, end_date);
+  draw_waveform(waveform.x, canvas_x, ctx_x);
+  draw_waveform(waveform.y, canvas_y, ctx_y);
+  draw_waveform(waveform.z, canvas_z, ctx_z);
+  draw_waveform(waveform.r, canvas_r, ctx_r);
 }
 
 //波形配列を表示ウィンドウ長(sample_num)に合わせて先頭ゼロ埋めまたは末尾トリム（非破壊）
@@ -285,6 +286,7 @@ function calcTWInt() {
   }
 
 
+  if (acc_tw.r.length <= sampling_freq) return "?";
   var pga_t = Math.max(...acc_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
   if (pga_t < 0.8) {
     return "0";
@@ -303,9 +305,9 @@ function calcTWInt() {
       z: acc2vel(acc_d.z, true),
     };
 
-    vel_tw.x = filter_wave(vel_tw.x, filterFunc2_taiwan);
-    vel_tw.y = filter_wave(vel_tw.y, filterFunc2_taiwan);
-    vel_tw.z = filter_wave(vel_tw.z, filterFunc2_taiwan);
+    vel_tw.x = hpf_3rd_butterworth(vel_tw.x, 0.075, sampling_freq);
+    vel_tw.y = hpf_3rd_butterworth(vel_tw.y, 0.075, sampling_freq);
+    vel_tw.z = hpf_3rd_butterworth(vel_tw.z, 0.075, sampling_freq);
 
     vel_tw.r = [];
     for (let i = 0; i < vel_tw.x.length; i++) {
@@ -353,11 +355,44 @@ function filterFunc_taiwan(freq) {
   return 1 / Math.sqrt(1 + u * u);
   //矩形　return freq < 10 ? 1 : 0;
 }
-//0.075HzHPF (3次バターワース, fc = 0.075Hz)
-function filterFunc2_taiwan(freq) {
-  const u = (freq / 0.075) ** 3;
-  return u / Math.sqrt(1 + u * u);
-  //矩形　return 0.075 < freq ? 1 : 0;
+//0.075HzHPF (時間領域 3次IIRバターワース：1次+2次カスケード、双一次変換)
+function hpf_3rd_butterworth(data, fc, fs) {
+  if (!data || data.length === 0) return [];
+  const k = Math.tan(Math.PI * fc / fs);
+  const k2 = k * k;
+
+  // 1次セクション係数
+  const b0_1 = 1 / (1 + k);
+  const b1_1 = -b0_1;
+  const a1_1 = (k - 1) / (1 + k);
+
+  // 2次セクション係数
+  const norm = 1 / (1 + k + k2);
+  const b0_2 = norm;
+  const b1_2 = -2 * norm;
+  const b2_2 = norm;
+  const a1_2 = 2 * (k2 - 1) * norm;
+  const a2_2 = (1 - k + k2) * norm;
+
+  const out = new Array(data.length);
+  let x1_1 = 0, y1_1 = 0;
+  let x1_2 = 0, x2_2 = 0, y1_2 = 0, y2_2 = 0;
+
+  for (let i = 0; i < data.length; i++) {
+    const x0 = data[i];
+    const y0_1 = b0_1 * x0 + b1_1 * x1_1 - a1_1 * y1_1;
+    x1_1 = x0;
+    y1_1 = y0_1;
+
+    const y0_2 = b0_2 * y0_1 + b1_2 * x1_2 + b2_2 * x2_2 - a1_2 * y1_2 - a2_2 * y2_2;
+    x2_2 = x1_2;
+    x1_2 = y0_1;
+    y2_2 = y1_2;
+    y1_2 = y0_2;
+
+    out[i] = y0_2;
+  }
+  return out;
 }
 //自作気象庁近似フィルタ：https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
 function jma_lowcut(freq) {
