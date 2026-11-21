@@ -1,8 +1,19 @@
 var scaleFactor = 1;
+var current_tab = "acc";
+
+var acc = null;
+var acc_d = null;
+var vel_d = {};
+var current_int = -999;
+
+//
+//   初期化・イベント登録
+//
 
 document.getElementById("auto-v-max").addEventListener("change", function () {
     document.getElementById("set-v-zoom").disabled = this.checked;
 });
+
 document.getElementById("rtc_sync").addEventListener("click", function () {
     var d = new Date();
     var YYYYMMDDhhmmss = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]
@@ -13,7 +24,6 @@ document.getElementById("rtc_sync").addEventListener("click", function () {
     }, 300)
 });
 
-var current_tab = "acc";
 document.getElementsByName("tab").forEach(function (el) {
     el.addEventListener("change", function () {
         current_tab = this.value;
@@ -23,9 +33,14 @@ document.getElementsByName("tab").forEach(function (el) {
     })
 });
 
-var acc = null;
-var acc_d = null;
-var vel_d = {};
+document.getElementById("open_logger").addEventListener("click", function () {
+    window.open('./logger.html', '_blank', 'noopener,noreferrer');
+});
+
+//
+//   画面描画・代表値更新
+//
+
 function update_view() {
     acc = null;
     if (packBuff.length > 0) {
@@ -91,7 +106,6 @@ function update_view() {
     }
 }
 
-var current_int = -999;
 var update_representative_value = throttle(function () {
     //各種代表値
     var Int = calc_shindo();
@@ -139,11 +153,78 @@ var update_representative_value = throttle(function () {
 
 }, 300)
 
-document.getElementById("open_logger").addEventListener("click", function () {
-    window.open('./logger.html', '_blank', 'noopener,noreferrer');
-});
+function draw_graphs() {
+    var waveform;
+    if (current_tab == "acc") {
+        waveform = acc_d;
+    } else if (current_tab == "raw") {
+        waveform = acc;
+    } else if (current_tab == "spd") {
+        waveform = vel_d;
+    }
+    if (!waveform?.x) return;
 
+    waveform = format_wave(waveform);//ゼロ埋めORトリム
 
+    var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
+    var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+
+    var data_start_date = last_repDate - (sample_num / 100 * 1000);
+    var data_end_date = last_repDate;
+
+    var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num)
+    var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num))
+
+    document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp")
+    document.getElementById("date_range").innerText = `Δt=${Math.round((end_date - start_date) / 1000)}s`
+    document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP")
+
+    //グラフの縦軸範囲自動決定
+    if (document.getElementById("auto-v-max").checked) {
+        var max_amp = 0.001;
+        [...waveform.x, ...waveform.y, ...waveform.z, ...waveform.r]
+            .forEach(function (val) {
+                if (max_amp < Math.abs(val)) max_amp = Math.abs(val);
+            });
+        set_vertical_max(max_amp);
+    }
+
+    //グラフの単位表示
+    document.querySelectorAll(".graph_unit").forEach(function (el) {
+        if (current_tab == "acc" || current_tab == "raw") var unit = "[gal]";
+        else if (current_tab == "spd") var unit = "[cm/s]"
+        else var unit = "";
+        el.innerText = unit
+    })
+
+    draw_waveform(waveform.x, canvas_x, ctx_x);
+    draw_waveform(waveform.y, canvas_y, ctx_y);
+    draw_waveform(waveform.z, canvas_z, ctx_z);
+    draw_waveform(waveform.r, canvas_r, ctx_r);
+}
+
+function format_wave(wave) {
+    if (wave.x.length >= 6000) {
+        //パケット単位の都合ではみ出た部分を切る
+        wave.x = wave.x.slice(-6000);
+        wave.y = wave.y.slice(-6000);
+        wave.z = wave.z.slice(-6000);
+        wave.r = wave.r.slice(-6000);
+    } else {
+        //足りない部分をゼロ埋め
+        while (wave.x.length < 6000) {
+            wave.x.unshift(0);
+            wave.y.unshift(0);
+            wave.z.unshift(0);
+            wave.r.unshift(0);
+        }
+    }
+    return wave;
+}
+
+//
+//   震度・速度計算
+//
 
 function calcTWInt() {
     var acc_tw = {
@@ -223,73 +304,4 @@ function jma_lowcut(freq) {
 
 function hann_window(x) {
     return 0.50 - 0.50 * Math.cos(2 * Math.PI * x) + (10 ** -4);//10^-4を足して窓除去時のゼロ除算回避
-}
-
-function draw_graphs() {
-    var waveform;
-    if (current_tab == "acc") {
-        waveform = acc_d;
-    } else if (current_tab == "raw") {
-        waveform = acc;
-    } else if (current_tab == "spd") {
-        waveform = vel_d;
-    }
-    if (!waveform?.x) return;
-
-    waveform = format_wave(waveform);//ゼロ埋めORトリム
-
-    var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
-    var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
-
-    var data_start_date = last_repDate - (sample_num / 100 * 1000);
-    var data_end_date = last_repDate;
-
-    var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num)
-    var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num))
-
-    document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp")
-    document.getElementById("date_range").innerText = `Δt=${Math.round((end_date - start_date) / 1000)}s`
-    document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP")
-
-    //グラフの縦軸範囲自動決定
-    if (document.getElementById("auto-v-max").checked) {
-        var max_amp = 0.001;
-        [...waveform.x, ...waveform.y, ...waveform.z, ...waveform.r]
-            .forEach(function (val) {
-                if (max_amp < Math.abs(val)) max_amp = Math.abs(val);
-            });
-        set_vertical_max(max_amp);
-    }
-
-    //グラフの単位表示
-    document.querySelectorAll(".graph_unit").forEach(function (el) {
-        if (current_tab == "acc" || current_tab == "raw") var unit = "[gal]";
-        else if (current_tab == "spd") var unit = "[cm/s]"
-        else var unit = "";
-        el.innerText = unit
-    })
-
-    draw_waveform(waveform.x, canvas_x, ctx_x);
-    draw_waveform(waveform.y, canvas_y, ctx_y);
-    draw_waveform(waveform.z, canvas_z, ctx_z);
-    draw_waveform(waveform.r, canvas_r, ctx_r);
-}
-
-function format_wave(wave) {
-    if (wave.x.length >= 6000) {
-        //パケット単位の都合ではみ出た部分を切る
-        wave.x = wave.x.slice(-6000);
-        wave.y = wave.y.slice(-6000);
-        wave.z = wave.z.slice(-6000);
-        wave.r = wave.r.slice(-6000);
-    } else {
-        //足りない部分をゼロ埋め
-        while (wave.x.length < 6000) {
-            wave.x.unshift(0);
-            wave.y.unshift(0);
-            wave.z.unshift(0);
-            wave.r.unshift(0);
-        }
-    }
-    return wave;
 }

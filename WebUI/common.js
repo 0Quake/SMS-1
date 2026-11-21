@@ -2,11 +2,46 @@ var sampling_freq = 100;
 var sample_num = 6000;
 var FFT_num = 8192;
 
+var shindoColor = {
+    "?": { background: "rgb(191, 191, 191)", color: "rgb(68, 68, 68)", },
+    0: { background: "rgb(80, 81, 83)", color: "rgb(194, 195, 197)", },
+    1: { background: "rgb(157, 175, 194)", color: "rgb(61, 64, 89)", },
+    2: { background: "rgb(89, 123, 171)", color: "rgb(0, 1, 6)", },
+    3: { background: "rgb(69, 72, 130)", color: "rgb(216, 217, 235)", },
+    4: { background: "rgb(217, 215, 98)", color: "rgb(67, 67, 71)", },
+    "5-": { background: "rgb(224, 157, 0)", color: "rgb(38, 38, 38)", },
+    "5+": { background: "rgb(232, 93, 19)", color: "rgb(0, 0, 0)", },
+    "6-": { background: "rgb(194, 26, 0)", color: "rgb(255, 255, 255)", },
+    "6+": { background: "rgb(128, 0, 21)", color: "rgb(255, 255, 255)", },
+    7: { background: "rgb(165, 0, 194)", color: "rgb(255, 255, 255)", },
+}
+
+var socket;
+var reconnect_timer;
+var manual_disconnect = false;
+var packBuff = [];
+var last_repDate = null;
+var last_recDate = null;
+var last_seq = null;
+
 var vertical_max = 1;
 var xzoomfactor = 1;
 var x_scroll = 0.5;
 var drag_startX = null;
 var origin_scroll = 0;
+
+const canvas_x = document.getElementById("waveform_x");
+const canvas_y = document.getElementById("waveform_y");
+const canvas_z = document.getElementById("waveform_z");
+const canvas_r = document.getElementById("waveform_res");
+const ctx_x = canvas_x.getContext("2d");
+const ctx_y = canvas_y.getContext("2d");
+const ctx_z = canvas_z.getContext("2d");
+const ctx_r = canvas_r.getContext("2d");
+
+//
+//   初期化・イベント登録
+//
 
 window.addEventListener("load", function () {
     wsConnect();
@@ -32,9 +67,40 @@ document.getElementById("disconnect").addEventListener("click", function () {
     else connection_status("切断");
 });
 
-var socket;
-var reconnect_timer;
-var manual_disconnect = false;
+document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50));
+document.getElementById("set-v-zoom").addEventListener("change", setVzoom);
+document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
+document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
+
+document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
+    el.addEventListener('pointerdown', (e) => {
+        drag_startX = e.clientX;
+        origin_scroll = x_scroll;
+    });
+});
+window.addEventListener('pointerup', (e) => {
+    drag_startX = null;
+});
+window.addEventListener('touchmove', pointermove);
+window.addEventListener('mousemove', pointermove);
+
+const resizeObserver = new ResizeObserver(entries => {
+    entries.forEach(entry => {
+        const { width, height } = entry.contentRect;
+        var pixratio = window.devicePixelRatio || 1;
+        entry.target.width = width * pixratio * 2;
+        entry.target.height = height * pixratio * 2;
+        draw_graphs();
+    });
+});
+document.querySelectorAll('canvas').forEach(function (el) {
+    resizeObserver.observe(el);
+});
+
+//
+//   ネットワーク
+//
+
 //WebSocket接続
 function wsConnect() {
     manual_disconnect = false;
@@ -68,7 +134,6 @@ function wsConnect() {
     });
 }
 
-var last_repDate = null;
 function handleData(data) {
     var decoded_p = decode_packet(data)
 
@@ -118,20 +183,6 @@ function handleData(data) {
     update_view();
 }
 
-function connection_status(str) {
-    document.getElementById("connection_status").innerText = str;
-}
-
-function sensor_status(status) {
-    var el = document.getElementById("sensor_status");
-    if (el) el.innerText = status;
-}
-
-var packBuff = [];
-
-var last_recDate = null;
-var last_seq = null;
-
 function decode_packet(packet) {
     let view = new DataView(packet);
 
@@ -179,188 +230,18 @@ function decode_packet(packet) {
     }
 }
 
-var shindoColor = {
-    "?": { background: "rgb(191, 191, 191)", color: "rgb(68, 68, 68)", },
-    0: { background: "rgb(80, 81, 83)", color: "rgb(194, 195, 197)", },
-    1: { background: "rgb(157, 175, 194)", color: "rgb(61, 64, 89)", },
-    2: { background: "rgb(89, 123, 171)", color: "rgb(0, 1, 6)", },
-    3: { background: "rgb(69, 72, 130)", color: "rgb(216, 217, 235)", },
-    4: { background: "rgb(217, 215, 98)", color: "rgb(67, 67, 71)", },
-    "5-": { background: "rgb(224, 157, 0)", color: "rgb(38, 38, 38)", },
-    "5+": { background: "rgb(232, 93, 19)", color: "rgb(0, 0, 0)", },
-    "6-": { background: "rgb(194, 26, 0)", color: "rgb(255, 255, 255)", },
-    "6+": { background: "rgb(128, 0, 21)", color: "rgb(255, 255, 255)", },
-    7: { background: "rgb(165, 0, 194)", color: "rgb(255, 255, 255)", },
+function connection_status(str) {
+    document.getElementById("connection_status").innerText = str;
 }
 
-function shindo_kaikyu(shindo) {
-    if (!shindo) return "?";
-    if (shindo < 0.5) return "0";
-    else if (shindo < 1.5) return "1";
-    else if (shindo < 2.5) return "2";
-    else if (shindo < 3.5) return "3";
-    else if (shindo < 4.5) return "4";
-    else if (shindo < 5.0) return "5-";
-    else if (shindo < 5.5) return "5+";
-    else if (shindo < 6.0) return "6-";
-    else if (shindo < 6.5) return "6+";
-    else if (6.5 <= shindo) return "7";
-    return "?";
+function sensor_status(status) {
+    var el = document.getElementById("sensor_status");
+    if (el) el.innerText = status;
 }
 
-function calc_shindo() {
-    try {
-        if (!acc_d) return NaN;
-        var acc_f = {
-            x: filter_wave(acc_d.x, filterFunc_jmaint),
-            y: filter_wave(acc_d.y, filterFunc_jmaint),
-            z: filter_wave(acc_d.z, filterFunc_jmaint),
-            r: []
-        }
-        for (let i = 0; i < acc_f.x.length; i++) {
-            acc_f.r.push(Math.sqrt(acc_f.x[i] ** 2 + acc_f.y[i] ** 2 + acc_f.z[i] ** 2));
-        }
-        var acc_s = acc_f.r.sort((a, b) => (a > b ? -1 : 1));
-        var a = acc_s[0.3 * sampling_freq - 1];
-        var Int = 2 * Math.log10(a) + 0.94;
-        Int = Math.floor(((Math.round(Int * 100) / 100) * 10)) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
-
-        if (Int < -10 || 100 < Int) return NaN;
-        else return Int;
-    } catch (err) {
-        return NaN;
-    }
-}
-
-function filter_wave(acc, filter_func) {
-    var acc_complex = new Array(FFT_num).fill(0);
-    acc.forEach(function (val, i) {
-        acc_complex[i] = val;
-    })
-
-    acc_complex = acc_complex.map(r => [r, 0]);
-
-    var fft_r = fft(acc_complex);
-
-    fft_r.forEach(function (el, i) {
-        if (i > FFT_num / 2) {//ナイキスト周波数以降の値は折り返し
-            i_tmp = FFT_num - i;
-        } else i_tmp = i
-
-        var freq = i_tmp * sampling_freq / FFT_num;
-        filter = filter_func(freq);
-        el[0] *= filter;
-        el[1] *= filter;
-    })
-
-    var ifft_r = ifft(fft_r);
-    ifft_r = ifft_r.map(([r]) => r);
-
-    return ifft_r.slice(0, sample_num);
-}
-
-function filterFunc_jmaint(freq) {
-    if (freq == 0) {//直流成分は除去する(後述のFCがZeroDivisionにならないよう、例外処理する)
-        return 0;
-    } else {
-        var FH = 1 / Math.sqrt(1 + 0.694 * (freq / 10) ** 2 + 0.241 * (freq / 10) ** 4 + 0.0557 * (freq / 10) ** 6 + 0.009664 * (freq / 10) ** 8 + 0.00134 * (freq / 10) ** 10 + 0.000155 * (freq / 10) ** 12);
-        var FL = Math.sqrt(1 - Math.exp(-((freq / 0.5) ** 3)));
-        var FC = Math.sqrt(1 / freq);
-        return FH * FL * FC;
-    }
-}
-
-function DCRemoval(data) {
-    data = Array.from(data);
-    var start_num = 0;
-    for (var i = 0; i < data.length; i++) {
-        if (data[i] != 0) {
-            start_num = i;
-            break;
-        }
-    }
-
-    var mean = 0;
-    for (var i = start_num; i < data.length; i++) {
-        mean += data[i];
-    }
-    mean /= (data.length - start_num);
-    for (var i = start_num; i < data.length; i++) {
-        if (data[i] !== 0) data[i] -= mean;
-    }
-
-    return data;
-}
-
-function MathCeilToMaxDigit(a) {
-    if (a == 0) return 0;
-    var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
-    return Math.ceil(a / c) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
-}
-
-function GetMaxDigit(a) {
-    if (a == 0) return 0;
-    var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
-    return Math.floor(a / c);
-}
-
-function set_vertical_max(val) {
-    vertical_max = Math.max(MathCeilToMaxDigit(val), 0.001);//最大位までで切り上げ
-    document.getElementById("set-v-zoom").value = -Math.log10(vertical_max);
-
-    var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
-    document.querySelectorAll(".v_max").forEach(function (el) { el.innerText = "+" + vm_str });
-    document.querySelectorAll(".v_min").forEach(function (el) { el.innerText = "-" + vm_str });
-}
-
-function setVzoom() {
-    set_vertical_max(10 ** -this.value);
-    draw_graphs();
-}
-
-//FFT IFFT
-function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
-function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
-function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
-function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
-function fftrec(c, T, N, s = 0, w = 1) {
-    if (N === 1) return [c[s]];
-    const Nh = N / 2, Td = T * 2, wd = w * 2;
-    const rec = fftrec(c, Td, Nh, s, wd).concat(fftrec(c, Td, Nh, s + w, wd));
-    for (let i = 0; i < Nh; i++) {
-        const l = rec[i], re = imul(rec[i + Nh], expi(T * i));
-        [rec[i], rec[i + Nh]] = [iadd(l, re), isub(l, re)];
-    }
-    return rec;
-}
-function fft(f) {
-    const N = f.length, T = -2 * Math.PI / N;
-    return fftrec(f, T, N);
-}
-function ifft(F) {
-    const N = F.length, T = 2 * Math.PI / N;
-    return fftrec(F, T, N).map(([r, i]) => [r / N, i / N]);
-}
-
-function throttle(func, limit) {
-    let inThrottle = false;
-    return function (...args) {
-        if (!inThrottle) {
-            func.apply(this, args);
-            inThrottle = true;
-            setTimeout(() => inThrottle = false, limit);
-        }
-    };
-}
-
-const canvas_x = document.getElementById("waveform_x");
-const canvas_y = document.getElementById("waveform_y");
-const canvas_z = document.getElementById("waveform_z");
-const canvas_r = document.getElementById("waveform_res");
-const ctx_x = canvas_x.getContext("2d");
-const ctx_y = canvas_y.getContext("2d");
-const ctx_z = canvas_z.getContext("2d");
-const ctx_r = canvas_r.getContext("2d");
+//
+//   波形描画・操作
+//
 
 function draw_waveform(xyz_acc, canvas, ctx) {
     if (!xyz_acc) return;
@@ -451,27 +332,25 @@ function drawScale(canvas, ctx, len = sample_num) {
     }
 }
 
+function set_vertical_max(val) {
+    vertical_max = Math.max(MathCeilToMaxDigit(val), 0.001);//最大位までで切り上げ
+    document.getElementById("set-v-zoom").value = -Math.log10(vertical_max);
+
+    var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
+    document.querySelectorAll(".v_max").forEach(function (el) { el.innerText = "+" + vm_str });
+    document.querySelectorAll(".v_min").forEach(function (el) { el.innerText = "-" + vm_str });
+}
+
+function setVzoom() {
+    set_vertical_max(10 ** -this.value);
+    draw_graphs();
+}
+
 function setHzoom() {
     var len = (typeof view_sample_num !== "undefined" && view_sample_num > 0) ? view_sample_num : sample_num;
     xzoomfactor = Math.max(2 / len, 1 - Number(this.value));
     draw_graphs();
 }
-document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50));
-document.getElementById("set-v-zoom").addEventListener("change", setVzoom);
-document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
-document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
-
-document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
-    el.addEventListener('pointerdown', (e) => {
-        drag_startX = e.clientX;
-        origin_scroll = x_scroll;
-    });
-});
-window.addEventListener('pointerup', (e) => {
-    drag_startX = null;
-});
-window.addEventListener('touchmove', pointermove);
-window.addEventListener('mousemove', pointermove);
 
 function pointermove(e) {
     if (drag_startX !== null && xzoomfactor !== 1) {
@@ -484,15 +363,160 @@ function pointermove(e) {
     }
 }
 
-const resizeObserver = new ResizeObserver(entries => {
-    entries.forEach(entry => {
-        const { width, height } = entry.contentRect;
-        var pixratio = window.devicePixelRatio || 1;
-        entry.target.width = width * pixratio * 2;
-        entry.target.height = height * pixratio * 2;
-        draw_graphs();
-    });
-});
-document.querySelectorAll('canvas').forEach(function (el) {
-    resizeObserver.observe(el);
-});
+function MathCeilToMaxDigit(a) {
+    if (a == 0) return 0;
+    var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
+    return Math.ceil(a / c) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
+}
+
+function GetMaxDigit(a) {
+    if (a == 0) return 0;
+    var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
+    return Math.floor(a / c);
+}
+
+//
+//   信号処理・FFT
+//
+
+function DCRemoval(data) {
+    data = Array.from(data);
+    var start_num = 0;
+    for (var i = 0; i < data.length; i++) {
+        if (data[i] != 0) {
+            start_num = i;
+            break;
+        }
+    }
+
+    var mean = 0;
+    for (var i = start_num; i < data.length; i++) {
+        mean += data[i];
+    }
+    mean /= (data.length - start_num);
+    for (var i = start_num; i < data.length; i++) {
+        if (data[i] !== 0) data[i] -= mean;
+    }
+
+    return data;
+}
+
+function filter_wave(acc, filter_func) {
+    var acc_complex = new Array(FFT_num).fill(0);
+    acc.forEach(function (val, i) {
+        acc_complex[i] = val;
+    })
+
+    acc_complex = acc_complex.map(r => [r, 0]);
+
+    var fft_r = fft(acc_complex);
+
+    fft_r.forEach(function (el, i) {
+        if (i > FFT_num / 2) {//ナイキスト周波数以降の値は折り返し
+            i_tmp = FFT_num - i;
+        } else i_tmp = i
+
+        var freq = i_tmp * sampling_freq / FFT_num;
+        filter = filter_func(freq);
+        el[0] *= filter;
+        el[1] *= filter;
+    })
+
+    var ifft_r = ifft(fft_r);
+    ifft_r = ifft_r.map(([r]) => r);
+
+    return ifft_r.slice(0, sample_num);
+}
+
+//FFT IFFT
+function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
+function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
+function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
+function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
+function fftrec(c, T, N, s = 0, w = 1) {
+    if (N === 1) return [c[s]];
+    const Nh = N / 2, Td = T * 2, wd = w * 2;
+    const rec = fftrec(c, Td, Nh, s, wd).concat(fftrec(c, Td, Nh, s + w, wd));
+    for (let i = 0; i < Nh; i++) {
+        const l = rec[i], re = imul(rec[i + Nh], expi(T * i));
+        [rec[i], rec[i + Nh]] = [iadd(l, re), isub(l, re)];
+    }
+    return rec;
+}
+function fft(f) {
+    const N = f.length, T = -2 * Math.PI / N;
+    return fftrec(f, T, N);
+}
+function ifft(F) {
+    const N = F.length, T = 2 * Math.PI / N;
+    return fftrec(F, T, N).map(([r, i]) => [r / N, i / N]);
+}
+
+//
+//   震度関連
+//
+
+function calc_shindo() {
+    try {
+        if (!acc_d) return NaN;
+        var acc_f = {
+            x: filter_wave(acc_d.x, filterFunc_jmaint),
+            y: filter_wave(acc_d.y, filterFunc_jmaint),
+            z: filter_wave(acc_d.z, filterFunc_jmaint),
+            r: []
+        }
+        for (let i = 0; i < acc_f.x.length; i++) {
+            acc_f.r.push(Math.sqrt(acc_f.x[i] ** 2 + acc_f.y[i] ** 2 + acc_f.z[i] ** 2));
+        }
+        var acc_s = acc_f.r.sort((a, b) => (a > b ? -1 : 1));
+        var a = acc_s[0.3 * sampling_freq - 1];
+        var Int = 2 * Math.log10(a) + 0.94;
+        Int = Math.floor(((Math.round(Int * 100) / 100) * 10)) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
+
+        if (Int < -10 || 100 < Int) return NaN;
+        else return Int;
+    } catch (err) {
+        return NaN;
+    }
+}
+
+function filterFunc_jmaint(freq) {
+    if (freq == 0) {//直流成分は除去する(後述のFCがZeroDivisionにならないよう、例外処理する)
+        return 0;
+    } else {
+        var FH = 1 / Math.sqrt(1 + 0.694 * (freq / 10) ** 2 + 0.241 * (freq / 10) ** 4 + 0.0557 * (freq / 10) ** 6 + 0.009664 * (freq / 10) ** 8 + 0.00134 * (freq / 10) ** 10 + 0.000155 * (freq / 10) ** 12);
+        var FL = Math.sqrt(1 - Math.exp(-((freq / 0.5) ** 3)));
+        var FC = Math.sqrt(1 / freq);
+        return FH * FL * FC;
+    }
+}
+
+function shindo_kaikyu(shindo) {
+    if (!shindo) return "?";
+    if (shindo < 0.5) return "0";
+    else if (shindo < 1.5) return "1";
+    else if (shindo < 2.5) return "2";
+    else if (shindo < 3.5) return "3";
+    else if (shindo < 4.5) return "4";
+    else if (shindo < 5.0) return "5-";
+    else if (shindo < 5.5) return "5+";
+    else if (shindo < 6.0) return "6-";
+    else if (shindo < 6.5) return "6+";
+    else if (6.5 <= shindo) return "7";
+    return "?";
+}
+
+//
+//   ユーティリティ
+//
+
+function throttle(func, limit) {
+    let inThrottle = false;
+    return function (...args) {
+        if (!inThrottle) {
+            func.apply(this, args);
+            inThrottle = true;
+            setTimeout(() => inThrottle = false, limit);
+        }
+    };
+}
