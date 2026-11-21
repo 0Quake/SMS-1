@@ -1,325 +1,325 @@
-        html:has(dialog#waveform_view:modal) {
-            overflow: hidden;
-            scrollbar-gutter: stable;
-        }
+html:has(dialog#waveform_view:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
 
-        header {
-            padding: 20px;
-        }
+header {
+  padding: 20px;
+}
 
-        footer main {
-            padding: 5px 12px;
-            gap: 10px;
-        }
+footer main {
+  padding: 5px 12px;
+  gap: 10px;
+}
 
-        footer section {
-            padding: 0;
-        }
+footer section {
+  padding: 0;
+}
 
-        #footer_s1,
-        .left_block {
-            width: 42px;
-            text-align: left;
-        }
+#footer_s1,
+.left_block {
+  width: 42px;
+  text-align: left;
+}
 
-        #footer_s2 {
-            flex-grow: 1;
-            text-align: left;
-        }
+#footer_s2 {
+  flex-grow: 1;
+  text-align: left;
+}
 
-        #status {
-            font-size: 16px;
-        }
+#status {
+  font-size: 16px;
+}
 
-        #status_detail {
-            font-size: 12px;
-            color: var(--text-muted);
-        }
+#status_detail {
+  font-size: 12px;
+  color: var(--text-muted);
+}
 
-        .inline_button {
-            display: inline;
-            background: none;
-            border: none;
-            margin: 0;
-            padding: 0;
-            font-size: inherit;
-            text-decoration: none;
-            color: #87a2ce;
-            box-shadow: none;
-            padding: 0 0.2em;
-        }
+.inline_button {
+  display: inline;
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  text-decoration: none;
+  color: #87a2ce;
+  box-shadow: none;
+  padding: 0 0.2em;
+}
 
-        .inline_button:hover {
-            color: rgb(139, 174, 229);
-            background: #92a6c726;
-        }
+.inline_button:hover {
+  color: rgb(139, 174, 229);
+  background: #92a6c726;
+}
 
-        section {
-            padding: 5px;
-        }
+section {
+  padding: 5px;
+}
 
-        #title_container {
-            display: inline-block;
-            text-align: left;
-        }
+#title_container {
+  display: inline-block;
+  text-align: left;
+}
 
-        h1 {
-            width: fit-content;
-        }
+h1 {
+  width: fit-content;
+}
 
-        body>main {
-            width: 600px;
-            max-width: 100%;
-            margin: 0 auto;
-            padding: 20px 0 90px 0;
-        }
+body>main {
+  width: 600px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 20px 0 90px 0;
+}
 
-        #shindo {
-            display: inline-block;
-            width: 40px;
-            border-radius: 5px;
-            height: 40px;
-            padding: 4px;
-            text-align: center;
-            font-weight: 700;
-            border: 1px solid rgba(0, 0, 0, .4);
-            background: rgb(191, 191, 191);
-            color: rgb(68, 68, 68);
-            font-size: 26px;
-            line-height: 32px;
-        }
+#shindo {
+  display: inline-block;
+  width: 40px;
+  border-radius: 5px;
+  height: 40px;
+  padding: 4px;
+  text-align: center;
+  font-weight: 700;
+  border: 1px solid rgba(0, 0, 0, .4);
+  background: rgb(191, 191, 191);
+  color: rgb(68, 68, 68);
+  font-size: 26px;
+  line-height: 32px;
+}
 
-        .d_title {
-            font-family: ui-monospace, monospace;
-        }
+.d_title {
+  font-family: ui-monospace, monospace;
+}
 
-        .center_block {
-            flex-grow: 1;
-        }
+.center_block {
+  flex-grow: 1;
+}
 
-        .btn_menu,
-        .btn_menu:hover {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: none;
-            border: none;
-            box-shadow: none;
-            width: 35px;
-            height: 35px;
-            border-radius: 50%;
-            padding: 0;
-        }
+.btn_menu,
+.btn_menu:hover {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: none;
+  border: none;
+  box-shadow: none;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  padding: 0;
+}
 
 
-        .btn_menu svg {
-            fill: var(--text-sub);
-            width: 20px;
-            height: 20px;
-        }
+.btn_menu svg {
+  fill: var(--text-sub);
+  width: 20px;
+  height: 20px;
+}
 
-        #items {
-            display: flex;
-            flex-direction: column;
-            padding: 0 12px;
-        }
+#items {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+}
 
-        #items>*+* {
-            border-top: 1px solid var(--border-ui);
-        }
+#items>*+* {
+  border-top: 1px solid var(--border-ui);
+}
 
-        .record_item {
-            display: flex;
-            padding: 10px 0;
-            transition: background 0.1s;
-            cursor: pointer;
-            align-items: center;
-            gap: 10px;
-        }
+.record_item {
+  display: flex;
+  padding: 10px 0;
+  transition: background 0.1s;
+  cursor: pointer;
+  align-items: center;
+  gap: 10px;
+}
 
-        .record_item:active,
-        .record_item:focus {
-            background: var(--bg-hover);
-        }
+.record_item:active,
+.record_item:focus {
+  background: var(--bg-hover);
+}
 
-        .record_item:focus {
-            outline: solid 2px var(--text-muted);
-        }
+.record_item:focus {
+  outline: solid 2px var(--text-muted);
+}
 
-        .maxInt {
-            display: inline-block;
-            height: 35px;
-            width: 35px;
-            line-height: 35px;
-            border-radius: 4px;
-            text-align: center;
-            font-size: 18px;
-            border: 1px solid rgba(0, 0, 0, .4);
-            font-weight: 700;
-        }
+.maxInt {
+  display: inline-block;
+  height: 35px;
+  width: 35px;
+  line-height: 35px;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 18px;
+  border: 1px solid rgba(0, 0, 0, .4);
+  font-weight: 700;
+}
 
-        dialog#waveform_view {
-            position: fixed;
-            margin: 0 auto;
-            top: 100px;
-            right: 0;
-            left: 0;
-            bottom: 0;
-            background: var(--bg-main);
-            border-radius: 5px;
-            box-shadow: 3px 3px 6px 2px rgba(0, 0, 0, .4);
-            padding: 0;
-            width: 100%;
-            max-width: 800px;
-            height: auto;
-            border: solid 1px #666;
-        }
+dialog#waveform_view {
+  position: fixed;
+  margin: 0 auto;
+  top: 100px;
+  right: 0;
+  left: 0;
+  bottom: 0;
+  background: var(--bg-main);
+  border-radius: 5px;
+  box-shadow: 3px 3px 6px 2px rgba(0, 0, 0, .4);
+  padding: 0;
+  width: 100%;
+  max-width: 800px;
+  height: auto;
+  border: solid 1px #666;
+}
 
-        dialog#waveform_view::backdrop {
-            background-color: rgba(20, 20, 20, 0.6);
-            backdrop-filter: blur(10px);
-        }
+dialog#waveform_view::backdrop {
+  background-color: rgba(20, 20, 20, 0.6);
+  backdrop-filter: blur(10px);
+}
 
-        dialog#waveform_view main {
-            padding: 5px;
-        }
+dialog#waveform_view main {
+  padding: 5px;
+}
 
-        dialog#waveform_view header {
-            position: sticky;
-            top: 0;
-            text-align: left;
-            padding: 0;
-            background: var(--bg-bar);
-            color: var(--text-sub);
-            height: 35px;
-            line-height: 35px;
-            border-bottom: solid 1px #666;
-        }
+dialog#waveform_view header {
+  position: sticky;
+  top: 0;
+  text-align: left;
+  padding: 0;
+  background: var(--bg-bar);
+  color: var(--text-sub);
+  height: 35px;
+  line-height: 35px;
+  border-bottom: solid 1px #666;
+}
 
-        dialog#waveform_view header h1 {
-            padding: 0 15px;
-            display: inline;
-            font-size: 18px;
-            font-weight: normal;
-        }
+dialog#waveform_view header h1 {
+  padding: 0 15px;
+  display: inline;
+  font-size: 18px;
+  font-weight: normal;
+}
 
-        dialog#waveform_view header button {
-            float: right;
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            margin: 2.5px;
-            padding: 0;
-            font-size: 20px;
-            line-height: normal;
-        }
+dialog#waveform_view header button {
+  float: right;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  margin: 2.5px;
+  padding: 0;
+  font-size: 20px;
+  line-height: normal;
+}
 
-        #detail {
-            margin: 0 8px 8px 8px;
-            font-size: 14px;
-            border: solid 1px var(--border-ui);
-            border-radius: 4px;
-            padding: 4px;
-        }
+#detail {
+  margin: 0 8px 8px 8px;
+  font-size: 14px;
+  border: solid 1px var(--border-ui);
+  border-radius: 4px;
+  padding: 4px;
+}
 
-        #detail h3 {
-            margin: 0;
-        }
+#detail h3 {
+  margin: 0;
+}
 
-        #detail small {
-            color: var(--text-sub);
-        }
+#detail small {
+  color: var(--text-sub);
+}
 
-        #bottom-scale {
-            bottom: 5px;
-            text-align: center;
-        }
+#bottom-scale {
+  bottom: 5px;
+  text-align: center;
+}
 
-        #controls {
-            padding: 4px 0;
-            text-align: left;
-        }
+#controls {
+  padding: 4px 0;
+  text-align: left;
+}
 
-        #rec_btn {
-            fill: #FFF;
-            background: none;
-            border: none;
-            box-shadow: none;
-            padding: 5px;
-            margin: 0;
-        }
+#rec_btn {
+  fill: #FFF;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 5px;
+  margin: 0;
+}
 
-        #rec_btn svg {
-            display: none;
-            width: 32px;
-        }
+#rec_btn svg {
+  display: none;
+  width: 32px;
+}
 
-        #rec_btn.rec #icon_rec {
-            display: inline-block;
-            fill: rgb(255, 29, 29);
-        }
+#rec_btn.rec #icon_rec {
+  display: inline-block;
+  fill: rgb(255, 29, 29);
+}
 
-        #rec_btn.pause #icon_pause {
-            display: inline-block;
-            fill: rgb(44, 206, 32);
-        }
+#rec_btn.pause #icon_pause {
+  display: inline-block;
+  fill: rgb(44, 206, 32);
+}
 
-        #rec_btn.stop #icon_stop {
-            display: inline-block;
-            fill: var(--text-muted);
-        }
+#rec_btn.stop #icon_stop {
+  display: inline-block;
+  fill: var(--text-muted);
+}
 
-        /*#rec_btn.rec:hover #icon_stop,
-        #rec_btn.pause:hover #icon_stop {
-            display: inline-block;
-        }
+/*#rec_btn.rec:hover #icon_stop,
+#rec_btn.pause:hover #icon_stop {
+  display: inline-block;
+}
 
-        #rec_btn.stop:hover #icon_rec {
-            display: inline-block;
-        }*/
+#rec_btn.stop:hover #icon_rec {
+  display: inline-block;
+}*/
 
-        #dialog_dataControl {
-            position-anchor: --active-trigger;
-            margin: 0;
-            inset: auto;
-            padding: 0;
-            position: fixed;
-            right: anchor(left);
-            top: anchor(top);
-            position-try-fallbacks: flip-block;
-            background: var(--bg-bar);
-            border: solid 1px var(--bg-dark);
-            font-size: 0;
-            border-radius: 5px;
-            padding: 2px;
-        }
+#dialog_dataControl {
+  position-anchor: --active-trigger;
+  margin: 0;
+  inset: auto;
+  padding: 0;
+  position: fixed;
+  right: anchor(left);
+  top: anchor(top);
+  position-try-fallbacks: flip-block;
+  background: var(--bg-bar);
+  border: solid 1px var(--bg-dark);
+  font-size: 0;
+  border-radius: 5px;
+  padding: 2px;
+}
 
-        #dialog_dataControl::backdrop {
-            background: none;
-        }
+#dialog_dataControl::backdrop {
+  background: none;
+}
 
-        #dialog_dataControl button {
-            display: block;
-            margin: 0;
-            width: 120px;
-            height: 33px;
-            text-align: left;
-            font-size: 16px;
-            color: var(--text-sub);
-            border: none;
-            background: none;
-            box-shadow: none;
-            border-radius: 5px;
-        }
+#dialog_dataControl button {
+  display: block;
+  margin: 0;
+  width: 120px;
+  height: 33px;
+  text-align: left;
+  font-size: 16px;
+  color: var(--text-sub);
+  border: none;
+  background: none;
+  box-shadow: none;
+  border-radius: 5px;
+}
 
-        #dialog_dataControl button:hover,
-        #dialog_dataControl button:active {
-            color: #FFF;
-            background: var(--bg-main);
-        }
+#dialog_dataControl button:hover,
+#dialog_dataControl button:active {
+  color: #FFF;
+  background: var(--bg-main);
+}
 
-        #connection_control {
-            display: inline;
-            font-size: 14px;
-            color: var(--text-sub);
-        }
+#connection_control {
+  display: inline;
+  font-size: 14px;
+  color: var(--text-sub);
+}
