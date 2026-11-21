@@ -19,67 +19,70 @@ var dialog_dataControl = document.getElementById("dialog_dataControl");
 //   初期化・イベント登録
 //
 
-var localThresh = localStorage.getItem('logger_threshold_shindo');
-if (localThresh !== null) update_record_threshold(localThresh);
+function initLogger() {
+    var localThresh = localStorage.getItem('logger_threshold_shindo');
+    if (localThresh !== null) update_record_threshold(localThresh);
 
-window.addEventListener("load", loadWindow);
+    window.addEventListener("load", loadWindow);
 
-document.getElementById("change_threshold").addEventListener("click", function () {
-    var val = window.prompt("新しい閾値を入力してください。\nこの震度を超えているとき、データを記録します。", record_threshold);
-    var res = update_record_threshold(val);
-    if (!res) alert("不正な入力のため無視されました。半角数字で入力してください。");
-});
-
-document.getElementById("rec_btn").addEventListener("click", function () {
-    Suspended = !Suspended;
-    if (Suspended) recording = false;
-    update_status();
-});
-
-document.getElementById("removeAll").addEventListener("click", function () {
-    if (confirm("すべて削除しますか？")) {
-        const DBDeleteRequest = window.indexedDB.deleteDatabase("WaveformDatabase");
-
-        DBDeleteRequest.onerror = (event) => {
-            console.error("削除エラー");
-        };
-
-        DBDeleteRequest.onsuccess = (event) => {
-            loadWindow();
-        };
-    }
-});
-
-// ダイアログが閉じたらクリーンアップ（backdropクリックやEscで閉じた時も発火する）
-dialog_dataControl.addEventListener('close', () => {
-    activeBtn?.style.removeProperty('anchor-name');
-    activeBtn = null;
-});
-
-document.getElementById("di_close").addEventListener("click", function () {
-    document.getElementById("waveform_view").close();
-});
-
-["dialog_dataControl", "waveform_view"].forEach(function (id) {
-    document.getElementById(id).addEventListener("click", function (e) {
-        if (e.target === this) this.close();
+    document.getElementById("change_threshold").addEventListener("click", function () {
+        var val = window.prompt("新しい閾値を入力してください。\nこの震度を超えているとき、データを記録します。", record_threshold);
+        var res = update_record_threshold(val);
+        if (!res) alert("不正な入力のため無視されました。半角数字で入力してください。");
     });
-});
 
-document.querySelector(".d_del").addEventListener("click", function (e) {
-    e.stopPropagation();
-    if (ctrlGroup) deleteGroup(ctrlGroup);
-    dialog_dataControl.close();
-});
-document.querySelector(".d_dl").addEventListener("click", function (e) {
-    e.stopPropagation();
-    if (ctrlGroup) saveGroup(ctrlGroup);
-    dialog_dataControl.close();
-});
+    document.getElementById("rec_btn").addEventListener("click", function () {
+        Suspended = !Suspended;
+        if (Suspended) recording = false;
+        update_status();
+    });
 
-window.addEventListener("scroll", function () {
-    if (dialog_dataControl.open) dialog_dataControl.close();
-});
+    document.getElementById("removeAll").addEventListener("click", function () {
+        if (confirm("すべて削除しますか？")) {
+            const DBDeleteRequest = window.indexedDB.deleteDatabase("WaveformDatabase");
+
+            DBDeleteRequest.onerror = (event) => {
+                console.error("削除エラー");
+            };
+
+            DBDeleteRequest.onsuccess = (event) => {
+                loadWindow();
+            };
+        }
+    });
+
+    // ダイアログが閉じたらクリーンアップ（backdropクリックやEscで閉じた時も発火する）
+    dialog_dataControl.addEventListener('close', () => {
+        activeBtn?.style.removeProperty('anchor-name');
+        activeBtn = null;
+    });
+
+    document.getElementById("di_close").addEventListener("click", function () {
+        document.getElementById("waveform_view").close();
+    });
+
+    ["dialog_dataControl", "waveform_view"].forEach(function (id) {
+        document.getElementById(id).addEventListener("click", function (e) {
+            if (e.target === this) this.close();
+        });
+    });
+
+    document.querySelector(".d_del").addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (ctrlGroup) deleteGroup(ctrlGroup);
+        dialog_dataControl.close();
+    });
+    document.querySelector(".d_dl").addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (ctrlGroup) saveGroup(ctrlGroup);
+        dialog_dataControl.close();
+    });
+
+    window.addEventListener("scroll", function () {
+        if (dialog_dataControl.open) dialog_dataControl.close();
+    });
+}
+initLogger();
 
 //
 //   ロガー記録制御
@@ -292,7 +295,7 @@ function process_groups(group) {
     return groupData;
 }
 
-function drawItem(_resArr) {
+function groupPackets(_resArr) {
     _resArr = _resArr.sort((a, b) => a.receiveDate - b.receiveDate);//時系列ソート
     var groups = [];
     _resArr.forEach(function (packet, i) {
@@ -312,6 +315,12 @@ function drawItem(_resArr) {
         group.decoded = process_groups(group);
     });
 
+    return groups;
+}
+
+function drawItem(_resArr) {
+    var groups = groupPackets(_resArr);
+
     document.getElementById("items").innerHTML = "";
     if (groups.length === 0) {
         document.getElementById("items").innerText = "データがありません。";
@@ -329,79 +338,86 @@ function drawItem(_resArr) {
             prevDate = dateStr;
         }
 
-
-        var template = document.getElementById('template1');
-        var clone = template.content.cloneNode(true);
-
-        var len = group.decoded.length / sampling_freq;
-        var lenStr = `${Math.floor(len / 60)}m${String(Math.round(len % 60)).padStart(2, '0')}s`;
-
-        clone.querySelector(".d_title").innerText = `${group.decoded.startDate.toLocaleTimeString("ja-jp")} (${lenStr})`;
-
-        var kaikyu = shindo_kaikyu(group.decoded.maxInt);
-        clone.querySelector(".maxInt").innerText = kaikyu;
-        var c = shindoColor[kaikyu];
-        clone.querySelector(".maxInt").style.background = c.background;
-        clone.querySelector(".maxInt").style.color = c.color;
-
-        clone.querySelector(".btn_menu").addEventListener("click", function (e) {
-            e.stopPropagation();
-
-
-            // 前のボタンにアンカーが残っていれば消す（同時に1つだけアンカーを存在させる）
-            activeBtn?.style.removeProperty('anchor-name');
-
-            // 今回クリックされたボタンをアンカーにする
-            this.style.anchorName = '--active-trigger';
-            activeBtn = this;
-            ctrlGroup = group;
-
-            dialog_dataControl.showModal();
-        });
-        var itemEl = clone.querySelector(".record_item");
-        itemEl.addEventListener("click", function () {
-            view_sample_num = group.decoded.x.length;
-            waveform_to_draw = {
-                x: DCRemoval(group.decoded.x),
-                y: DCRemoval(group.decoded.y),
-                z: DCRemoval(group.decoded.z),
-                r: []
-            };
-            groupData_to_draw = group;
-            for (let i = 0; i < waveform_to_draw.x.length; i++) {
-                waveform_to_draw.r.push(Math.sqrt(waveform_to_draw.x[i] ** 2 + waveform_to_draw.y[i] ** 2 + waveform_to_draw.z[i] ** 2));
-            }
-
-            document.getElementById("set-h-zoom").value = 0;
-            xzoomfactor = 1;
-            x_scroll = 0.5;
-
-            document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleString("ja-jp")}`;
-
-            document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})`;
-
-            //グラフの縦軸範囲自動決定
-            var max_amp = 0.001;
-            [...waveform_to_draw.x, ...waveform_to_draw.y, ...waveform_to_draw.z, ...waveform_to_draw.r]
-                .forEach(function (val) {
-                    if (max_amp < Math.abs(val)) max_amp = Math.abs(val);
-                });
-            set_vertical_max(max_amp);
-
-            draw_graphs();
-
-            document.getElementById("waveform_view").showModal();
-        });
-        itemEl.addEventListener("keydown", function (e) {
-            if (e.target.closest("button")) return;
-            if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                this.click();
-            }
-        });
-
-        document.getElementById('items').appendChild(clone);
+        document.getElementById('items').appendChild(createRecordElement(group));
     });
+}
+
+function createRecordElement(group) {
+    var template = document.getElementById('template1');
+    var clone = template.content.cloneNode(true);
+
+    var len = group.decoded.length / sampling_freq;
+    var lenStr = `${Math.floor(len / 60)}m${String(Math.round(len % 60)).padStart(2, '0')}s`;
+
+    clone.querySelector(".d_title").innerText = `${group.decoded.startDate.toLocaleTimeString("ja-jp")} (${lenStr})`;
+
+    var kaikyu = shindo_kaikyu(group.decoded.maxInt);
+    clone.querySelector(".maxInt").innerText = kaikyu;
+    var c = shindoColor[kaikyu];
+    clone.querySelector(".maxInt").style.background = c.background;
+    clone.querySelector(".maxInt").style.color = c.color;
+
+    clone.querySelector(".btn_menu").addEventListener("click", function (e) {
+        e.stopPropagation();
+
+
+        // 前のボタンにアンカーが残っていれば消す（同時に1つだけアンカーを存在させる）
+        activeBtn?.style.removeProperty('anchor-name');
+
+        // 今回クリックされたボタンをアンカーにする
+        this.style.anchorName = '--active-trigger';
+        activeBtn = this;
+        ctrlGroup = group;
+
+        dialog_dataControl.showModal();
+    });
+    var itemEl = clone.querySelector(".record_item");
+    itemEl.addEventListener("click", function () {
+        openRecordView(group);
+    });
+    itemEl.addEventListener("keydown", function (e) {
+        if (e.target.closest("button")) return;
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            this.click();
+        }
+    });
+
+    return clone;
+}
+
+function openRecordView(group) {
+    view_sample_num = group.decoded.x.length;
+    waveform_to_draw = {
+        x: DCRemoval(group.decoded.x),
+        y: DCRemoval(group.decoded.y),
+        z: DCRemoval(group.decoded.z),
+        r: []
+    };
+    groupData_to_draw = group;
+    for (let i = 0; i < waveform_to_draw.x.length; i++) {
+        waveform_to_draw.r.push(Math.sqrt(waveform_to_draw.x[i] ** 2 + waveform_to_draw.y[i] ** 2 + waveform_to_draw.z[i] ** 2));
+    }
+
+    document.getElementById("set-h-zoom").value = 0;
+    xzoomfactor = 1;
+    x_scroll = 0.5;
+
+    document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleString("ja-jp")}`;
+
+    document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})`;
+
+    //グラフの縦軸範囲自動決定
+    var max_amp = 0.001;
+    [...waveform_to_draw.x, ...waveform_to_draw.y, ...waveform_to_draw.z, ...waveform_to_draw.r]
+        .forEach(function (val) {
+            if (max_amp < Math.abs(val)) max_amp = Math.abs(val);
+        });
+    set_vertical_max(max_amp);
+
+    draw_graphs();
+
+    document.getElementById("waveform_view").showModal();
 }
 
 function draw_graphs() {

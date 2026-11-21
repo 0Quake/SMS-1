@@ -44,59 +44,62 @@ const ctx_r = canvas_r.getContext("2d");
 //   初期化・イベント登録
 //
 
-window.addEventListener("load", function () {
-    wsConnect();
-});
-
-setInterval(function () {
-    if (last_repDate) var dt = last_repDate;
-    else if (last_recDate) var dt = last_recDate;
-    else return;
-    document.getElementById("d_latency").innerText = ((new Date() - dt) / 1000).toFixed(1) + "秒";
-}, 100);
-
-document.getElementById("connect").addEventListener("click", function () {
-    manual_disconnect = false;
-    if (reconnect_timer) clearTimeout(reconnect_timer);
-    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
-    else wsConnect();
-});
-document.getElementById("disconnect").addEventListener("click", function () {
-    manual_disconnect = true;
-    if (reconnect_timer) clearTimeout(reconnect_timer);
-    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
-    else connection_status("切断");
-});
-
-document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50));
-document.getElementById("set-v-zoom").addEventListener("change", setVzoom);
-document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
-document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
-
-document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
-    el.addEventListener('pointerdown', (e) => {
-        drag_startX = e.clientX;
-        origin_scroll = x_scroll;
+function initCommon() {
+    window.addEventListener("load", function () {
+        wsConnect();
     });
-});
-window.addEventListener('pointerup', (e) => {
-    drag_startX = null;
-});
-window.addEventListener('touchmove', pointermove);
-window.addEventListener('mousemove', pointermove);
 
-const resizeObserver = new ResizeObserver(entries => {
-    entries.forEach(entry => {
-        const { width, height } = entry.contentRect;
-        var pixratio = window.devicePixelRatio || 1;
-        entry.target.width = width * pixratio * 2;
-        entry.target.height = height * pixratio * 2;
-        draw_graphs();
+    setInterval(function () {
+        if (last_repDate) var dt = last_repDate;
+        else if (last_recDate) var dt = last_recDate;
+        else return;
+        document.getElementById("d_latency").innerText = ((new Date() - dt) / 1000).toFixed(1) + "秒";
+    }, 100);
+
+    document.getElementById("connect").addEventListener("click", function () {
+        manual_disconnect = false;
+        if (reconnect_timer) clearTimeout(reconnect_timer);
+        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
+        else wsConnect();
     });
-});
-document.querySelectorAll('canvas').forEach(function (el) {
-    resizeObserver.observe(el);
-});
+    document.getElementById("disconnect").addEventListener("click", function () {
+        manual_disconnect = true;
+        if (reconnect_timer) clearTimeout(reconnect_timer);
+        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) socket.close();
+        else connection_status("切断");
+    });
+
+    document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50));
+    document.getElementById("set-v-zoom").addEventListener("change", setVzoom);
+    document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
+    document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
+
+    document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
+        el.addEventListener('pointerdown', (e) => {
+            drag_startX = e.clientX;
+            origin_scroll = x_scroll;
+        });
+    });
+    window.addEventListener('pointerup', (e) => {
+        drag_startX = null;
+    });
+    window.addEventListener('touchmove', pointermove);
+    window.addEventListener('mousemove', pointermove);
+
+    const resizeObserver = new ResizeObserver(entries => {
+        entries.forEach(entry => {
+            const { width, height } = entry.contentRect;
+            var pixratio = window.devicePixelRatio || 1;
+            entry.target.width = width * pixratio * 2;
+            entry.target.height = height * pixratio * 2;
+            draw_graphs();
+        });
+    });
+    document.querySelectorAll('canvas').forEach(function (el) {
+        resizeObserver.observe(el);
+    });
+}
+initCommon();
 
 //
 //   ネットワーク
@@ -282,6 +285,11 @@ function draw_waveform(xyz_acc, canvas, ctx) {
 }
 
 function drawScale(canvas, ctx, len = sample_num) {
+    drawTimeGrid(canvas, ctx, len);
+    drawAmplitudeGrid(canvas, ctx);
+}
+
+function drawTimeGrid(canvas, ctx, len) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#3f3f42";
 
@@ -311,6 +319,9 @@ function drawScale(canvas, ctx, len = sample_num) {
             ctx.stroke();
         }
     }
+}
+
+function drawAmplitudeGrid(canvas, ctx) {
     //縦軸目盛
     var line_count = GetMaxDigit(vertical_max);
     ctx.lineWidth = 2;

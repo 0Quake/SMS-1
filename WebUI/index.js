@@ -9,32 +9,35 @@ var current_int = -999;
 //   初期化・イベント登録
 //
 
-document.getElementById("auto-v-max").addEventListener("change", function () {
-    document.getElementById("set-v-zoom").disabled = this.checked;
-});
-
-document.getElementById("rtc_sync").addEventListener("click", function () {
-    var d = new Date();
-    var YYYYMMDDhhmmss = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]
-        .map(n => String(n).padStart(2, '0')).join('');
-    socket.send(`CALIBTIME${YYYYMMDDhhmmss}`);
-    setTimeout(function () {
-        alert("時刻を同期しました。");
-    }, 300);
-});
-
-document.getElementsByName("tab").forEach(function (el) {
-    el.addEventListener("change", function () {
-        current_tab = this.value;
-        document.getElementById("graph_wrap").style.display = this.value == "pref" ? "none" : "block";
-        document.getElementById("pref_wrap").style.display = this.value == "pref" ? "block" : "none";
-        draw_graphs();
+function initIndex() {
+    document.getElementById("auto-v-max").addEventListener("change", function () {
+        document.getElementById("set-v-zoom").disabled = this.checked;
     });
-});
 
-document.getElementById("open_logger").addEventListener("click", function () {
-    window.open('./logger.html', '_blank', 'noopener,noreferrer');
-});
+    document.getElementById("rtc_sync").addEventListener("click", function () {
+        var d = new Date();
+        var YYYYMMDDhhmmss = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]
+            .map(n => String(n).padStart(2, '0')).join('');
+        socket.send(`CALIBTIME${YYYYMMDDhhmmss}`);
+        setTimeout(function () {
+            alert("時刻を同期しました。");
+        }, 300);
+    });
+
+    document.getElementsByName("tab").forEach(function (el) {
+        el.addEventListener("change", function () {
+            current_tab = this.value;
+            document.getElementById("graph_wrap").style.display = this.value == "pref" ? "none" : "block";
+            document.getElementById("pref_wrap").style.display = this.value == "pref" ? "block" : "none";
+            draw_graphs();
+        });
+    });
+
+    document.getElementById("open_logger").addEventListener("click", function () {
+        window.open('./logger.html', '_blank', 'noopener,noreferrer');
+    });
+}
+initIndex();
 
 //
 //   画面描画・代表値更新
@@ -89,6 +92,10 @@ function update_view() {
 
     if (last_recDate) update_representative_value();
 
+    update_level_meter();
+}
+
+function update_level_meter() {
     if (acc && acc.x.length > 0) {
         var gauge_max = 5;//deg
         var xx = Math.asin(Math.max(-1, Math.min(1, acc.x.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
@@ -117,23 +124,8 @@ var update_representative_value = throttle(function () {
     document.getElementById("d_pga60").innerText = pga60.toFixed(1);
     var pgv60 = Math.max(...vel_d.r.slice(sampling_freq));
     document.getElementById("d_pgv60").innerText = pgv60.toFixed(1);
-    var mmi_table = [null, "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"];
-    var mmi_color = [null, ["rgb(80, 81, 83)", "rgb(194, 195, 197)",], ["rgb(157, 175, 194)", "rgb(61, 64, 89)",], ["rgb(89, 123, 171)", "rgb(0, 1, 6)",], ["rgb(69, 72, 130)", "rgb(216, 217, 235)",], ["rgb(217, 215, 98)", "rgb(67, 67, 71)",], ["rgb(224, 157, 0)", "rgb(38, 38, 38)",], ["rgb(232, 93, 19)", "rgb(0, 0, 0)",], ["rgb(194, 26, 0)", "rgb(255, 255, 255)",], ["rgb(128, 0, 21)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",],];
 
-    var pgv60_h = 0;
-    for (let i = sampling_freq; i < vel_d.x.length; i++) {
-        var ax = Math.abs(vel_d.x[i]);
-        var ay = Math.abs(vel_d.y[i]);
-        if (ax > pgv60_h) pgv60_h = ax;
-        if (ay > pgv60_h) pgv60_h = ay;
-    }
-    var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60_h) ** 0.524);
-    var mmi_index = Math.min(12, Math.max(1, Math.round(estimated_mmi)));
-
-    document.getElementById("d_mmi_val").innerText = `${mmi_table[mmi_index]} (${estimated_mmi.toFixed(1)})`;
-    document.getElementById("d_mmi").style.background = mmi_color[mmi_index][0];
-    document.getElementById("d_mmi").style.color = mmi_color[mmi_index][1];
-
+    update_mmi_card();
 
     //台湾震度計算
     var twInt = calcTWInt();
@@ -150,6 +142,25 @@ var update_representative_value = throttle(function () {
     current_int = Int;
 
 }, 300);
+
+function update_mmi_card() {
+    var mmi_table = [null, "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"];
+    var mmi_color = [null, ["rgb(80, 81, 83)", "rgb(194, 195, 197)",], ["rgb(157, 175, 194)", "rgb(61, 64, 89)",], ["rgb(89, 123, 171)", "rgb(0, 1, 6)",], ["rgb(69, 72, 130)", "rgb(216, 217, 235)",], ["rgb(217, 215, 98)", "rgb(67, 67, 71)",], ["rgb(224, 157, 0)", "rgb(38, 38, 38)",], ["rgb(232, 93, 19)", "rgb(0, 0, 0)",], ["rgb(194, 26, 0)", "rgb(255, 255, 255)",], ["rgb(128, 0, 21)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",],];
+
+    var pgv60_h = 0;
+    for (let i = sampling_freq; i < vel_d.x.length; i++) {
+        var ax = Math.abs(vel_d.x[i]);
+        var ay = Math.abs(vel_d.y[i]);
+        if (ax > pgv60_h) pgv60_h = ax;
+        if (ay > pgv60_h) pgv60_h = ay;
+    }
+    var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60_h) ** 0.524);
+    var mmi_index = Math.min(12, Math.max(1, Math.round(estimated_mmi)));
+
+    document.getElementById("d_mmi_val").innerText = `${mmi_table[mmi_index]} (${estimated_mmi.toFixed(1)})`;
+    document.getElementById("d_mmi").style.background = mmi_color[mmi_index][0];
+    document.getElementById("d_mmi").style.color = mmi_color[mmi_index][1];
+}
 
 function draw_graphs() {
     var waveform;
