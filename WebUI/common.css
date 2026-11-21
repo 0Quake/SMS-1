@@ -1,3 +1,6 @@
+/* ==========================================
+   変数・ベースリセット
+   ========================================== */
 :root {
   --bg-main: #363639;
   --bg-bar: #222225;
@@ -6,6 +9,11 @@
   --border-ui: #62626c;
   --text-sub: #CCC;
   --text-muted: #999;
+}
+
+* {
+  box-sizing: border-box;
+  accent-color: var(--text-sub);
 }
 
 body,
@@ -17,28 +25,28 @@ html {
   background: var(--bg-main);
 }
 
-body{
+body {
   overflow-y: scroll;
   /*常時スクロールバーだしとく　ガクガク防止*/
 }
 
-* {
-  box-sizing: border-box;
-  accent-color: var(--text-sub);
+h1 span {
+  display: inline-block;
+  white-space: nowrap;
 }
 
-header {
-  text-align: center;
-  margin: 0;
-  background: var(--bg-bar);
-  border-bottom: solid 1px var(--bg-hover);
-  box-shadow: 0 0 15px rgba(0, 0, 0, .3);
+h3 {
+  margin: 2em 0 0.5em 0;
 }
 
-header h1 {
-  margin: 0;
-  font-size: 18px
+:focus-visible {
+  outline: 2px solid #8ab4f8;
+  outline-offset: 2px;
 }
+
+/* ==========================================
+   ボタン
+   ========================================== */
 button {
   border-radius: 4px;
   border: solid 1px var(--border-ui);
@@ -61,58 +69,52 @@ button:active {
   box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
 }
 
-:focus-visible {
-  outline: 2px solid #8ab4f8;
-  outline-offset: 2px;
+/* ==========================================
+   ヘッダー・フッター共通
+   ========================================== */
+header {
+  text-align: center;
+  margin: 0;
+  background: var(--bg-bar);
+  border-bottom: solid 1px var(--bg-hover);
+  box-shadow: 0 0 15px rgba(0, 0, 0, .3);
 }
 
-h1 span {
-  display: inline-block;
-  white-space: nowrap;
+header h1 {
+  margin: 0;
+  font-size: 18px;
 }
 
-h3 {
-  margin: 2em 0 0.5em 0;
+footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  background: var(--bg-bar);
+  border-top: solid 1px var(--bg-hover);
+  box-shadow: 0 0 15px rgba(0, 0, 0, .3);
 }
 
-.cvs_wrap {
-  width: 100%;
-  height: 150px;
+footer main {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 600px;
+  height: 70px;
+  max-width: 100%;
 }
 
-canvas {
-  width: 100%;
-  height: 150px;
-  border: solid 1px var(--bg-hover);
-}
-
+/* ==========================================
+   波形グラフ共通
+   ========================================== */
 .wf_wrap {
   display: flex;
   background: var(--bg-dark);
   border-radius: 4px;
   padding: 3px 3px;
   margin: 8px;
-}
-
-#cvs_r_wrap {
-  height: 75px;
-  overflow: hidden;
-}
-
-#bottom-scale {
-  border-radius: 4px;
-  padding: 3px 3px;
-  margin: 8px;
-  position: sticky;
-  background: var(--bg-hover);
-  border: solid 1px var(--border-ui);
-  box-shadow: 0 0 5px rgba(0, 0, 0, .5);
-}
-
-#bottom-scale .wf_wrap {
-  margin: 0;
-  padding: 0;
-  background: none;
 }
 
 .wf_left {
@@ -146,10 +148,51 @@ canvas {
   color: var(--text-sub);
 }
 
+.cvs_wrap {
+  width: 100%;
+  height: 150px;
+}
+
+canvas {
+  width: 100%;
+  height: 150px;
+  border: solid 1px var(--bg-hover);
+}
+
+#cvs_r_wrap {
+  height: 75px;
+  overflow: hidden;
+}
+
+/* ==========================================
+   スケール・ズーム操作
+   ========================================== */
+#bottom-scale {
+  border-radius: 4px;
+  padding: 3px 3px;
+  margin: 8px;
+  position: sticky;
+  background: var(--bg-hover);
+  border: solid 1px var(--border-ui);
+  box-shadow: 0 0 5px rgba(0, 0, 0, .5);
+}
+
+#bottom-scale .wf_wrap {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
 #date_scale {
   display: flex;
   width: 100%;
   justify-content: space-between;
+}
+
+#controls {
+  font-size: 14px;
+  margin: 4px;
+  border-top: solid 1px var(--border-ui);
 }
 
 .zoom_wrap {
@@ -162,31 +205,4 @@ canvas {
 
 .zoom_wrap input[type=range] {
   width: 100%;
-}
-
-#controls {
-  font-size: 14px;
-  margin: 4px;
-  border-top: solid 1px var(--border-ui);
-}
-
-footer {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  text-align: center;
-  background: var(--bg-bar);
-  border-top: solid 1px var(--bg-hover);
-  box-shadow: 0 0 15px rgba(0, 0, 0, .3);
-}
-
-footer main {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 600px;
-  height: 70px;
-  max-width: 100%;
 }

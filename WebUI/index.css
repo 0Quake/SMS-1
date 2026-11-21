@@ -1,3 +1,6 @@
+/* ==========================================
+   レイアウト・ベース調整
+   ========================================== */
 body {
   padding-bottom: 70px;
 }
@@ -7,77 +10,6 @@ body>main {
   justify-content: center;
   padding: 0 0 70px 0;
 }
-
-label.menu_btn {
-  padding: 5px 2vw;
-  text-align: center;
-  flex-grow: 0;
-  flex-shrink: 1;
-  flex-basis: 120px;
-  min-width: 0;
-}
-
-.menu_bg {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  flex-direction: column;
-  height: 60px;
-  width: 100%;
-  color: var(--text-muted);
-  fill: var(--text-muted);
-  border-radius: 13px;
-  transition: 80ms;
-  overflow: hidden;
-}
-
-.menu_bg:has(:checked) {
-  background: #414141;
-  color: #ffffff;
-  fill: #FFF;
-}
-
-.menu_icn {
-  height: 25px;
-  width: 25px;
-  line-height: 25px;
-  font-size: 20px;
-  font-weight: bold;
-}
-
-.menu_icn svg {
-  width: 20px;
-}
-
-
-.menu_cap {
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-
-
-
-header {
-  position: sticky;
-  top: 0;
-  padding: 5px 8px;
-}
-
-#waveform_sect {
-  width: 100%;
-  padding: 0;
-}
-
-#summary_sect,
-#waveform_sect {
-  max-width: 1100px;
-}
-
-#bottom-scale {
-  bottom: 78px;
-}
-
 
 sub,
 sup {
@@ -95,12 +27,61 @@ sup {
   top: -0.7em;
 }
 
+/* ==========================================
+   ヘッダー・サマリー（震度・指標カード）
+   ========================================== */
+header {
+  position: sticky;
+  top: 0;
+  padding: 5px 8px;
+}
+
+#summary_sect,
+#waveform_sect {
+  max-width: 1100px;
+}
+
 #summary_sect {
   display: inline-flex;
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   margin: 5px 0;
+}
+
+#shindo_wrap {
+  display: inline-block;
+}
+
+#shindo {
+  display: inline-block;
+  width: 170px;
+  border-radius: 5px;
+  height: 55px;
+  line-height: 55px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  border: 1px solid rgba(0, 0, 0, .4);
+  background: rgb(191, 191, 191);
+  color: rgb(68, 68, 68);
+}
+
+#shindo * {
+  vertical-align: baseline;
+}
+
+#shindo_val {
+  display: inline-block;
+  font-size: 32px;
+  width: 32px;
+  margin: 0 7px;
+  text-align: center;
+}
+
+#d_obsint {
+  font-size: 13px;
+  font-family: ui-monospace;
 }
 
 #cards_wrap {
@@ -157,43 +138,20 @@ sup {
   color: var(--text-sub);
 }
 
-#shindo_wrap {
-  display: inline-block;
+/* ==========================================
+   波形セクション・ズーム調整
+   ========================================== */
+#waveform_sect {
+  width: 100%;
+  padding: 0;
 }
 
-#shindo {
-  display: inline-block;
-  width: 170px;
-  border-radius: 5px;
-  height: 55px;
-  line-height: 55px;
-  text-align: center;
-  font-size: 16px;
-  font-weight: 700;
-  border: 1px solid rgba(0, 0, 0, .4);
-  background: rgb(191, 191, 191);
-  color: rgb(68, 68, 68);
-}
-
-#shindo * {
-  vertical-align: baseline;
-}
-
-#shindo_val {
-  display: inline-block;
-  font-size: 32px;
-  width: 32px;
-  margin: 0 7px;
-  text-align: center;
-}
-
-#d_obsint {
-  font-size: 13px;
-  font-family: ui-monospace;
+#bottom-scale {
+  bottom: 78px;
 }
 
 .zoom_wrap label {
-  min-width: fit-content
+  min-width: fit-content;
 }
 
 #controls {
@@ -202,9 +160,12 @@ sup {
 }
 
 #controls button {
-  margin: 10px 0
+  margin: 10px 0;
 }
 
+/* ==========================================
+   調整タブ・水平器
+   ========================================== */
 #pref_wrap {
   display: none;
   padding: 4px 10px;
@@ -212,11 +173,6 @@ sup {
 
 #pref_wrap button {
   margin-right: 7px;
-}
-
-#tab_wrap input,
-#tab_wrap button {
-  display: none;
 }
 
 #calib_wrap {
@@ -265,6 +221,60 @@ sup {
   transition: 0.4s ease-out;
 }
 
+/* ==========================================
+   フッター・タブメニュー
+   ========================================== */
 footer main {
   padding: 0;
+}
+
+#tab_wrap input,
+#tab_wrap button {
+  display: none;
+}
+
+label.menu_btn {
+  padding: 5px 2vw;
+  text-align: center;
+  flex-grow: 0;
+  flex-shrink: 1;
+  flex-basis: 120px;
+  min-width: 0;
+}
+
+.menu_bg {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  height: 60px;
+  width: 100%;
+  color: var(--text-muted);
+  fill: var(--text-muted);
+  border-radius: 13px;
+  transition: 80ms;
+  overflow: hidden;
+}
+
+.menu_bg:has(:checked) {
+  background: #414141;
+  color: #ffffff;
+  fill: #FFF;
+}
+
+.menu_icn {
+  height: 25px;
+  width: 25px;
+  line-height: 25px;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.menu_icn svg {
+  width: 20px;
+}
+
+.menu_cap {
+  font-size: 12px;
+  white-space: nowrap;
 }

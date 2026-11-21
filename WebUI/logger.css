@@ -1,39 +1,20 @@
+/* ==========================================
+   レイアウト・ベース調整
+   ========================================== */
 html:has(dialog#waveform_view:modal) {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
 
-header {
-  padding: 20px;
+body>main {
+  width: 600px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 20px 0 90px 0;
 }
 
-footer main {
-  padding: 5px 12px;
-  gap: 10px;
-}
-
-footer section {
-  padding: 0;
-}
-
-#footer_s1,
-.left_block {
-  width: 42px;
-  text-align: left;
-}
-
-#footer_s2 {
-  flex-grow: 1;
-  text-align: left;
-}
-
-#status {
-  font-size: 16px;
-}
-
-#status_detail {
-  font-size: 12px;
-  color: var(--text-muted);
+section {
+  padding: 5px;
 }
 
 .inline_button {
@@ -54,8 +35,11 @@ footer section {
   background: #92a6c726;
 }
 
-section {
-  padding: 5px;
+/* ==========================================
+   ヘッダー・接続状態
+   ========================================== */
+header {
+  padding: 20px;
 }
 
 #title_container {
@@ -67,57 +51,15 @@ h1 {
   width: fit-content;
 }
 
-body>main {
-  width: 600px;
-  max-width: 100%;
-  margin: 0 auto;
-  padding: 20px 0 90px 0;
+#connection_control {
+  display: inline;
+  font-size: 14px;
+  color: var(--text-sub);
 }
 
-#shindo {
-  display: inline-block;
-  width: 40px;
-  border-radius: 5px;
-  height: 40px;
-  padding: 4px;
-  text-align: center;
-  font-weight: 700;
-  border: 1px solid rgba(0, 0, 0, .4);
-  background: rgb(191, 191, 191);
-  color: rgb(68, 68, 68);
-  font-size: 26px;
-  line-height: 32px;
-}
-
-.d_title {
-  font-family: ui-monospace, monospace;
-}
-
-.center_block {
-  flex-grow: 1;
-}
-
-.btn_menu,
-.btn_menu:hover {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: none;
-  border: none;
-  box-shadow: none;
-  width: 35px;
-  height: 35px;
-  border-radius: 50%;
-  padding: 0;
-}
-
-
-.btn_menu svg {
-  fill: var(--text-sub);
-  width: 20px;
-  height: 20px;
-}
-
+/* ==========================================
+   記録一覧
+   ========================================== */
 #items {
   display: flex;
   flex-direction: column;
@@ -146,6 +88,12 @@ body>main {
   outline: solid 2px var(--text-muted);
 }
 
+#footer_s1,
+.left_block {
+  width: 42px;
+  text-align: left;
+}
+
 .maxInt {
   display: inline-block;
   height: 35px;
@@ -158,6 +106,80 @@ body>main {
   font-weight: 700;
 }
 
+.center_block {
+  flex-grow: 1;
+}
+
+.d_title {
+  font-family: ui-monospace, monospace;
+}
+
+.btn_menu,
+.btn_menu:hover {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: none;
+  border: none;
+  box-shadow: none;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  padding: 0;
+}
+
+.btn_menu svg {
+  fill: var(--text-sub);
+  width: 20px;
+  height: 20px;
+}
+
+/* ==========================================
+   操作メニューダイアログ
+   ========================================== */
+#dialog_dataControl {
+  position-anchor: --active-trigger;
+  margin: 0;
+  inset: auto;
+  padding: 0;
+  position: fixed;
+  right: anchor(left);
+  top: anchor(top);
+  position-try-fallbacks: flip-block;
+  background: var(--bg-bar);
+  border: solid 1px var(--bg-dark);
+  font-size: 0;
+  border-radius: 5px;
+  padding: 2px;
+}
+
+#dialog_dataControl::backdrop {
+  background: none;
+}
+
+#dialog_dataControl button {
+  display: block;
+  margin: 0;
+  width: 120px;
+  height: 33px;
+  text-align: left;
+  font-size: 16px;
+  color: var(--text-sub);
+  border: none;
+  background: none;
+  box-shadow: none;
+  border-radius: 5px;
+}
+
+#dialog_dataControl button:hover,
+#dialog_dataControl button:active {
+  color: #FFF;
+  background: var(--bg-main);
+}
+
+/* ==========================================
+   波形ビューモーダル
+   ========================================== */
 dialog#waveform_view {
   position: fixed;
   margin: 0 auto;
@@ -214,6 +236,16 @@ dialog#waveform_view header button {
   line-height: normal;
 }
 
+#bottom-scale {
+  bottom: 5px;
+  text-align: center;
+}
+
+#controls {
+  padding: 4px 0;
+  text-align: left;
+}
+
 #detail {
   margin: 0 8px 8px 8px;
   font-size: 14px;
@@ -230,14 +262,45 @@ dialog#waveform_view header button {
   color: var(--text-sub);
 }
 
-#bottom-scale {
-  bottom: 5px;
-  text-align: center;
+/* ==========================================
+   フッター・録画ステータス
+   ========================================== */
+footer main {
+  padding: 5px 12px;
+  gap: 10px;
 }
 
-#controls {
-  padding: 4px 0;
+footer section {
+  padding: 0;
+}
+
+#shindo {
+  display: inline-block;
+  width: 40px;
+  border-radius: 5px;
+  height: 40px;
+  padding: 4px;
+  text-align: center;
+  font-weight: 700;
+  border: 1px solid rgba(0, 0, 0, .4);
+  background: rgb(191, 191, 191);
+  color: rgb(68, 68, 68);
+  font-size: 26px;
+  line-height: 32px;
+}
+
+#footer_s2 {
+  flex-grow: 1;
   text-align: left;
+}
+
+#status {
+  font-size: 16px;
+}
+
+#status_detail {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 #rec_btn {
@@ -277,49 +340,3 @@ dialog#waveform_view header button {
 #rec_btn.stop:hover #icon_rec {
   display: inline-block;
 }*/
-
-#dialog_dataControl {
-  position-anchor: --active-trigger;
-  margin: 0;
-  inset: auto;
-  padding: 0;
-  position: fixed;
-  right: anchor(left);
-  top: anchor(top);
-  position-try-fallbacks: flip-block;
-  background: var(--bg-bar);
-  border: solid 1px var(--bg-dark);
-  font-size: 0;
-  border-radius: 5px;
-  padding: 2px;
-}
-
-#dialog_dataControl::backdrop {
-  background: none;
-}
-
-#dialog_dataControl button {
-  display: block;
-  margin: 0;
-  width: 120px;
-  height: 33px;
-  text-align: left;
-  font-size: 16px;
-  color: var(--text-sub);
-  border: none;
-  background: none;
-  box-shadow: none;
-  border-radius: 5px;
-}
-
-#dialog_dataControl button:hover,
-#dialog_dataControl button:active {
-  color: #FFF;
-  background: var(--bg-main);
-}
-
-#connection_control {
-  display: inline;
-  font-size: 14px;
-  color: var(--text-sub);
-}
