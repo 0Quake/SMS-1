@@ -772,7 +772,7 @@ float calc_shindo(float *data_X,float *data_Y,float *data_Z){
   float shindo = log10(target_val)*2.0f+0.94f;
   shindo = float(int(round(shindo * 100.0f) / 10.0f))/10.0f;
 
-  else return shindo;
+  return shindo;
 }
 
 //フィルター係数の事前計算
