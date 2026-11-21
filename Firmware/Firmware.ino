@@ -40,6 +40,8 @@ constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操
 
 
 const int sample_num = 6000;
+const int ring_margin = 32; // 読んでいる途中にその値が更新、が無いように32samplesの余裕を持たせる
+const int buffer_num = sample_num + ring_margin;
 const int FFT_num = 8192;
 constexpr float SAMPLING_FREQUENCY = 100;
 constexpr int WAVE_SAMPLES = (int)SAMPLING_FREQUENCY * 10; // 直近10秒のサンプル数
@@ -50,7 +52,6 @@ float *Filter_const;//FFTした後の値にかけるフィルタ値用の変数(
 float *result;//ベクトル合成後の加速度を格納する変数
 
 volatile int current_index = -1;
-volatile uint32_t write_seq = 0;
 SemaphoreHandle_t i2cMutex = NULL;
 portMUX_TYPE indexMux = portMUX_INITIALIZER_UNLOCKED;
 float *x_hist0;
@@ -127,9 +128,9 @@ void setup() {
   }
 
   //↓メモリ確保
-  x_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
-  y_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
-  z_hist0 = (float*) ps_calloc( sample_num, sizeof(float) );
+  x_hist0 = (float*) ps_calloc( buffer_num, sizeof(float) );
+  y_hist0 = (float*) ps_calloc( buffer_num, sizeof(float) );
+  z_hist0 = (float*) ps_calloc( buffer_num, sizeof(float) );
 
   x_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
   y_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
@@ -575,22 +576,15 @@ void stopWiFiAP() {
 //波形の下処理（サマリー画面用）
 void prepareWaveforms(){
   int local_current_index;
-  uint32_t seq1, seq2;
 
-  do {
-    seq1 = write_seq;
+  portENTER_CRITICAL(&indexMux);
+  local_current_index = current_index;
+  portEXIT_CRITICAL(&indexMux);
 
-    portENTER_CRITICAL(&indexMux);
-    local_current_index = current_index;
-    portEXIT_CRITICAL(&indexMux);
-
-    //加速度配列を時刻歴に並び替え
-    sort_waveform(x_hist0, x_highpass, sample_num, local_current_index);
-    sort_waveform(y_hist0, y_highpass, sample_num, local_current_index);
-    sort_waveform(z_hist0, z_highpass, sample_num, local_current_index);
-
-    seq2 = write_seq;
-  } while ((seq1 & 1) || (seq1 != seq2));
+  //加速度配列を時刻歴に並び替え（余白付きリングバッファのためリトライ不要）
+  sort_waveform(x_hist0, x_highpass, sample_num, buffer_num, local_current_index);
+  sort_waveform(y_hist0, y_highpass, sample_num, buffer_num, local_current_index);
+  sort_waveform(z_hist0, z_highpass, sample_num, buffer_num, local_current_index);
 
   //直流成分除去
   DCRemoval(x_highpass, sample_num);
@@ -676,7 +670,7 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
     int count = 0;
     //前回送信位置から数え上げ、最新データまで
     while(last_i != local_current_index && count < MAX_SEND_SAMPLES){
-      last_i = (last_i + 1) % sample_num;//インクリメント＆sample_numで折り返す
+      last_i = (last_i + 1) % buffer_num;//インクリメント＆buffer_numで折り返す
       packet->data[count] = { x[last_i], y[last_i], z[last_i] };
       count++;
     }
@@ -758,12 +752,17 @@ void DCRemoval(float *vData, uint16_t samples) {
 }
 
 //加速度波形を時刻歴に
-void sort_waveform(float *arr, float *b, int length, int current_i) {
-    int len1 = length - (current_i + 1);
-    int len2 = current_i + 1;
-    
-    memcpy(b, arr + current_i + 1, len1 * sizeof(float));    
-    memcpy(b + len1, arr, len2 * sizeof(float));
+void sort_waveform(float *arr, float *b, int length, int buf_len, int current_i) {
+    if (current_i >= length - 1) {
+        memcpy(b, arr + (current_i + 1 - length), length * sizeof(float));
+    } else {
+        int len2 = current_i + 1;
+        int len1 = length - len2;
+        memcpy(b, arr + (buf_len - len1), len1 * sizeof(float));
+        if (len2 > 0) {
+            memcpy(b + len1, arr, len2 * sizeof(float));
+        }
+    }
 }
 
 
@@ -915,11 +914,7 @@ void sensorTask(void *pvParameters) {
       yRaw0 = (yRaw0 << 12) >> 12;
       zRaw0 = (zRaw0 << 12) >> 12;
 
-      int next_index;
-      portENTER_CRITICAL(&indexMux);
-      next_index = (current_index + 1) % sample_num;//インクリメント＆sample_numで折り返す
-      write_seq++; // 奇数にする（書き込み中フラグ）
-      portEXIT_CRITICAL(&indexMux);
+      int next_index = (current_index + 1) % buffer_num;//インクリメント＆buffer_numで折り返す
 
       float factor = 980.665f / 128000.0f;
       //係数は：重力加速度[gal] / 感度[LSB/g]
@@ -933,7 +928,6 @@ void sensorTask(void *pvParameters) {
 
       portENTER_CRITICAL(&indexMux);
       current_index = next_index;
-      write_seq++; // 偶数にする（書き込み完了フラグ）
       portEXIT_CRITICAL(&indexMux);
 
       //揺れ検知によるスリープ解除
