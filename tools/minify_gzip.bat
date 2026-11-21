@@ -2,13 +2,6 @@
 chcp 65001 >nul
 setlocal
 
-if "%~1"=="" (
-    node "%~dp0minify_gzip.mjs"
-    echo.
-    pause
-    exit /b 1
-)
-
 if not exist "%~dp0node_modules" (
     echo Installing dependencies...
     pushd "%~dp0"

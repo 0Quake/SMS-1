@@ -1,0 +1,170 @@
+body,
+html {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: #363639;
+}
+
+* {
+    box-sizing: border-box;
+    accent-color: #CCC;
+}
+
+header {
+    text-align: center;
+    margin: 0;
+    background: #222225;
+    border-bottom: solid 1px #3f3f42;
+    box-shadow: 0 0 15px rgba(0, 0, 0, .3);
+}
+
+header h1 {
+    margin: 0;
+    font-size: 18px
+}
+button {
+    border-radius: 4px;
+    border: solid 1px #62626c;
+    background: #363639;
+    box-shadow: 2px 1px 2px rgba(0, 0, 0, .3);
+    font-size: 15px;
+    padding: 0 .8em;
+    margin: 5px 5px 5px 0;
+    transition: 0.1s;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #3f3f42;
+}
+
+button:active {
+    background: #363639;
+    box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
+}
+
+h1 span {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+h3 {
+    margin: 2em 0 0.5em 0;
+}
+
+.cvs_wrap {
+    width: 100%;
+    height: 150px;
+}
+
+canvas {
+    width: 100%;
+    height: 150px;
+    border: solid 1px #3f3f42;
+}
+
+.wf_wrap {
+    display: flex;
+    background: #181818;
+    border-radius: 4px;
+    padding: 3px 3px;
+    margin: 8px;
+}
+
+#cvs_r_wrap {
+    height: 75px;
+    overflow: hidden;
+}
+
+#bottom-scale {
+    border-radius: 4px;
+    padding: 3px 3px;
+    margin: 8px;
+    position: sticky;
+    background: #3f3f42;
+    border: solid 1px #62626c;
+    box-shadow: 0 0 5px rgba(0, 0, 0, .5);
+}
+
+#bottom-scale .wf_wrap {
+    margin: 0;
+    padding: 0;
+    background: none;
+}
+
+.wf_left {
+    display: flex;
+    width: 40px;
+    padding: 0 2px;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.wf_left span {
+    display: inline-block;
+    writing-mode: sideways-rl;
+    text-align: center;
+    line-height: 1;
+}
+
+.graph_unit {
+    font-size: 10px;
+    color: #CCC;
+    margin: 0 2px 0 0;
+}
+
+.v_max,
+.v_min,
+.v_min_r {
+    font-size: 10px;
+    text-align: right;
+    color: #CCC;
+}
+
+#date_scale {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+}
+
+.zoom_wrap {
+    display: flex;
+}
+
+.zoom_wrap span {
+    min-width: fit-content;
+}
+
+.zoom_wrap input[type=range] {
+    width: 100%;
+}
+
+#controls {
+    font-size: 14px;
+    margin: 4px;
+    border-top: solid 1px #62626c;
+}
+
+footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    text-align: center;
+    background: #222225;
+    border-top: solid 1px #3f3f42;
+    box-shadow: 0 0 15px rgba(0, 0, 0, .3);
+}
+
+footer main {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 600px;
+    height: 70px;
+    max-width: 100%;
+}
