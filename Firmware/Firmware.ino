@@ -990,7 +990,7 @@ void setRTC(int year, int month, int day, int hour, int minute, int second) {
 void TouchTask(void *pvParameters){
   lastInteractionTime = millis();
   while (true) {
-    vTaskDelay(pdMS_TO_TICKS(sleeping ? 150 : 20));
+    vTaskDelay(pdMS_TO_TICKS(sleeping ? 200 : 20));
     if (i2cMutex == NULL || xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) != pdTRUE) {
       continue;
     }
@@ -1070,11 +1070,14 @@ uint8_t sleep(bool sleeping) {
   if (sleeping) {
     new_brightness = 0;
     M5.Display.sleep();
+    M5.Display.setBrightness(new_brightness);
+    setCpuFrequencyMhz(80);
   } else {
+    setCpuFrequencyMhz(240);
     new_brightness = current_brightness;
     M5.Display.wakeup();
+    M5.Display.setBrightness(new_brightness);
   }
-  M5.Display.setBrightness(new_brightness);
 
   return new_brightness;
 }
