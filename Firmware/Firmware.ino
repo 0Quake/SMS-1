@@ -353,8 +353,36 @@ void init_Base() {
   M5.Led.setAllColor((uint16_t)0);//既に光ってるかもしれないのでリセット
 }
 
+//I2Cバスリカバリ（SDAがLow固着している場合にSCLをトグルして解放する）
+void recoverI2C() {
+  pinMode(2, INPUT_PULLUP); // SDA解放
+  pinMode(1, INPUT_PULLUP); // SCL解放
+  delayMicroseconds(5);
+
+  // 最大16クロック送り、SDAが解放（HIGH）されたら抜ける
+  for (int i = 0; i < 16; i++) {
+    if (digitalRead(2) == HIGH) break;
+    digitalWrite(1, LOW);
+    pinMode(1, OUTPUT);
+    delayMicroseconds(5);
+    pinMode(1, INPUT_PULLUP);
+    delayMicroseconds(5);
+  }
+
+  // Stop Condition発行（SCL HIGH中にSDAをLOW -> HIGH）
+  digitalWrite(2, LOW);
+  pinMode(2, OUTPUT);
+  delayMicroseconds(5);
+  pinMode(1, INPUT_PULLUP);
+  delayMicroseconds(5);
+  pinMode(2, INPUT_PULLUP);
+  delayMicroseconds(5);
+}
+
 //ADXL355の接続初期化
 void init_ADXL() {
+  recoverI2C();
+
   pinMode(1, INPUT_PULLUP);
   pinMode(2, INPUT_PULLUP);
 
@@ -362,10 +390,18 @@ void init_ADXL() {
   Wire.setTimeOut(50);  // タイムアウト 50ms
 
   writeADXL(0x2F, 0x52); // リセット（スタンバイ）
-  delay(2);              //リセット待ち
+  delay(10);             // リセット待ち
 
-  //デバイスID確認（疎通確認）
-  if (readADXL(0x00) != 0xAD) {
+  //デバイスID確認（疎通確認・リトライあり）
+  bool ok = false;
+  for (int i = 0; i < 5; i++) {
+    if (readADXL(0x00) == 0xAD) {
+      ok = true;
+      break;
+    }
+    delay(10);
+  }
+  if (!ok) {
     die("Error: Sensor Unavailable");
   }
 
@@ -889,7 +925,7 @@ ShindoStruct convert_shindo(float shindo) {
 uint8_t readADXL(uint8_t reg) {
   Wire.beginTransmission(0x1D);
   Wire.write(reg);
-  if (Wire.endTransmission(false)) return 0;//error
+  if (Wire.endTransmission(true)) return 0;//error
   if (Wire.requestFrom(0x1D, 1) != 1) return 0;//error
   return Wire.read();
 }
