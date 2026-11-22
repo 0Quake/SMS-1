@@ -172,7 +172,7 @@ void setup() {
 
   //SDとの通信初期化
   SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
-  SD.begin(SD_SPI_CS_PIN, SPI, 25000000);
+  SD.begin(SD_SPI_CS_PIN, SPI, 16000000);
 
   calc_Filter_const();
 
