@@ -170,9 +170,15 @@ void setup() {
     1//コア1（loop()とセンサータスクのみ割り当てでジッター抑制）
   );
 
-  //SDとの通信初期化
+  //SDとの通信初期化 リトライあり
   SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
-  SD.begin(SD_SPI_CS_PIN, SPI, 25000000);
+  for (int i = 0; i < 5; i++) {
+    if (SD.begin(SD_SPI_CS_PIN, SPI, 16000000)) {
+      break;
+    }
+    SD.end();
+    delay(50);
+  }
 
   calc_Filter_const();
 
