@@ -361,11 +361,18 @@ void init_ADXL() {
   Wire.begin(2, 1);     // I2C通信端子指定(SDA, SCL)
   Wire.setTimeOut(50);  // タイムアウト 50ms
 
-  writeADXL(0x2F, 0x52); // リセット（スタンバイ）
-  delay(2);              //リセット待ち
-
-  //デバイスID確認（疎通確認）
-  if (readADXL(0x00) != 0xAD) {
+  //デバイスID確認（電源安定待ちを兼ねたリトライ：通常時は1回で通過）
+  bool ok = false;
+  for (int i = 0; i < 10; i++) {
+    writeADXL(0x2F, 0x52); // リセット（スタンバイ）
+    delay(5);              // リセット待ち
+    if (readADXL(0x00) == 0xAD) {
+      ok = true;
+      break;
+    }
+    delay(100);            // 失敗時のみ電源安定待ち（最大約1秒）
+  }
+  if (!ok) {
     die("Error: Sensor Unavailable");
   }
 
