@@ -142,8 +142,8 @@ void setup() {
     die("Error: FFT Init Failed");
   }
 
-  result = (float*) ps_calloc( FFT_num, sizeof(float) );
-  Filter_const = (float*) ps_calloc( FFT_num, sizeof(float) );
+  result = (float*) calloc( FFT_num, sizeof(float) );
+  Filter_const = (float*) calloc( FFT_num, sizeof(float) );
   if (!x_hist0 || !y_hist0 || !z_hist0 ||
       !x_highpass || !y_highpass || !z_highpass ||
       !result || !Filter_const) {
