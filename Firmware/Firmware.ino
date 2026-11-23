@@ -40,13 +40,26 @@ constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操
 
 
 const int sample_num = 6000;
-const int ring_margin = 32; // 読んでいる途中にその値が更新、が無いように32samplesの余裕を持たせる
-const int buffer_num = sample_num + ring_margin;
+const int margin = 32; // 読んでいる途中にその値が更新、が無いように32samplesの余裕を持たせる
+const int buffer_num = sample_num + margin;
 const int FFT_num = 8192;
 constexpr float SAMPLING_FREQUENCY = 100;
 constexpr int WAVE_SAMPLES = (int)SAMPLING_FREQUENCY * 10; // 直近10秒のサンプル数
 alignas(16) float fft_buf[FFT_num * 2];
 alignas(16) float fft_w[FFT_num];
+
+// 1000Hz FIFO -> 100Hz 間引き用 FIR LPF (Blackman窓, 0-30Hzフラット)
+constexpr int   FIR_TAPS     = 141;
+constexpr float FIR_FS       = 1000.0f;
+constexpr float FIR_FC       = 50.0f;
+constexpr int   RING_1K_SIZE = 256;
+constexpr int   RING_1K_MASK = RING_1K_SIZE - 1;
+float fir_coeff[FIR_TAPS];
+float ring_1k_x[RING_1K_SIZE];
+float ring_1k_y[RING_1K_SIZE];
+float ring_1k_z[RING_1K_SIZE];
+int   ring_1k_head = 0;
+bool  ring_1k_initialized = false;
 
 float *Filter_const;//FFTした後の値にかけるフィルタ値用の変数(震度計算に特有のフィルタ値)
 float *result;//ベクトル合成後の加速度を格納する変数
@@ -158,6 +171,7 @@ void setup() {
   }
 
   //センサー接続の初期化
+  init_fir_coeffs();
   init_ADXL();
 
 	xTaskCreatePinnedToCore(//センサータスク
@@ -353,13 +367,45 @@ void init_Base() {
   M5.Led.setAllColor((uint16_t)0);//既に光ってるかもしれないのでリセット
 }
 
+// 1000Hz -> 100Hz ダウンサンプリング用 FIR LPF係数（Blackman窓）
+void init_fir_coeffs() {
+  const int M = (FIR_TAPS - 1) / 2;
+  const float fc_norm = FIR_FC / FIR_FS;
+  float sum = 0.0f;
+
+  for (int k = 0; k < FIR_TAPS; k++) {
+    int n = k - M;
+    float h;
+    if (n == 0) {
+      h = 2.0f * fc_norm;
+    } else {
+      float x = 2.0f * (float)M_PI * fc_norm * (float)n;
+      h = sinf(x) / ((float)M_PI * (float)n);
+    }
+
+    float ratio = (float)k / (float)(FIR_TAPS - 1);
+    float w = 0.42f
+            - 0.50f * cosf(2.0f * (float)M_PI * ratio)
+            + 0.08f * cosf(4.0f * (float)M_PI * ratio);
+
+    fir_coeff[k] = h * w;
+    sum += fir_coeff[k];
+  }
+
+  for (int k = 0; k < FIR_TAPS; k++) {
+    fir_coeff[k] /= sum;
+  }
+}
+
 //ADXL355の接続初期化
 void init_ADXL() {
   pinMode(1, INPUT_PULLUP);
   pinMode(2, INPUT_PULLUP);
 
-  Wire.begin(2, 1);     // I2C通信端子指定(SDA, SCL)
-  Wire.setTimeOut(50);  // タイムアウト 50ms
+  Wire.setBufferSize(256); // レジスタキャッシュに貯めて読むためにI2Cバッファ拡張
+  Wire.begin(2, 1);        // I2C通信端子指定(SDA, SCL)
+  Wire.setClock(400000);   // 400kHz Fast Mode
+  Wire.setTimeOut(50);     // タイムアウト 50ms
 
   //デバイスID確認（電源安定待ちを兼ねたリトライ：通常時は1回で通過）
   bool ok = false;
@@ -376,7 +422,7 @@ void init_ADXL() {
     die("Error: Sensor Unavailable");
   }
 
-  writeADXL(0x28, 0x05); // ODR 125Hz / LPF 31.25Hz
+  writeADXL(0x28, 0x02); // ODR 1000Hz / LPF 250Hz / HPF OFF
   writeADXL(0x2C, 0x02); // ±4g レンジ
   writeADXL(0x2D, 0x00); // 測定開始
 }
@@ -909,57 +955,123 @@ void writeADXL(uint8_t reg, uint8_t val) {
   Wire.endTransmission(true);
 }
 
-//センサー読み出しタスク
+// ADXL355のレジスタから連続バイト列を読み込み
+bool readADXLBurst(uint8_t reg, byte *buf, int len) {
+  Wire.beginTransmission(0x1D);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(0x1D, len) != len) return false;
+  Wire.readBytes(buf, len);
+  return true;
+}
+
+//センサー読み出しタスク（ODR1000Hz FIFOで複数サンプル一括読出し,FIR LPF,100Hz間引き）
 void sensorTask(void *pvParameters) {
   const TickType_t xFrequency = pdMS_TO_TICKS(10);//10msのtick数を計算
   TickType_t xLastWakeTime = xTaskGetTickCount();  // 実行時刻保持
   static float z_dc = -99999.0f;//スリープ解除判定用のUD軸DC成分
 
-  byte bs5_0[9];
-  while (true) {
-    bool i2cSuccess = false;
-    Wire.beginTransmission(0x1D); // デバイスアドレスを指定して通信開始
-    Wire.write(0x08);             // 読み取りレジスタアドレス指定して書き込み
+  constexpr float factor = 980.665f / 128000.0f;
+  //係数は：重力加速度[gal] / 感度[LSB/g]
+  //±2g: 980.665f / 256000.0f
+  //±4g: 980.665f / 128000.0f
+  //±8g: 980.665f / 64000.0f
 
-    // データ受信（読み取り）
-    if (Wire.endTransmission(true) == 0 ) {// 書き込み完了、ステータス検証
-      if (Wire.requestFrom(0x1D, 9) == 9) { // 受信データリクエスト（I2Cアドレスと受信バイト数指定）、バイト数検証
-        Wire.readBytes(bs5_0, 9);
-        i2cSuccess = true;
+  constexpr int MAX_BURST_SETS = 24; // 24 * 9 = 216B (< 256B I2C buffer)
+  byte fifo_buf[MAX_BURST_SETS * 9];
+
+  while (true) {
+    uint8_t entries = readADXL(0x05) & 0x7F; // FIFO_ENTRIES (軸単位、最大96)
+    int remaining_sets = entries / 3;
+    int valid_sets = 0;
+
+    while (remaining_sets > 0) {
+      int chunk_sets = (remaining_sets > MAX_BURST_SETS) ? MAX_BURST_SETS : remaining_sets;
+      int bytes_to_read = chunk_sets * 9;
+
+      if (!readADXLBurst(0x11, fifo_buf, bytes_to_read)) break;
+
+      int byte_offset = 0;
+      while (byte_offset + 9 <= bytes_to_read) {
+        const byte *sample_ptr = &fifo_buf[byte_offset];
+        bool isEmpty = (sample_ptr[2] & 0x02) || (sample_ptr[5] & 0x02) || (sample_ptr[8] & 0x02);
+        if (isEmpty) break; // FIFOが空になったら終了
+
+        bool isX = (sample_ptr[2] & 0x01) != 0; // Bit 0: X軸マーカー
+        if (!isX) {
+          byte_offset += 3; // 先頭がX軸でなければ1軸(3B)ずつ進めて再同期
+          continue;
+        }
+        byte_offset += 9;
+
+        int32_t xRaw0 = ((int32_t)sample_ptr[0] << 12) | ((int32_t)sample_ptr[1] << 4) | ((int32_t)sample_ptr[2] >> 4);
+        int32_t yRaw0 = ((int32_t)sample_ptr[3] << 12) | ((int32_t)sample_ptr[4] << 4) | ((int32_t)sample_ptr[5] >> 4);
+        int32_t zRaw0 = ((int32_t)sample_ptr[6] << 12) | ((int32_t)sample_ptr[7] << 4) | ((int32_t)sample_ptr[8] >> 4);
+
+        xRaw0 = (xRaw0 << 12) >> 12;
+        yRaw0 = (yRaw0 << 12) >> 12;
+        zRaw0 = (zRaw0 << 12) >> 12;
+
+        float x_gal = xRaw0 * -factor;//反転取り付けのためマイナス
+        float y_gal = yRaw0 * +factor;
+        float z_gal = zRaw0 * -factor;//反転取り付けのためマイナス
+
+        if (!ring_1k_initialized) {
+          //初回はリングウィンドウを今回値で埋めて、不連続によるリンギングを防止
+          for (int i = 0; i < RING_1K_SIZE; i++) {
+            ring_1k_x[i] = x_gal;
+            ring_1k_y[i] = y_gal;
+            ring_1k_z[i] = z_gal;
+          }
+          ring_1k_head = 0;
+          ring_1k_initialized = true;
+        } else {
+          //初回以外は普通に貯める
+          ring_1k_head = (ring_1k_head + 1) & RING_1K_MASK;
+          ring_1k_x[ring_1k_head] = x_gal;
+          ring_1k_y[ring_1k_head] = y_gal;
+          ring_1k_z[ring_1k_head] = z_gal;
+        }
+        valid_sets++;
       }
+
+      // FIFO側も軸ずれを空読みして先頭をX軸に揃える
+      int align_skip_bytes = byte_offset % 9;
+      if (align_skip_bytes > 0) {
+        byte discard_buf[6];
+        readADXLBurst(0x11, discard_buf, align_skip_bytes);
+        break;
+      }
+
+      remaining_sets -= chunk_sets;
     }
 
-    if (i2cSuccess) {
-      int32_t xRaw0 = ((int32_t)bs5_0[0] << 12) | ((int32_t)bs5_0[1] << 4) | ((int32_t)bs5_0[2] >> 4);
-      int32_t yRaw0 = ((int32_t)bs5_0[3] << 12) | ((int32_t)bs5_0[4] << 4) | ((int32_t)bs5_0[5] >> 4);
-      int32_t zRaw0 = ((int32_t)bs5_0[6] << 12) | ((int32_t)bs5_0[7] << 4) | ((int32_t)bs5_0[8] >> 4);
+    if (valid_sets > 0) {
+      //FIR畳み込み
+      float fx = 0.0f, fy = 0.0f, fz = 0.0f;
+      for (int k = 0; k < FIR_TAPS; k++) {
+        int idx = (ring_1k_head - k) & RING_1K_MASK;
+        float c = fir_coeff[k];
+        fx += c * ring_1k_x[idx];
+        fy += c * ring_1k_y[idx];
+        fz += c * ring_1k_z[idx];
+      }
 
-      xRaw0 = (xRaw0 << 12) >> 12;
-      yRaw0 = (yRaw0 << 12) >> 12;
-      zRaw0 = (zRaw0 << 12) >> 12;
-
+      //100HZにダウンサンプルされた値を加速度値として採用
       int next_index = (current_index + 1) % buffer_num;//インクリメント＆buffer_numで折り返す
-
-      float factor = 980.665f / 128000.0f;
-      //係数は：重力加速度[gal] / 感度[LSB/g]
-      //±2g: 980.665f / 256000.0f
-      //±4g: 980.665f / 128000.0f
-      //±8g: 980.665f / 64000.0f
-
-      x_hist0[next_index] = xRaw0 * -factor;//反転取り付けのためマイナス
-      y_hist0[next_index] = yRaw0 * +factor;
-      z_hist0[next_index] = zRaw0 * -factor;//反転取り付けのためマイナス
+      x_hist0[next_index] = fx;
+      y_hist0[next_index] = fy;
+      z_hist0[next_index] = fz;
 
       portENTER_CRITICAL(&indexMux);
       current_index = next_index;
       portEXIT_CRITICAL(&indexMux);
 
       //揺れ検知によるスリープ解除
-      float z_gal = z_hist0[next_index];
-      if(z_dc == -99999.0f) z_dc = z_gal;//初回はDC成分を初期化
-      z_dc = z_dc * 0.98f + z_gal * 0.02f;//DC成分の更新
+      if(z_dc == -99999.0f) z_dc = fz;//初回はDC成分を初期化
+      z_dc = z_dc * 0.98f + fz * 0.02f;//DC成分の更新
 
-      if (sleeping && fabsf(z_gal - z_dc) > 10.0f) {
+      if (sleeping && fabsf(fz - z_dc) > 10.0f) {
         sleeping = false;
         lastInteractionTime = millis();
       }
