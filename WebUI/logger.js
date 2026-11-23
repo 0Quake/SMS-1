@@ -3,6 +3,7 @@ var Suspended = true;
 var acc = null;
 var acc_d = null;
 var recording = false;
+var recordStartTime = null;
 
 var waveform_to_draw;
 var groupData_to_draw;
@@ -175,16 +176,22 @@ function update_status() {
   var status = document.getElementById("status");
   btn.classList.remove("rec", "pause", "stop");
   if (recording) {
+    if (!recordStartTime) recordStartTime = Date.now();
+    var sec = Math.floor((Date.now() - recordStartTime) / 1000);
+    var mm = String(Math.floor(sec / 60)).padStart(2, "0");
+    var ss = String(sec % 60).padStart(2, "0");
     btn.classList.add("rec");
     btn.title = "記録中：クリックして停止";
     btn.setAttribute("aria-label", "記録中：クリックして停止");
-    status.innerText = "記録中";
+    status.innerText = `記録中（${mm}:${ss}）`;
   } else if (!Suspended) {
+    recordStartTime = null;
     btn.classList.add("pause");
     btn.title = "待機中：クリックして停止";
     btn.setAttribute("aria-label", "待機中：クリックして停止");
     status.innerText = "記録待機中";
   } else {
+    recordStartTime = null;
     btn.classList.add("stop");
     btn.title = "停止中：クリックして開始";
     btn.setAttribute("aria-label", "停止中：クリックして開始");
@@ -533,7 +540,7 @@ function createRecordElement(group) {
   var clone = template.content.cloneNode(true);
 
   var totalSec = Math.round(group.decoded.length / sampling_freq);
-  var lenStr = `${Math.floor(totalSec / 60)}m${String(totalSec % 60).padStart(2, '0')}s`;
+  var lenStr = `Len ${Math.floor(totalSec / 60)}m${String(totalSec % 60).padStart(2, '0')}s`;
   var stTimeStr = group.decoded.startDate.toLocaleTimeString("ja-jp");
   var edTimeStr = group.decoded.endDate.toLocaleTimeString("ja-jp");
 
