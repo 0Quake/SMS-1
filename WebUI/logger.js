@@ -86,6 +86,16 @@ function initLogger() {
   document.getElementById("di_close").addEventListener("click", function () {
     document.getElementById("waveform_view").close();
   });
+  document.getElementById("view_menu").addEventListener("click", function (e) {
+    e.stopPropagation();
+    if (groupData_to_draw) openDataControlMenu(this, groupData_to_draw);
+  });
+
+  document.getElementById("record_memo").addEventListener("change", function () {
+    if (!groupData_to_draw) return;
+    groupData_to_draw.memo = this.value;
+    saveGroupMeta(groupData_to_draw);
+  });
 
   ["dialog_dataControl", "waveform_view"].forEach(function (id) {
     const dlg = document.getElementById(id);
@@ -106,11 +116,26 @@ function initLogger() {
     });
   });
 
+  document.querySelector(".d_rename").addEventListener("click", function (e) {
+    e.stopPropagation();
+    dialog_dataControl.close();
+    if (ctrlGroup) {
+      var name = prompt("計測データの名前を入力", ctrlGroup.name || "");
+      if (name !== null) {
+        ctrlGroup.name = name;
+        if (groupData_to_draw === ctrlGroup) {
+          document.getElementById("view_ttl").innerText = `波形ビュー：${ctrlGroup.name || "名称未設定"}`;
+        }
+        saveGroupMeta(ctrlGroup);
+      }
+    }
+  });
   document.querySelector(".d_del").addEventListener("click", function (e) {
     e.stopPropagation();
     if (ctrlGroup) deleteGroup(ctrlGroup);
 
     dialog_dataControl.close();
+    document.getElementById("waveform_view").close();
   });
   document.querySelector(".d_dl").addEventListener("click", function (e) {
     e.stopPropagation();
@@ -239,9 +264,9 @@ function refreshListIfIdle() {
 //   IndexedDB 操作
 //
 
-//IndexedDB(WaveformDatabase)を開きStore1初期化後にコールバックを実行
+//IndexedDB(WaveformDatabase)を開きStore1・GroupMeta初期化後にコールバックを実行
 function openWaveformDB(onSuccess, onVersionChange, onError) {
-  const openRequest = indexedDB.open("WaveformDatabase", 2);
+  const openRequest = indexedDB.open("WaveformDatabase", 3);
   openRequest.onupgradeneeded = (e) => {
     const _db = e.target.result;
     _db.onerror = (e) => {
@@ -252,6 +277,9 @@ function openWaveformDB(onSuccess, onVersionChange, onError) {
       objectStore.transaction.oncomplete = function (_e) {
         //console.log("ObjectStore 作成完了");
       };
+    }
+    if (!_db.objectStoreNames.contains("GroupMeta")) {
+      _db.createObjectStore("GroupMeta", { keyPath: "headUid" });
     }
   };
   openRequest.onerror = (e) => {
@@ -312,34 +340,64 @@ function idb_add() {
   }
 }
 
-//IndexedDBから全記録パケットを取得し一覧を描画
+//IndexedDBから全記録パケットとメタデータを取得し一覧を描画
 function loadWindow() {
   openWaveformDB((_iDB) => {
-    const _tx = _iDB.transaction(["Store1"]);
-    const _objStore = _tx.objectStore("Store1");
-    const _reqs = _objStore.getAll();
-    _reqs.onsuccess = (_e) => {
-      if (_e.target.result !== undefined) {
-
-        const _resArr = _e.target.result;
-        if (Array.isArray(_resArr)) {
-          drawItem(_resArr);
-          return;
+    let packetsRes;
+    let metaRes;
+    const _tx = _iDB.transaction(["Store1", "GroupMeta"]);
+    _tx.objectStore("Store1").getAll().onsuccess = (_e) => {
+      packetsRes = _e.target.result;
+    };
+    _tx.objectStore("GroupMeta").getAll().onsuccess = (_e) => {
+      metaRes = _e.target.result;
+    };
+    _tx.oncomplete = () => {
+      _iDB.close();
+      if (Array.isArray(packetsRes)) {
+        const metaMap = new Map();
+        if (Array.isArray(metaRes)) {
+          metaRes.forEach(function (m) {
+            metaMap.set(m.headUid, m);
+          });
         }
+        drawItem(packetsRes, metaMap);
+        return;
       }
       console.warn("リスト取得失敗");
     };
-    _tx.oncomplete = () => _iDB.close();
   });
 }
 
-//指定グループの全パケットをIndexedDBから削除し一覧を再描画
+//指定グループの名前・メモをIndexedDB(GroupMeta)へ保存
+function saveGroupMeta(group) {
+  if (!group || group.headUid === undefined) return;
+  openWaveformDB((_iDB) => {
+    const _tx = _iDB.transaction(["GroupMeta"], "readwrite");
+    const _metaStore = _tx.objectStore("GroupMeta");
+    if (group.name || group.memo) {
+      _metaStore.put({
+        headUid: group.headUid,
+        name: group.name || "",
+        memo: group.memo || ""
+      });
+    } else {
+      _metaStore.delete(group.headUid);
+    }
+    _tx.oncomplete = () => {
+      _iDB.close();
+      refreshListIfIdle();
+    };
+  });
+}
+
+//指定グループの全パケットとメタデータをIndexedDBから削除し一覧を再描画
 function deleteGroup(group) {
   if (confirm("削除しますか？")) {
     needsReload = false;
     dialog_dataControl.close();
     openWaveformDB((_iDB) => {
-      const _tx = _iDB.transaction(["Store1"], "readwrite");
+      const _tx = _iDB.transaction(["Store1", "GroupMeta"], "readwrite");
       const _objStore = _tx.objectStore("Store1");
       group.packets.forEach(function (packet) {
         const _dbReq = _objStore.delete(packet.uid);
@@ -350,6 +408,9 @@ function deleteGroup(group) {
           console.log("削除失敗 or 削除済");
         };
       });
+      if (group.headUid !== undefined) {
+        _tx.objectStore("GroupMeta").delete(group.headUid);
+      }
       _tx.oncomplete = () => {
         _iDB.close();
         loadWindow();
@@ -393,7 +454,7 @@ function process_groups(group) {
 }
 
 //保存済みパケットを時系列ソートしprev_uidの連続性でイベント単位にグループ化
-function groupPackets(_resArr) {
+function groupPackets(_resArr, metaMap) {
   _resArr = _resArr.sort((a, b) => a.receiveDate - b.receiveDate || a.uid - b.uid);//時系列ソート
   var groups = [];
   var prevPacket = null;
@@ -413,6 +474,10 @@ function groupPackets(_resArr) {
 
 
   groups.forEach(function (group) {
+    group.headUid = group.packets[0].uid;
+    var meta = metaMap ? metaMap.get(group.headUid) : null;
+    group.name = meta ? meta.name : "";
+    group.memo = meta ? meta.memo : "";
     group.decoded = process_groups(group);
   });
 
@@ -420,8 +485,8 @@ function groupPackets(_resArr) {
 }
 
 //IndexedDBから読み込んだ記録一覧を日付見出し付きでDOM描画
-function drawItem(_resArr) {
-  var groups = groupPackets(_resArr);
+function drawItem(_resArr, metaMap) {
+  var groups = groupPackets(_resArr, metaMap);
 
   document.getElementById("items").innerHTML = "";
   if (groups.length === 0) {
@@ -449,6 +514,19 @@ function drawItem(_resArr) {
   });
 }
 
+//操作メニューダイアログをボタン位置基準で開く
+function openDataControlMenu(btn, group) {
+  // 前のボタンにアンカーが残っていれば消す（同時に1つだけアンカーを存在させる）
+  activeBtn?.style.removeProperty('anchor-name');
+
+  // 今回クリックされたボタンをアンカーにする
+  btn.style.anchorName = '--active-trigger';
+  activeBtn = btn;
+  ctrlGroup = group;
+
+  dialog_dataControl.showModal();
+}
+
 //1イベント分のリスト行DOMをテンプレートから生成しメニュー・モーダルイベントを登録
 function createRecordElement(group) {
   var template = document.getElementById('template1');
@@ -458,7 +536,8 @@ function createRecordElement(group) {
   var lenStr = `${Math.floor(totalSec / 60)}m${String(totalSec % 60).padStart(2, '0')}s`;
   var timeStr = group.decoded.startDate.toLocaleTimeString("ja-jp");
 
-  clone.querySelector(".d_title").innerText = `${timeStr} (${lenStr})`;
+  clone.querySelector(".d_title").innerText = group.name || "名称未設定";
+  clone.querySelector(".d_subtitle").innerText = `${timeStr} (${lenStr})`;
 
   var kaikyu = shindo_kaikyu(group.decoded.maxInt);
   clone.querySelector(".maxInt").innerText = kaikyu;
@@ -470,17 +549,7 @@ function createRecordElement(group) {
   menuBtn.setAttribute("aria-label", `${timeStr} の操作メニューを開く`);
   menuBtn.addEventListener("click", function (e) {
     e.stopPropagation();
-
-
-    // 前のボタンにアンカーが残っていれば消す（同時に1つだけアンカーを存在させる）
-    activeBtn?.style.removeProperty('anchor-name');
-
-    // 今回クリックされたボタンをアンカーにする
-    this.style.anchorName = '--active-trigger';
-    activeBtn = this;
-    ctrlGroup = group;
-
-    dialog_dataControl.showModal();
+    openDataControlMenu(this, group);
   });
   clone.querySelector(".record_open_btn").addEventListener("click", function () {
     openRecordView(group);
@@ -507,10 +576,11 @@ function openRecordView(group) {
   xzoomfactor = 1;
   x_scroll = 0.5;
 
-  document.getElementById("view_ttl").innerText = `波形ビュー：${group.decoded.startDate.toLocaleString("ja-jp")}`;
+  document.getElementById("view_ttl").innerText = `波形ビュー：${group.name || "名称未設定"}`;
 
   var maxIntStr = group.decoded.maxInt > -10 ? `${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})` : "? (-)";
   document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${maxIntStr}`;
+  document.getElementById("record_memo").value = group.memo || "";
 
   //グラフの縦軸範囲自動決定
   var max_amp = 0.001;

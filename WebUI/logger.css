@@ -65,13 +65,17 @@ h2{
   padding: 0 12px;
 }
 
+#items h2 {
+  font-size: 19px;
+  margin: 42px 0 6px 0;
+}
+
 .record_list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-#items>*+*,
 .record_list>*+* {
   border-top: 1px solid var(--border-ui);
 }
@@ -140,11 +144,17 @@ h2{
 }
 
 .d_title {
+  font-size: 16px;
+  margin-bottom: 3px;
+}
+.d_subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
   font-family: ui-monospace, monospace;
 }
 
 .btn_menu {
-  display: flex;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
   background: none;
@@ -242,6 +252,7 @@ dialog#waveform_view .dialog_body {
 dialog#waveform_view header {
   position: sticky;
   top: 0;
+  display: flex;
   text-align: left;
   padding: 0;
   background: var(--bg-bar);
@@ -251,15 +262,15 @@ dialog#waveform_view header {
   border-bottom: solid 1px #666;
 }
 
-dialog#waveform_view header h1 {
+dialog#waveform_view header h1#view_ttl {
   padding: 0 15px;
   display: inline;
   font-size: 18px;
   font-weight: normal;
+  flex-grow: 1;
 }
 
 dialog#waveform_view header button {
-  float: right;
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -366,11 +377,18 @@ footer .footer_inner > div {
   fill: var(--text-muted);
 }
 
-/*#rec_btn.rec:hover #icon_stop,
-#rec_btn.pause:hover #icon_stop {
-  display: inline-block;
+#record_memo {
+  width: 100%;
+  margin: 3px 0px;
+  font-size: 14px;
+  padding: 8px 5px;
+  color: rgb(204, 204, 204);
+  resize: vertical;
+  min-height: 45px;
+  max-height: 400px;
+  border: solid 1px #88888B;
+  border-radius: 4px;
 }
-
-#rec_btn.stop:hover #icon_rec {
-  display: inline-block;
-}*/
+#record_memo:focus {
+  border-color: #999;
+}
