@@ -534,10 +534,13 @@ function createRecordElement(group) {
 
   var totalSec = Math.round(group.decoded.length / sampling_freq);
   var lenStr = `${Math.floor(totalSec / 60)}m${String(totalSec % 60).padStart(2, '0')}s`;
-  var timeStr = group.decoded.startDate.toLocaleTimeString("ja-jp");
+  var stTimeStr = group.decoded.startDate.toLocaleTimeString("ja-jp");
+  var edTimeStr = group.decoded.endDate.toLocaleTimeString("ja-jp");
 
-  clone.querySelector(".d_title").innerText = group.name || "名称未設定";
-  clone.querySelector(".d_subtitle").innerText = `${timeStr} (${lenStr})`;
+  var name = group.name || "名称未設定";
+
+  clone.querySelector(".d_title").innerText = name;
+  clone.querySelector(".d_subtitle").innerText = `${stTimeStr}～${edTimeStr} (${lenStr})`;
 
   var kaikyu = shindo_kaikyu(group.decoded.maxInt);
   clone.querySelector(".maxInt").innerText = kaikyu;
@@ -546,7 +549,7 @@ function createRecordElement(group) {
   clone.querySelector(".maxInt").style.color = c.color;
 
   var menuBtn = clone.querySelector(".btn_menu");
-  menuBtn.setAttribute("aria-label", `${timeStr} の操作メニューを開く`);
+  menuBtn.setAttribute("aria-label", 'この記録の操作メニューを開く');
   menuBtn.addEventListener("click", function (e) {
     e.stopPropagation();
     openDataControlMenu(this, group);

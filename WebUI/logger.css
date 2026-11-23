@@ -270,6 +270,10 @@ dialog#waveform_view header h1#view_ttl {
   flex-grow: 1;
 }
 
+#title_btn_wrap {
+  display: flex;
+}
+
 dialog#waveform_view header button {
   width: 30px;
   height: 30px;
