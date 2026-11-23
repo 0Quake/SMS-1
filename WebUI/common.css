@@ -158,7 +158,7 @@ footer .footer_inner {
 }
 
 .wf_left span {
-  display: inline-block;
+  display: block;
   writing-mode: vertical-rl;
   text-orientation: sideways;
   text-align: center;

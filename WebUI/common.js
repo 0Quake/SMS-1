@@ -107,8 +107,8 @@ function initCommon() {
       const { width, height } = entry.contentRect;
       if (width > 0 && height > 0) {
         var pixratio = window.devicePixelRatio || 1;
-        entry.target.width = width * pixratio * 2;
-        entry.target.height = height * pixratio * 2;
+        entry.target.width = Math.round(width * pixratio);
+        entry.target.height = Math.round(height * pixratio);
         resized = true;
       }
     });
@@ -315,7 +315,7 @@ function draw_waveform(xyz_acc, canvas, ctx) {
 
   drawScale(canvas, ctx, xyz_acc.length);
 
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2;
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#FFF";
   ctx.beginPath();
@@ -372,7 +372,7 @@ function drawScale(canvas, ctx, len = sample_num) {
 
 //時間軸（縦線）のグリッド描画（表示幅に応じて間隔を自動調整）
 function drawTimeGrid(canvas, ctx, len) {
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1;
 
   var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
   var end_index = Math.round(len * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
@@ -396,11 +396,10 @@ function drawTimeGrid(canvas, ctx, len) {
   }
 
   for (let i = start_index; i < end_index + 1; i++) {
+    ctx.lineWidth = 1;
     if (i % (10 * sampling_freq) == 0 || (freq < 1 && i % (1 * sampling_freq) == 0)) {
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#3f3f42";
+      ctx.strokeStyle = "#4f4f53";
     } else {
-      ctx.lineWidth = 2;
       ctx.strokeStyle = "#363639";
     }
 
@@ -419,9 +418,10 @@ function drawTimeGrid(canvas, ctx, len) {
 function drawAmplitudeGrid(canvas, ctx) {
   //縦軸目盛
   var line_count = GetMaxDigit(vertical_max);
-  ctx.lineWidth = 2;
+  if (line_count === 1) line_count = 5;//最大桁1のときは特例5分割
+  ctx.lineWidth = 1;
   ctx.strokeStyle = "#363639";
-  var freq = line_count > 4 ? 2 : 1;//10本以上なら一個とばしに
+  var freq = line_count > 6 ? 2 : 1;//10本以上なら一個とばしに
   for (let i = 0; i <= line_count; i += freq) {
     var y = (canvas.height * 0.5) + (i / line_count / 2) * canvas.height;
     ctx.beginPath();
