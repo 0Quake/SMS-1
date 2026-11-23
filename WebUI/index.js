@@ -121,9 +121,11 @@ function update_level_meter() {
 //震度・PGA・PGV・MMI・CWA震度などサマリーカードの代表値を更新（300ms間引き）
 var update_representative_value = throttle(function () {
   if (!acc_d || !vel_d || !vel_d.r) return;
-  //各種代表値
+  //JMA震度計算
   var Int = calc_shindo();
   document.getElementById("d_obsint").innerText = `(${Number.isFinite(Int) ? Int.toFixed(1) : "-.-"})`;
+
+  //物理指標計算
   var acc10 = acc_d.r.slice(-sampling_freq * 10);
   var pga10 = acc10.length ? Math.max(...acc10) : 0;
   document.getElementById("d_pga10").innerText = pga10.toFixed(1);
@@ -145,11 +147,25 @@ var update_representative_value = throttle(function () {
   document.getElementById("d_twInt").style.background = shindoColor[twInt].background;
   document.getElementById("d_twInt").style.color = shindoColor[twInt].color;
 
-  //JMA震度計算
+  //JMA震度階級計算
   var kaikyu = shindo_kaikyu(Int);
   document.getElementById("shindo_val").innerText = kaikyu;
   document.getElementById("shindo").style.background = shindoColor[kaikyu].background;
   document.getElementById("shindo").style.color = shindoColor[kaikyu].color;
+
+
+  //SI値計算
+  document.getElementById("d_si").innerText = calcSI(acc_d.x, acc_d.y).toFixed(2);
+
+  //長周期地震動階級計算
+  var lpgm = calclpgm(acc_d.x, acc_d.y);
+  var lpgmC = lpgmColor[String(lpgm)];
+
+  document.getElementById("d_lpgm_val").innerText = lpgm.toFixed(0);
+  document.getElementById("d_lpgm").style.background = lpgmC.background;
+  document.getElementById("d_lpgm").style.color = lpgmC.color;
+
+
 
   current_int = Int;
 
@@ -393,4 +409,113 @@ function hpf_3rd_butterworth(data, fc, fs) {
 //自作気象庁近似フィルタ：https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
 function jma_lowcut(freq) {
   return (freq ** 3.03 * 137) / Math.sqrt(1 + (freq ** 3.03 * 137) ** 2) * (1 / (Math.sqrt(1 + (freq ** 2.265 * 10 ** -4.82) ** 2))) ** (1 / 0.002);
+}
+
+//SI値を算出
+function calcSI(aX, aY) {
+  var delta = 0.05;//十分に小さい値ならいいはず
+  var sumSvX = 0;
+  var sumSvY = 0;
+  var damping_constant = 0.20;
+  for (let period = 0.1; period <= 2.5 + 1e-9; period += delta) {
+    const [, svX] = nigam_jennings(period, aX, (1 / sampling_freq), damping_constant);
+    const [, svY] = nigam_jennings(period, aY, (1 / sampling_freq), damping_constant);
+    sumSvX += svX;
+    sumSvY += svY;
+  }
+  const siX = sumSvX / (2.4 / delta + 1);//(積分区間÷delta + 1)で割る
+  const siY = sumSvY / (2.4 / delta + 1);
+  return Math.max(siX, siY);//X,Yの大きいほう
+}
+
+//Sva（絶対速度応答時刻歴）を算出
+function calcSva(a, v, period, damping_constant) {
+  const dt = 1 / sampling_freq;
+  const vRel = nigam_jennings(period, a, dt, damping_constant)[3];
+  const sva_arr = new Array(vRel.length);
+
+  for (let n = 0; n < vRel.length; n++) {
+    sva_arr[n] = vRel[n] + v[n];
+  }
+  return sva_arr;
+}
+
+//長周期地震動階級を算出（0.05Hz HPF適用、先頭1秒を除外）
+function calclpgm(aX, aY) {
+  aX = hpf_3rd_butterworth(aX, 0.05, sampling_freq);//長周期を切らないようにHPFは結構下のほうに
+  aY = hpf_3rd_butterworth(aY, 0.05, sampling_freq);
+  const vX = acc2vel(aX, true);
+  const vY = acc2vel(aY, true);
+
+  let maxSva = 0;
+  const damping_constant = 0.05;
+  for (let period = 1.6; period <= 7.8 + 1e-9; period += 0.2) {
+    const svaX = calcSva(aX, vX, period, damping_constant);
+    const svaY = calcSva(aY, vY, period, damping_constant);
+    const offset = 1 * sampling_freq;//積分の端の特性のため1秒読み飛ばし
+    for (let n = offset; n < svaX.length; n++) {
+      const sva = Math.sqrt(svaX[n] ** 2 + svaY[n] ** 2);
+      if (sva > maxSva) maxSva = sva;
+    }
+  }
+
+  if (maxSva < 5) return 0;
+  else if (maxSva < 15) return 1;
+  else if (maxSva < 50) return 2;
+  else if (maxSva < 100) return 3;
+  else return 4;
+}
+
+
+// Nigam・Jennings法による応答計算
+// 参考: https://resp-blog.kke.co.jp/2020/04/06/program_tips_python_spectrum/
+function nigam_jennings(period, acc0, dt, h) {
+  const w = 2.0 * Math.PI / period;
+  const w_dt = w * dt;
+  const dw = Math.sqrt(1.0 - h ** 2.0) * w;
+  const dw_dt = dw * dt;
+  const c = Math.cos(dw_dt);
+  const s = Math.sin(dw_dt);
+  const e = Math.E ** (-1.0 * h * w_dt);
+  const c0 = h / Math.sqrt(1.0 - h ** 2.0);
+  const c1 = c - c0 * s;
+  const c2 = (2.0 * h ** 2.0 - 1.0) / (w ** 2.0 * dt);
+  const c3 = s / dw;
+  const c4 = (2.0 * h) / (w ** 3.0 * dt);
+  const c5 = dw * s + h * w * c;
+  const c6 = 1.0 / (w ** 2.0 * dt);
+  const c7 = 1.0 / (w ** 2.0);
+
+  const a11 = e * (c0 * s + c);
+  const a12 = e * s / dw;
+  const a21 = -1.0 * w * e * s / Math.sqrt(1.0 - h ** 2.0);
+  const a22 = e * c1;
+  const b11 = e * ((c2 + h / w) * c3 + (c4 + c7) * c) - c4;
+  const b12 = -1.0 * e * (c2 * c3 + c4 * c) - c7 + c4;
+  const b21 = e * ((c2 + h / w) * c1 - (c4 + c7) * c5) + c6;
+  const b22 = -1.0 * e * (c2 * c1 - c4 * c5) - c6;
+
+  let dis = 0.0;
+  let vel = 0.0;
+
+  let dis_max = 0.0;
+  let vel_max = 0.0;
+  let acc_max = 0.0;
+  const vel_list = new Array(acc0.length).fill(0);
+
+  for (let n = 0; n < acc0.length - 1; n++) {
+    const d = a11 * dis + a12 * vel + b11 * acc0[n] + b12 * acc0[n + 1];
+    const v = a21 * dis + a22 * vel + b21 * acc0[n] + b22 * acc0[n + 1];
+    const a = -2.0 * h * w * v - (w ** 2.0) * d;
+
+    if (Math.abs(dis_max) < Math.abs(d)) dis_max = Math.abs(d);
+    if (Math.abs(vel_max) < Math.abs(v)) vel_max = Math.abs(v);
+    if (Math.abs(acc_max) < Math.abs(a)) acc_max = Math.abs(a);
+    vel_list[n + 1] = v;
+
+    dis = d;
+    vel = v;
+  }
+
+  return [dis_max, vel_max, acc_max, vel_list];
 }

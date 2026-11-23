@@ -124,10 +124,13 @@ header {
   display: inline-block;
   vertical-align: baseline;
 }
+#c_label_lpgm{
+  font-size: 0.85em;
+}
 
 .c_val {
   font-family: ui-monospace;
-  min-width: 46px;
+  padding-left: 10px;
   text-align: right;
   flex-grow: 1;
   padding-right: 3px;

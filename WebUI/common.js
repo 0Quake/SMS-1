@@ -17,6 +17,14 @@ var shindoColor = {
   7: { background: "rgb(165, 0, 194)", color: "rgb(255, 255, 255)", },
 };
 
+var lpgmColor = {
+  "0": shindoColor["0"],
+  "1": shindoColor["3"],
+  "2": shindoColor["5-"],
+  "3": shindoColor["6-"],
+  "4": shindoColor["7"],
+}
+
 var socket;
 var reconnect_timer;
 var manual_disconnect = false;
