@@ -210,7 +210,7 @@ function draw_graphs() {
 
   var dt = (end_index - start_index) / sampling_freq;
   document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp");
-  document.getElementById("date_range").innerText = `Δt=${dt < 10 ? Number(dt.toFixed(2)) : Math.round(dt)}s`;
+  document.getElementById("date_range").innerText = `Δt=${dt < 10 ? dt.toFixed(2) : dt.toFixed(1)}s`;
   document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP");
 
   //グラフの縦軸範囲自動決定

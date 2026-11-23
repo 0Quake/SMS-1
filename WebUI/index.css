@@ -240,11 +240,11 @@ footer .footer_inner {
 }
 
 .menu_btn {
-  padding: 5px 2vw;
+  padding: 5px 2.5px;
   text-align: center;
   flex-grow: 0;
   flex-shrink: 1;
-  flex-basis: 120px;
+  flex-basis: 90px;
   min-width: 0;
   cursor: pointer;
 }
