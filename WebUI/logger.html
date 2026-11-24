@@ -131,9 +131,11 @@
                 </div>
             </div>
             <div id="footer_s2">
-                <div id="status" role="status" aria-live="polite">記録停止中</div>
+                <div id="status" role="status" aria-live="polite">
+                    <span id="status_main">記録停止中</span><span id="status_buffer"></span>
+                </div>
                 <div id="status_detail">
-                    震度<span id="d_obsint">-.-</span> / 閾値<span id="d_threshold">99</span>
+                    震度<span id="status_shindo">-.-</span> / 閾値<span id="status_threshold">99</span>
                     <button type="button" id="change_threshold" class="inline_button" aria-label="記録開始震度の閾値を変更">変更</button>
                 </div>
             </div>

@@ -6,6 +6,7 @@ var recording = false;
 var manualRecording = false;
 var autoRecordBlocked = false;
 var recordStartTime = null;
+var postTriggerEndTime = null;
 
 var waveform_to_draw;
 var groupData_to_draw;
@@ -191,7 +192,7 @@ function update_record_threshold(val) {
 
   record_threshold = Number(Number(val).toFixed(1));
   localStorage.setItem('logger_threshold_shindo', record_threshold.toFixed(1));
-  document.getElementById("d_threshold").innerText = record_threshold.toFixed(1);
+  document.getElementById("status_threshold").innerText = record_threshold.toFixed(1);
   return true;
 }
 
@@ -200,6 +201,7 @@ function stopRecording(blockAuto) {
   var wasRecording = recording;
   recording = false;
   manualRecording = false;
+  postTriggerEndTime = null;
   autoRecordBlocked = Boolean(blockAuto);
   update_status();
   if (wasRecording && pendingIdbWrites === 0) refreshListIfIdle();
@@ -219,8 +221,11 @@ function update_status() {
   var recBtn = document.getElementById("rec_btn");
   var powerBtn = document.getElementById("power_btn");
   var status = document.getElementById("status");
+  var statusTextEl = document.getElementById("status_main");
+  var bufferNotificationEl = document.getElementById("status_buffer");
   var recLabel;
   var statusText;
+  var bufferText = "";
   var powerLabel = Suspended ? "ロガーOFF" : "ロガーON";
   var isActiveRec = !Suspended && wsConnected && recording;
 
@@ -241,6 +246,10 @@ function update_status() {
     var ss = String(sec % 60).padStart(2, "0");
     recLabel = manualRecording ? "記録中：クリックで停止" : "記録中：クリックで次回検知まで停止";
     statusText = `記録中（${mm}:${ss}）`;
+    if (!manualRecording && postTriggerEndTime) {
+      var rem = Math.max(0, Math.ceil((postTriggerEndTime - Date.now()) / 1000));
+      bufferText = `バッファ記録中：${String(rem).padStart(2, "0")}s`;
+    }
   } else {
     recLabel = "待機中：クリックで手動記録を開始";
     statusText = "自動記録待機中";
@@ -248,7 +257,8 @@ function update_status() {
 
   if (!isActiveRec) recordStartTime = null;
   status.setAttribute("aria-live", isActiveRec ? "off" : "polite");
-  if (status.innerText !== statusText) status.innerText = statusText;
+  if (statusTextEl && statusTextEl.innerText !== statusText) statusTextEl.innerText = statusText;
+  if (bufferNotificationEl && bufferNotificationEl.innerText !== bufferText) bufferNotificationEl.innerText = bufferText;
   if (recLabel) {
     recBtn.title = recLabel;
     recBtn.setAttribute("aria-label", recLabel);
@@ -289,10 +299,10 @@ function update_view() {
   }
 }
 
-//現在の計測震度を算出し閾値超過かつ待機解除中ならIndexedDBへ記録（300ms間引き）
+//現在の計測震度を算出し閾値超過かつ待機解除中ならIndexedDBへ記録（200ms間引き）
 var update_representative_value = throttle(function () {
   var Int = calc_shindo();
-  document.getElementById("d_obsint").innerText = (Int || Int == 0) ? Int.toFixed(1) : "-";
+  document.getElementById("status_shindo").innerText = (Int || Int == 0) ? Int.toFixed(1) : "-";
 
   //JMA震度計算
   var kaikyu = shindo_kaikyu(Int);
@@ -312,15 +322,31 @@ var update_representative_value = throttle(function () {
 
   var prevRecording = recording;
   var aboveThreshold = Int >= record_threshold;
-  if (!aboveThreshold) autoRecordBlocked = false;
-  recording = !Suspended && wsConnected && (manualRecording || (aboveThreshold && !autoRecordBlocked));
+  if (!aboveThreshold) {
+    autoRecordBlocked = false;
+  }
+
+  var now = Date.now();
+  if (aboveThreshold) {
+    postTriggerEndTime = null;
+  } else if (recording && !manualRecording && !postTriggerEndTime) {
+    postTriggerEndTime = now + 60000;
+  }
+
+  var postTriggerActive = Boolean(postTriggerEndTime && now < postTriggerEndTime);
+  if (postTriggerEndTime && now >= postTriggerEndTime) {
+    postTriggerEndTime = null;
+  }
+
+  var autoRecordActive = (aboveThreshold || postTriggerActive) && !autoRecordBlocked;
+  recording = !Suspended && wsConnected && (manualRecording || autoRecordActive);
   update_status();
   if (recording) {
     idb_add();
   } else if (prevRecording && pendingIdbWrites === 0) {
     refreshListIfIdle();
   }
-}, 300);
+}, 200);
 
 //ダイアログが開いていなければ一覧を再読込、開いていれば閉じた後に再読込を予約
 function refreshListIfIdle() {

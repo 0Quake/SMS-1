@@ -342,6 +342,12 @@ footer .footer_inner > div {
   font-size: 16px;
 }
 
+#status_buffer {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 #status_detail {
   font-size: 12px;
   color: var(--text-muted);
