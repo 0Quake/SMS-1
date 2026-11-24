@@ -31,6 +31,14 @@ body {
   /*常時スクロールバーだしとく　ガクガク防止*/
 }
 
+header h1,
+.wf_left,
+.menu_btn,
+button,
+#controls {
+  user-select: none;
+}
+
 h1 span {
   display: inline-block;
   white-space: nowrap;
@@ -99,11 +107,11 @@ button {
   }
 }
 
-button:hover:not(:disabled) {
+button:hover:where(:not(:disabled)) {
   background: var(--bg-hover);
 }
 
-button:active:not(:disabled) {
+button:active:where(:not(:disabled)) {
   background: var(--bg-main);
   box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
 }
@@ -197,6 +205,11 @@ canvas {
   height: 150px;
   border: solid 1px var(--bg-hover);
   touch-action: pan-y;
+  cursor: grab;
+}
+body.grabbing,
+body.grabbing * {
+  cursor: grabbing !important;
 }
 
 #cvs_r_wrap {
@@ -230,13 +243,17 @@ canvas {
 }
 
 #controls {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 4px;
   font-size: 14px;
   margin: 4px;
   border-top: solid 1px var(--border-ui);
 }
 
 .zoom_wrap {
-  display: flex;
+  display: contents;
 }
 
 .zoom_wrap label,
@@ -246,6 +263,7 @@ canvas {
 
 .zoom_wrap input[type=range] {
   width: 100%;
+  min-width: 0;
 }
 
 

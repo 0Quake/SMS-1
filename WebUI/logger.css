@@ -80,44 +80,41 @@ h2{
 }
 
 .record_item {
-  display: flex;
+  display: grid;
   align-items: center;
-  transition: background 0.1s;
+  isolation: isolate;
+}
+
+.record_open_btn,
+.right_block {
+  grid-area: 1 / 1;
 }
 
 .record_open_btn {
   display: flex;
-  flex-grow: 1;
   align-items: center;
   gap: 10px;
-  padding: 10px 10px 10px 0;
+  padding: 10px 44px 10px 0;
   margin: 0;
   background: none;
   border: none;
   box-shadow: none;
+  border-radius: 0;
   text-align: left;
   color: inherit;
   font: inherit;
   cursor: pointer;
+  transition: background 0.1s;
+  user-select: unset;
 }
 
-.record_open_btn:hover,
-.record_open_btn:active {
-  background: none;
-}
-
-.record_open_btn:focus-visible {
-  outline: none;
-}
-
-.record_item:hover,
-.record_item:has(.record_open_btn:is(:active, :focus-visible)) {
+.record_open_btn:is(:hover, :active, :focus-visible) {
   background: var(--bg-hover);
 }
 
-.record_item:has(.record_open_btn:focus-visible) {
-  outline: 2px solid #8ab4f8;
-  outline-offset: 2px;
+.right_block {
+  justify-self: end;
+  z-index: 1;
 }
 
 #footer_s1,
@@ -163,6 +160,7 @@ h2{
   width: 35px;
   height: 35px;
   border-radius: 50%;
+  margin: 0;
   padding: 0;
   border: solid 0 transparent;
 }
@@ -285,6 +283,7 @@ dialog#waveform_view header button {
 }
 
 #controls {
+  grid-template-columns: auto 1fr;
   padding: 4px 0;
   text-align: left;
 }

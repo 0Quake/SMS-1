@@ -153,17 +153,6 @@ header {
   bottom: 78px;
 }
 
-.zoom_wrap label,
-.zoom_spacer {
-  min-width: fit-content;
-}
-
-.zoom_spacer {
-  visibility: hidden;
-  user-select: none;
-  padding-left: 19px;
-}
-
 #controls {
   padding-top: 4px;
   text-align: center;

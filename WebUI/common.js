@@ -113,20 +113,20 @@ function initCommon() {
   document.getElementById("set-v-zoom").addEventListener("change", setVzoom);
   document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
   document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
+  document.getElementById("set-h-zoom").addEventListener("dblclick", resetHzoom);
 
   document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       drag_startX = e.clientX;
       origin_scroll = x_scroll;
+      document.body.classList.add("grabbing");
     });
+    el.addEventListener("dblclick", resetHzoom);
   });
-  window.addEventListener('pointerup', (e) => {
-    drag_startX = null;
-  });
-  window.addEventListener('pointercancel', (e) => {
-    drag_startX = null;
-  });
+  window.addEventListener('pointerup', endCanvasDrag);
+  window.addEventListener('pointercancel', endCanvasDrag);
+  window.addEventListener('blur', endCanvasDrag);
   window.addEventListener('pointermove', pointermove);
 
   const resizeObserver = new ResizeObserver(entries => {
@@ -527,11 +527,25 @@ function setHzoom() {
   draw_graphs();
 }
 
+//横軸ズームとスクロール位置を初期状態へリセット
+function resetHzoom() {
+  document.getElementById("set-h-zoom").value = 0;
+  xzoomfactor = 1;
+  x_scroll = 0.5;
+  draw_graphs();
+}
+
+//キャンバスドラッグ状態の終了処理
+function endCanvasDrag() {
+  drag_startX = null;
+  document.body.classList.remove("grabbing");
+}
+
 //横ズーム中のキャンバスドラッグによる時間スクロール処理
 function pointermove(e) {
   if (drag_startX !== null && xzoomfactor !== 1) {
     if (e.pointerType === "mouse" && e.buttons === 0) {
-      drag_startX = null;
+      endCanvasDrag();
       return;
     }
     var el = document.querySelector(".cvs_wrap canvas");
