@@ -108,7 +108,7 @@ function initLogger() {
   });
 
   document.getElementById("record_memo").addEventListener("input", function () {
-    document.getElementById("memo_status").innerText = "編集中";
+    document.getElementById("memo_status").textContent = "編集中";
   });
 
   document.getElementById("record_memo").addEventListener("change", function () {
@@ -116,32 +116,34 @@ function initLogger() {
     var targetGroup = groupData_to_draw;
     var savedValue = this.value;
     targetGroup.memo = savedValue;
-    document.getElementById("memo_status").innerText = "保存中";
+    document.getElementById("memo_status").textContent = "保存中";
     saveGroupMeta(targetGroup, function () {
       if (groupData_to_draw === targetGroup && document.getElementById("record_memo").value === savedValue) {
-        document.getElementById("memo_status").innerText = "保存済";
+        document.getElementById("memo_status").textContent = "保存済";
       }
     });
   });
 
-  ["dialog_dataControl", "waveform_view"].forEach(function (id) {
-    const dlg = document.getElementById(id);
-    let pressedOutside = false;
-    const isOutside = (e) => {
-      const r = dlg.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    dlg.addEventListener("pointerdown", function (e) {
-      pressedOutside = isOutside(e);
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    ["dialog_dataControl", "waveform_view"].forEach(function (id) {
+      const dlg = document.getElementById(id);
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener("pointerdown", function (e) {
+        pressedOutside = isOutside(e);
+      });
+      dlg.addEventListener("pointerup", function (e) {
+        if (pressedOutside && isOutside(e)) {
+          e.stopPropagation();
+          this.close();
+        }
+        pressedOutside = false;
+      });
     });
-    dlg.addEventListener("click", function (e) {
-      if (pressedOutside && isOutside(e)) {
-        e.stopPropagation();
-        this.close();
-      }
-      pressedOutside = false;
-    });
-  });
+  }
 
   document.querySelector(".d_rename").addEventListener("click", function (e) {
     e.stopPropagation();
@@ -151,7 +153,7 @@ function initLogger() {
       if (name !== null) {
         ctrlGroup.name = name;
         if (groupData_to_draw === ctrlGroup) {
-          document.getElementById("view_ttl").innerText = `波形ビュー：${ctrlGroup.name || "名称未設定"}`;
+          document.getElementById("view_ttl").textContent = `波形ビュー：${ctrlGroup.name || "名称未設定"}`;
         }
         saveGroupMeta(ctrlGroup);
       }
@@ -192,7 +194,7 @@ function update_record_threshold(val) {
 
   record_threshold = Number(Number(val).toFixed(1));
   localStorage.setItem('logger_threshold_shindo', record_threshold.toFixed(1));
-  document.getElementById("status_threshold").innerText = record_threshold.toFixed(1);
+  document.getElementById("status_threshold").textContent = record_threshold.toFixed(1);
   return true;
 }
 
@@ -257,8 +259,8 @@ function update_status() {
 
   if (!isActiveRec) recordStartTime = null;
   status.setAttribute("aria-live", isActiveRec ? "off" : "polite");
-  if (statusTextEl && statusTextEl.innerText !== statusText) statusTextEl.innerText = statusText;
-  if (bufferNotificationEl && bufferNotificationEl.innerText !== bufferText) bufferNotificationEl.innerText = bufferText;
+  if (statusTextEl && statusTextEl.textContent !== statusText) statusTextEl.textContent = statusText;
+  if (bufferNotificationEl && bufferNotificationEl.textContent !== bufferText) bufferNotificationEl.textContent = bufferText;
   if (recLabel) {
     recBtn.title = recLabel;
     recBtn.setAttribute("aria-label", recLabel);
@@ -302,12 +304,12 @@ function update_view() {
 //現在の計測震度を算出し閾値超過かつ待機解除中ならIndexedDBへ記録（200ms間引き）
 var update_representative_value = throttle(function () {
   var Int = calc_shindo();
-  document.getElementById("status_shindo").innerText = (Int || Int == 0) ? Int.toFixed(1) : "-";
+  document.getElementById("status_shindo").textContent = (Int || Int == 0) ? Int.toFixed(1) : "-";
 
   //JMA震度計算
   var kaikyu = shindo_kaikyu(Int);
   var shindoEl = document.getElementById("shindo");
-  document.getElementById("shindo_val").innerText = kaikyu;
+  document.getElementById("shindo_val").textContent = kaikyu;
   shindoEl.setAttribute("aria-label", `現在の震度 ${shindoLabel[kaikyu] || kaikyu}`);
   shindoEl.style.background = shindoColor[kaikyu].background;
   shindoEl.style.color = shindoColor[kaikyu].color;
@@ -318,7 +320,7 @@ var update_representative_value = throttle(function () {
       p.int = current_int;
     }
   });
-  if (packBuff.length > 0) packBuff.at(-1).int = current_int;
+  if (packBuff.length > 0) packBuff[packBuff.length - 1].int = current_int;
 
   var prevRecording = recording;
   var aboveThreshold = Int >= record_threshold;
@@ -545,9 +547,9 @@ function process_groups(group) {
   });
 
   groupData.length = groupData.x.length;
-  var firstPkt = group.packets.at(0).decoded;
+  var firstPkt = group.packets[0].decoded;
   groupData.startDate = new Date(Number(firstPkt.reportDate) - (firstPkt.length / sampling_freq) * 1000);
-  groupData.endDate = group.packets.at(-1).decoded.reportDate;
+  groupData.endDate = group.packets[group.packets.length - 1].decoded.reportDate;
 
   return groupData;
 }
@@ -587,9 +589,9 @@ function groupPackets(_resArr, metaMap) {
 function drawItem(_resArr, metaMap) {
   var groups = groupPackets(_resArr, metaMap);
 
-  document.getElementById("items").innerHTML = "";
+  document.getElementById("items").replaceChildren();
   if (groups.length === 0) {
-    document.getElementById("items").innerText = "データがありません。";
+    document.getElementById("items").textContent = "データがありません。";
     return;
   }
   var prevDate = "";
@@ -599,7 +601,7 @@ function drawItem(_resArr, metaMap) {
     var dateStr = group.decoded.startDate.toLocaleDateString("ja-jp");
     if (prevDate != dateStr) {
       var h2 = document.createElement("h2");
-      h2.innerText = `${dateStr} のデータ`;
+      h2.textContent = `${dateStr} のデータ`;
       document.getElementById('items').appendChild(h2);
 
       currentList = document.createElement("ul");
@@ -639,12 +641,12 @@ function createRecordElement(group) {
 
   var name = group.name || "名称未設定";
 
-  clone.querySelector(".d_title").innerText = name;
-  clone.querySelector(".d_subtitle").innerText = `${stTimeStr}～${edTimeStr} (${lenStr})`;
+  clone.querySelector(".d_title").textContent = name;
+  clone.querySelector(".d_subtitle").textContent = `${stTimeStr}～${edTimeStr} (${lenStr})`;
 
   var kaikyu = shindo_kaikyu(group.decoded.maxInt);
   var maxIntEl = clone.querySelector(".maxInt");
-  maxIntEl.innerText = kaikyu;
+  maxIntEl.textContent = kaikyu;
   maxIntEl.setAttribute("aria-label", shindoLabel[kaikyu] || String(kaikyu));
   var c = shindoColor[kaikyu];
   maxIntEl.style.background = c.background;
@@ -681,12 +683,12 @@ function openRecordView(group) {
   xzoomfactor = 1;
   x_scroll = 0.5;
 
-  document.getElementById("view_ttl").innerText = `波形ビュー：${group.name || "名称未設定"}`;
+  document.getElementById("view_ttl").textContent = `波形ビュー：${group.name || "名称未設定"}`;
 
   var maxIntStr = group.decoded.maxInt > -10 ? `${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})` : "? (-)";
   document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${maxIntStr}`;
   document.getElementById("record_memo").value = group.memo || "";
-  document.getElementById("memo_status").innerText = "";
+  document.getElementById("memo_status").textContent = "";
 
   //グラフの縦軸範囲自動決定
   var max_amp = 0.001;
@@ -717,9 +719,9 @@ function draw_graphs() {
   var end_date = data_end_date - ((data_end_date - data_start_date) * ((view_sample_num - end_index) / view_sample_num));
 
   var dt = (end_index - start_index) / sampling_freq;
-  document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp");
-  document.getElementById("date_range").innerText = `Δt=${dt < 10 ? Number(dt.toFixed(2)) : Math.round(dt)}s`;
-  document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP");
+  document.getElementById("date_start").textContent = new Date(start_date).toLocaleTimeString("ja-jp");
+  document.getElementById("date_range").textContent = `Δt=${dt < 10 ? Number(dt.toFixed(2)) : Math.round(dt)}s`;
+  document.getElementById("date_end").textContent = new Date(end_date).toLocaleTimeString("ja-JP");
 
   draw_waveform(waveform.x, canvas_x, ctx_x);
   draw_waveform(waveform.y, canvas_y, ctx_y);
@@ -755,7 +757,7 @@ function create_csv(g) {
   try {
     var stDate = g.decoded.startDate;
     var endDate = g.decoded.endDate;
-    var sid = decode_packet(g.packets.at(0).body).sid;
+    var sid = decode_packet(g.packets[0].body).sid;
     var maxInt = g.decoded.maxInt > -10 ? g.decoded.maxInt : "-";
 
     var name = (g.name || "").trim() || "名称未設定";

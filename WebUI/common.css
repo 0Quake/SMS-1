@@ -2,18 +2,19 @@
    変数・ベースリセット
    ========================================== */
 :root {
+  color-scheme: dark;
+  accent-color: var(--text-sub);
   --bg-main: #363639;
   --bg-bar: #222225;
   --bg-hover: #3f3f42;
   --bg-dark: #181818;
   --border-ui: #62626c;
   --text-sub: #CCC;
-  --text-muted: #999;
+  --text-muted: #b3b3b3;
 }
 
-* {
+:where(*, *::before, *::after) {
   box-sizing: border-box;
-  accent-color: var(--text-sub);
 }
 
 body,
@@ -85,18 +86,24 @@ button {
   background: var(--bg-main);
   box-shadow: 2px 1px 2px rgba(0, 0, 0, .3);
   font-size: 15px;
-  padding: 0 .8em;
+  padding: 2px .8em;
   margin: 5px 5px 5px 0;
   transition: 0.1s;
   line-height: 1.5;
   cursor: pointer;
 }
 
-button:hover {
+@media (pointer: coarse) {
+  button {
+    padding: 6px .9em;
+  }
+}
+
+button:hover:not(:disabled) {
   background: var(--bg-hover);
 }
 
-button:active {
+button:active:not(:disabled) {
   background: var(--bg-main);
   box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
 }

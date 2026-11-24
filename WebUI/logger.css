@@ -159,7 +159,6 @@ h2{
   justify-content: center;
   align-items: center;
   background: none;
-  border: none;
   box-shadow: none;
   width: 35px;
   height: 35px;
@@ -389,7 +388,8 @@ footer .footer_inner > div {
 }
 
 #rec_btn:disabled {
-  display: none;
+  opacity: 0.35;
+  cursor: default;
 }
 
 #power_btn {
@@ -425,6 +425,7 @@ footer .footer_inner > div {
   margin: 0px;
   font-size: 14px;
   padding: 8px 5px;
+  background: var(--bg-main);
   color: rgb(204, 204, 204);
   resize: vertical;
   min-height: 45px;

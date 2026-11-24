@@ -86,7 +86,7 @@ function initCommon() {
     if (last_repDate) var dt = last_repDate;
     else if (last_recDate) var dt = last_recDate;
     else return;
-    document.getElementById("d_latency").innerText = ((new Date() - dt) / 1000).toFixed(1) + "秒";
+    document.getElementById("d_latency").textContent = ((new Date() - dt) / 1000).toFixed(1) + "秒";
   }, 100);
 
   document.getElementById("connect").addEventListener("click", function () {
@@ -231,8 +231,8 @@ function handleData(data) {
   last_recDate = new Date();
   last_seq = sequence;
 
-  if (packBuff.length > 0 && packBuff.at(-1).uid) {
-    var prev_uid = packBuff.at(-1).uid;
+  if (packBuff.length > 0 && packBuff[packBuff.length - 1].uid) {
+    var prev_uid = packBuff[packBuff.length - 1].uid;
   } else {
     var prev_uid = null;
   }
@@ -322,8 +322,8 @@ function decode_packet(packet) {
 //WebSocket接続状態表示の更新
 function connection_status(str) {
   var el = document.getElementById("connection_status");
-  if (el.innerText === str) return;
-  el.innerText = str;
+  if (el.textContent === str) return;
+  el.textContent = str;
   wsConnected = (str === "接続済" || str === "受信中");
   if (typeof onConnectionChange === "function") onConnectionChange(wsConnected);
   const wsDialog = document.getElementById("ws_dialog");
@@ -348,7 +348,7 @@ function connection_status(str) {
 //センサー最終記録表示の更新（該当要素があるページのみ）
 function sensor_status(status) {
   var el = document.getElementById("sensor_status");
-  if (el) el.innerText = status;
+  if (el) el.textContent = status;
 }
 
 //
@@ -498,8 +498,8 @@ function set_vertical_max(val, syncSlider = true) {
   }
 
   var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
-  document.querySelectorAll(".v_max").forEach(function (el) { el.innerText = "+" + vm_str; });
-  document.querySelectorAll(".v_min").forEach(function (el) { el.innerText = "-" + vm_str; });
+  document.querySelectorAll(".v_max").forEach(function (el) { el.textContent = "+" + vm_str; });
+  document.querySelectorAll(".v_min").forEach(function (el) { el.textContent = "-" + vm_str; });
 }
 
 //縦軸ズームスライダー変更時のハンドラ

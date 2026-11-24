@@ -114,7 +114,7 @@ function update_level_meter() {
     }
     document.getElementById("bubble").style.left = Math.max(-1, Math.min(1, xx / gauge_max)) * 50 + 50 + "%";
     document.getElementById("bubble").style.top = Math.max(-1, Math.min(1, yy / gauge_max)) * 50 + 50 + "%";
-    document.getElementById("show_katamuki").innerText = rr.toFixed(2);
+    document.getElementById("show_katamuki").textContent = rr.toFixed(2);
   }
 }
 
@@ -123,27 +123,27 @@ var update_representative_value = throttle(function () {
   if (!acc_d || !vel_d || !vel_d.r) return;
   //JMA震度計算
   var Int = calc_shindo();
-  document.getElementById("d_obsint").innerText = `(${Number.isFinite(Int) ? Int.toFixed(1) : "-.-"})`;
+  document.getElementById("d_obsint").textContent = `(${Number.isFinite(Int) ? Int.toFixed(1) : "-.-"})`;
 
   //物理指標計算
   var acc10 = acc_d.r.slice(-sampling_freq * 10);
   var pga10 = acc10.length ? Math.max(...acc10) : 0;
-  document.getElementById("d_pga10").innerText = pga10.toFixed(1);
+  document.getElementById("d_pga10").textContent = pga10.toFixed(1);
   var vel10 = vel_d.r.slice(sampling_freq).slice(-sampling_freq * 10);
   var pgv10 = vel10.length ? Math.max(...vel10) : 0;
-  document.getElementById("d_pgv10").innerText = pgv10.toFixed(1);
+  document.getElementById("d_pgv10").textContent = pgv10.toFixed(1);
 
   var pga60 = acc_d.r.length ? Math.max(...acc_d.r) : 0;
-  document.getElementById("d_pga60").innerText = pga60.toFixed(1);
+  document.getElementById("d_pga60").textContent = pga60.toFixed(1);
   var vel60 = vel_d.r.slice(sampling_freq);
   var pgv60 = vel60.length ? Math.max(...vel60) : 0;
-  document.getElementById("d_pgv60").innerText = pgv60.toFixed(1);
+  document.getElementById("d_pgv60").textContent = pgv60.toFixed(1);
 
   update_mmi_card();
 
   //台湾震度計算
   var twInt = calcTWInt();
-  document.getElementById("d_twInt_val").innerText = twInt;
+  document.getElementById("d_twInt_val").textContent = twInt;
   document.getElementById("d_twInt").style.background = shindoColor[twInt].background;
   document.getElementById("d_twInt").style.color = shindoColor[twInt].color;
 
@@ -151,20 +151,20 @@ var update_representative_value = throttle(function () {
   var kaikyu = shindo_kaikyu(Int);
   var shindoEl = document.getElementById("shindo");
   var obsStr = Number.isFinite(Int) ? `（計測震度 ${Int.toFixed(1)}）` : "";
-  document.getElementById("shindo_val").innerText = kaikyu;
+  document.getElementById("shindo_val").textContent = kaikyu;
   shindoEl.setAttribute("aria-label", `現在の震度 ${shindoLabel[kaikyu] || kaikyu}${obsStr}`);
   shindoEl.style.background = shindoColor[kaikyu].background;
   shindoEl.style.color = shindoColor[kaikyu].color;
 
 
   //SI値計算
-  document.getElementById("d_si").innerText = calcSI(acc_d.x, acc_d.y).toFixed(2);
+  document.getElementById("d_si").textContent = calcSI(acc_d.x, acc_d.y).toFixed(2);
 
   //長周期地震動階級計算
   var lpgm = calclpgm(acc_d.x, acc_d.y);
   var lpgmC = lpgmColor[String(lpgm)];
 
-  document.getElementById("d_lpgm_val").innerText = lpgm.toFixed(0);
+  document.getElementById("d_lpgm_val").textContent = lpgm.toFixed(0);
   document.getElementById("d_lpgm").style.background = lpgmC.background;
   document.getElementById("d_lpgm").style.color = lpgmC.color;
 
@@ -191,7 +191,7 @@ function update_mmi_card() {
     }
   }
   if (!Number.isFinite(pgv60_h) || pgv60_h <= 0) {
-    document.getElementById("d_mmi_val").innerText = "-";
+    document.getElementById("d_mmi_val").textContent = "-";
     document.getElementById("d_mmi").style.background = "";
     document.getElementById("d_mmi").style.color = "";
     return;
@@ -199,7 +199,7 @@ function update_mmi_card() {
   var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60_h) ** 0.524);
   var mmi_index = Math.min(12, Math.max(1, Math.round(estimated_mmi)));
 
-  document.getElementById("d_mmi_val").innerText = `${mmi_table[mmi_index]} (${estimated_mmi.toFixed(1)})`;
+  document.getElementById("d_mmi_val").textContent = `${mmi_table[mmi_index]} (${estimated_mmi.toFixed(1)})`;
   document.getElementById("d_mmi").style.background = mmi_color[mmi_index][0];
   document.getElementById("d_mmi").style.color = mmi_color[mmi_index][1];
 }
@@ -228,9 +228,9 @@ function draw_graphs() {
   var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num));
 
   var dt = (end_index - start_index) / sampling_freq;
-  document.getElementById("date_start").innerText = new Date(start_date).toLocaleTimeString("ja-jp");
-  document.getElementById("date_range").innerText = `Δt=${dt < 10 ? dt.toFixed(2) : dt.toFixed(1)}s`;
-  document.getElementById("date_end").innerText = new Date(end_date).toLocaleTimeString("ja-JP");
+  document.getElementById("date_start").textContent = new Date(start_date).toLocaleTimeString("ja-jp");
+  document.getElementById("date_range").textContent = `Δt=${dt < 10 ? dt.toFixed(2) : dt.toFixed(1)}s`;
+  document.getElementById("date_end").textContent = new Date(end_date).toLocaleTimeString("ja-JP");
 
   //グラフの縦軸範囲自動決定
   if (document.getElementById("auto-v-max").checked) {
@@ -253,7 +253,7 @@ function draw_graphs() {
     } else {
       var unit = "";
     }
-    el.innerText = unit;
+    el.textContent = unit;
   });
 
   draw_waveform(waveform.x, canvas_x, ctx_x);

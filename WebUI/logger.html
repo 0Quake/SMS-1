@@ -50,15 +50,15 @@
                 </span>
             </li>
         </template>
-        <dialog id="dialog_dataControl" aria-label="データ操作メニュー">
-            <div class="dialog_menu" role="menu">
-                <button type="button" class="d_rename" role="menuitem">名前を変更</button>
-                <button type="button" class="d_dl" role="menuitem">保存</button>
-                <button type="button" class="d_del" role="menuitem">削除</button>
+        <dialog id="dialog_dataControl" closedby="any" aria-label="データ操作メニュー">
+            <div class="dialog_menu">
+                <button type="button" class="d_rename">名前を変更</button>
+                <button type="button" class="d_dl">保存</button>
+                <button type="button" class="d_del">削除</button>
             </div>
         </dialog>
 
-        <dialog id="waveform_view" aria-labelledby="view_ttl">
+        <dialog id="waveform_view" closedby="any" aria-labelledby="view_ttl">
             <header>
                 <h1 id="view_ttl"></h1>
                 <div id="title_btn_wrap">
@@ -73,29 +73,29 @@
 
             <div class="dialog_body">
                 <div id="graph_wrap" role="region" aria-label="波形グラフ（視覚表示）">
-                    <div class="wf_wrap" aria-hidden="true">
-                        <div class="wf_left">
+                    <div class="wf_wrap">
+                        <div class="wf_left" aria-hidden="true">
                             <div class="v_max"></div><span>NS<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
                         <div class="cvs_wrap"><canvas height="200" id="waveform_y" width="400" role="img" aria-label="NS方向 波形グラフ"></canvas></div>
                     </div>
-                    <div class="wf_wrap" aria-hidden="true">
-                        <div class="wf_left">
+                    <div class="wf_wrap">
+                        <div class="wf_left" aria-hidden="true">
                             <div class="v_max"></div><span>EW<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
                         <div class="cvs_wrap"><canvas height="200" id="waveform_x" width="400" role="img" aria-label="EW方向 波形グラフ"></canvas></div>
                     </div>
-                    <div class="wf_wrap" aria-hidden="true">
-                        <div class="wf_left">
+                    <div class="wf_wrap">
+                        <div class="wf_left" aria-hidden="true">
                             <div class="v_max"></div><span>UD<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
                         <div class="cvs_wrap"><canvas height="200" id="waveform_z" width="400" role="img" aria-label="UD方向 波形グラフ"></canvas></div>
                     </div>
-                    <div class="wf_wrap" id="wf_r_wrap" aria-hidden="true">
-                        <div class="wf_left">
+                    <div class="wf_wrap" id="wf_r_wrap">
+                        <div class="wf_left" aria-hidden="true">
                             <div class="v_max"></div><span>合成<span class="graph_unit">[gal]</span></span>
                             <div class="v_min_r">0</div>
                         </div>
