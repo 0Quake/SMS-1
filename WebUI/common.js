@@ -47,6 +47,8 @@ var socket;
 var reconnect_timer;
 var manual_disconnect = false;
 var wsConnected = false;
+var windowLoaded = false;
+var initialDataReady = false;
 var packBuff = [];
 const packetCache = new WeakMap();
 var last_repDate = null;
@@ -74,10 +76,38 @@ const ctx_r = canvas_r.getContext("2d");
 //   初期化・イベント登録
 //
 
+//スプラッシュ画面を削除
+function hideSplash() {
+  document.getElementById("splash")?.remove();
+  for (const el of document.body.children) el.inert = false;
+}
+
+function updateLoadingStatus(str) {
+  const el = document.getElementById("splash_status");
+  if (el) el.textContent = str;
+}
+
 //共通イベント登録・遅延計測タイマー・Canvas リサイズ監視の初期化
 function initCommon() {
+  if (document.getElementById("splash")) {
+    for (const el of document.body.children) {
+      if (el.id !== "splash" && el.tagName !== "SCRIPT") el.inert = true;
+    }
+  }
+
   window.addEventListener("load", function () {
+    windowLoaded = true;
     wsConnect();
+    if (initialDataReady) {
+      hideSplash();
+    } else {
+      setTimeout(function () {
+        if (document.getElementById("splash")) {
+          hideSplash();
+          connection_status("エラー");
+        }
+      }, 2000);
+    }
   });
 
   setInterval(function () {
@@ -164,6 +194,7 @@ function wsConnect() {
     prevSocket.close();
   }
   connection_status("接続中");
+  updateLoadingStatus("地震計に接続中");
 
   ws.addEventListener("open", (event) => {
     if (ws !== socket) return;
@@ -171,6 +202,9 @@ function wsConnect() {
     last_seq = null;
     last_recDate = null;
     connection_status("接続済");
+    updateLoadingStatus("地震計との接続が確立");
+    const splashProgress = document.getElementById("splash_progress");
+    if (splashProgress && !initialDataReady) splashProgress.value = 0.2;
   });
   ws.addEventListener("close", (event) => {
     if (ws !== socket) return;
@@ -261,7 +295,19 @@ function handleData(data) {
 
   sensor_status(`最終記録 ${last_repDate.toLocaleTimeString("ja-JP")} (データ長:${length})`);
 
-  if (!is_history) update_view();
+  const splashProgress = document.getElementById("splash_progress");
+  if (splashProgress && !initialDataReady) {
+    updateLoadingStatus(`波形を受信中 ${String(Math.round(Math.min(sum_length / sample_num, 1) * 100)).padStart(3, '0')}%`);
+    splashProgress.value = is_history ? 0.2 + 0.8 * Math.min(sum_length / sample_num, 1) : 1;
+  }
+
+  if (!is_history) {
+    update_view();
+    if (!initialDataReady) {
+      initialDataReady = true;
+      if (windowLoaded) hideSplash();
+    }
+  }
 }
 
 //キャッシュ済みデコード結果を取得（未登録時はデコードしてWeakMapへ保存）

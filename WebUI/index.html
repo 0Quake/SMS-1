@@ -11,6 +11,11 @@
 </head>
 
 <body>
+    <div id="splash" role="dialog" aria-modal="true" aria-labelledby="splash_title" aria-describedby="splash_status">
+        <div id="splash_title">SMS-1地震計 リアルタイムデータ</div>
+        <progress id="splash_progress" value="0" max="1" aria-label="読み込み進捗"></progress>
+        <div id="splash_status" aria-live="polite">UIをロード中</div>
+    </div>
     <a href="#main_content" class="skip-link visually-hidden">メインコンテンツへ移動</a>
     <a href="#tab_wrap" class="skip-link visually-hidden">表示切替へ移動</a>
     <header>

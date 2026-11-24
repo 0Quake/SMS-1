@@ -298,6 +298,34 @@ body.grabbing * {
   z-index: 1000;
 }
 
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-main);
+  overscroll-behavior: contain;
+}
+#splash_title{
+  font-size: 20px;
+  margin-bottom: 20px;
+  font-weight: bold;
+}
+
+#splash progress {
+  width: 160px;
+  height: 12px;
+  accent-color: #FFF;
+}
+
+#splash_status {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 @media screen and (max-width:400px) {
   body {
     zoom: 0.8;

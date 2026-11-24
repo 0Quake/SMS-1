@@ -86,7 +86,7 @@ struct AccData {
     float z;
 };
 
-#define MAX_SEND_SAMPLES 500
+#define MAX_SEND_SAMPLES 200
 #define WS_FLAG_HISTORY  0x01
 struct WSPacket {
     uint8_t sensorId;    // 0 or 1
