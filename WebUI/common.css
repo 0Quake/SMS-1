@@ -315,10 +315,32 @@ body.grabbing * {
   font-weight: bold;
 }
 
-#splash progress {
+progress {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
   width: 160px;
   height: 12px;
-  accent-color: #FFF;
+  border: 1px solid #666;
+  border-radius: 6px;
+  background-color: transparent;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+progress::-webkit-progress-bar {
+  background-color: transparent;
+}
+
+progress::-webkit-progress-value {
+  background-color: #FFF;
+  border-radius: 6px;
+  transition: width 0.2s ease;
+}
+
+progress::-moz-progress-bar {
+  background-color: #FFF;
+  border-radius: 6px;
 }
 
 #splash_status {

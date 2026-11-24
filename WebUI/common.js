@@ -67,10 +67,10 @@ const canvas_x = document.getElementById("waveform_x");
 const canvas_y = document.getElementById("waveform_y");
 const canvas_z = document.getElementById("waveform_z");
 const canvas_r = document.getElementById("waveform_res");
-const ctx_x = canvas_x.getContext("2d");
-const ctx_y = canvas_y.getContext("2d");
-const ctx_z = canvas_z.getContext("2d");
-const ctx_r = canvas_r.getContext("2d");
+const ctx_x = canvas_x.getContext("2d", { willReadFrequently: true });
+const ctx_y = canvas_y.getContext("2d", { willReadFrequently: true });
+const ctx_z = canvas_z.getContext("2d", { willReadFrequently: true });
+const ctx_r = canvas_r.getContext("2d", { willReadFrequently: true });
 
 //
 //   初期化・イベント登録
