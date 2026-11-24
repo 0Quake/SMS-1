@@ -169,6 +169,9 @@ function wsConnect() {
 
   ws.addEventListener("open", (event) => {
     if (ws !== socket) return;
+    packBuff = [];
+    last_seq = null;
+    last_recDate = null;
     connection_status("接続済");
   });
   ws.addEventListener("close", (event) => {
@@ -215,11 +218,12 @@ function handleData(data) {
   last_repDate = decoded_p.reportDate;
 
   var sequence = decoded_p.sequence;
+  var is_history = (decoded_p.flags & 0x01) !== 0;
 
   //データ数を計算
   const length = decoded_p.length;
 
-  if (sequence != (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
+  if (!is_history && sequence != (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
     //データ欠損の際はデータクリア
     packBuff = [];
   }
@@ -285,6 +289,7 @@ function decode_packet(packet) {
   }
 
   var sequence = view.getUint8(8);
+  var flags = view.getUint8(9);
 
   //float32arrayに（先頭12バイト（センサー識別用とデータ長用）をスキップ）
   const floatArray = new Float32Array(packet, 12);
@@ -306,6 +311,7 @@ function decode_packet(packet) {
     sid: sid,
     reportDate: reportDate,
     sequence: sequence,
+    flags: flags,
     length: length,
     x: x,
     y: y,

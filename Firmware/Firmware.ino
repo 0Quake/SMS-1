@@ -65,6 +65,7 @@ float *Filter_const;//FFTした後の値にかけるフィルタ値用の変数(
 float *result;//ベクトル合成後の加速度を格納する変数
 
 volatile int current_index = -1;
+volatile int32_t pending_client_id = -1;
 SemaphoreHandle_t i2cMutex = NULL;
 SemaphoreHandle_t wsMutex = NULL;
 portMUX_TYPE indexMux = portMUX_INITIALIZER_UNLOCKED;
@@ -85,12 +86,14 @@ struct AccData {
     float z;
 };
 
-#define MAX_SEND_SAMPLES 200
+#define MAX_SEND_SAMPLES 500
+#define WS_FLAG_HISTORY  0x01
 struct WSPacket {
     uint8_t sensorId;    // 0 or 1
     uint8_t dt[7]; //西暦上2桁、下2桁、月～秒
     uint8_t sequence; //循環する通し番号
-    uint8_t pad[3]; //余白
+    uint8_t flags; //ビットフラグ（0x01: 接続時履歴一括送信）
+    uint8_t pad[2]; //余白
     AccData data[MAX_SEND_SAMPLES];
 };
 
@@ -440,6 +443,9 @@ void init_svr() {
       client->close(1008, "Too many clients");
       return;
     }
+
+    //接続直後に過去60秒分の履歴送信を予約
+    pending_client_id = (int32_t)client->id();
   });
 
   //WebSocket受信イベント
@@ -724,10 +730,29 @@ void switch_axis() {
 //   ネットワーク
 //
 
+//WebSocketパケットのヘッダ作成
+void make_ws_header(WSPacket* packet, uint8_t sensorId, uint8_t sequence, uint8_t flags) {
+    static m5::rtc_datetime_t rt = {};
+    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+      rt = M5.Rtc.getDateTime();
+      xSemaphoreGive(i2cMutex);
+    }
+    packet->sensorId = sensorId;
+    packet->dt[0] = (uint8_t)(rt.date.year / 100);//西暦上2桁
+    packet->dt[1] = (uint8_t)(rt.date.year % 100);//西暦下2桁
+    packet->dt[2] = rt.date.month;
+    packet->dt[3] = rt.date.date;
+    packet->dt[4] = rt.time.hours;
+    packet->dt[5] = rt.time.minutes;
+    packet->dt[6] = rt.time.seconds;
+    packet->sequence = sequence;
+    packet->flags = flags;
+    packet->pad[0] = 0;
+    packet->pad[1] = 0;
+}
+
 //WebSocketパケットの送信
 void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i, WSPacket* packet, uint8_t &sequence, int local_current_index) {
-    packet->sensorId = sensorId;
-
     //クライアントが居ない・WiFi無効時はマーカーだけ更新して終了
     if (!wifi_enabled || ws.count() == 0) {
       last_i = local_current_index;
@@ -745,26 +770,33 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
     if (count == 0) return;
 
     sequence++;
-
-    //発報時刻を含める
-    static m5::rtc_datetime_t rt = {};
-    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-      rt = M5.Rtc.getDateTime(); 
-      xSemaphoreGive(i2cMutex);
-    }
-    packet->dt[0] = (uint8_t)(rt.date.year / 100);//西暦上2桁
-    packet->dt[1] = (uint8_t)(rt.date.year % 100);//西暦下2桁
-    packet->dt[2] = rt.date.month;
-    packet->dt[3] = rt.date.date;
-    packet->dt[4] = rt.time.hours;
-    packet->dt[5] = rt.time.minutes;
-    packet->dt[6] = rt.time.seconds;
-
-    packet->sequence = sequence;
+    make_ws_header(packet, sensorId, sequence, 0);
 
     //送信バイト数計算、バイナリ送信
     size_t packetSize = 12 + (count * sizeof(AccData));
     ws.binaryAll((uint8_t*)packet, packetSize);
+}
+
+//新規接続クライアントへ過去60秒分の履歴を分割一括送信（sequenceはインクリメントしない）
+void send_ws_history(uint32_t client_id, uint8_t sensorId, float* x, float* y, float* z, int last_i, uint8_t sequence, int local_current_index) {
+    if (last_i < 0) return;
+
+    static WSPacket packet;
+    make_ws_header(&packet, sensorId, sequence, WS_FLAG_HISTORY);
+
+    int gap = (local_current_index - last_i + buffer_num) % buffer_num;
+    int remaining = min(sample_num, buffer_num - gap);
+    int idx = (last_i - remaining + 1 + buffer_num) % buffer_num;
+
+    while (remaining > 0) {
+      int count = min(remaining, MAX_SEND_SAMPLES);
+      for (int i = 0; i < count; i++) {
+        packet.data[i] = { x[idx], y[idx], z[idx] };
+        idx = (idx + 1) % buffer_num;
+      }
+      ws.binary(client_id, (uint8_t*)&packet, 12 + (count * sizeof(AccData)));
+      remaining -= count;
+    }
 }
 
 //WebSocket送信タスク
@@ -782,7 +814,14 @@ void wsTask(void *pvParameters){
     local_current_index = current_index;
     portEXIT_CRITICAL(&indexMux);
 
+    int32_t target_client_id = pending_client_id;
+    pending_client_id = -1;
+
     if (wsMutex != NULL && xSemaphoreTake(wsMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+      //先に過去60秒分の履歴を新規クライアントへ送信（last_index0以前を送ることで次の通常パケットと連続させる）
+      if (target_client_id >= 0) {
+        send_ws_history((uint32_t)target_client_id, 0, x_hist0, y_hist0, z_hist0, last_index0, sequence_Sensor0, local_current_index);
+      }
       send_ws_packet(0, x_hist0, y_hist0, z_hist0, last_index0, &Packet_Sensor0, sequence_Sensor0, local_current_index); 
       xSemaphoreGive(wsMutex);
     }
