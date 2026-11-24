@@ -48,6 +48,7 @@ var reconnect_timer;
 var manual_disconnect = false;
 var wsConnected = false;
 var packBuff = [];
+const packetCache = new WeakMap();
 var last_repDate = null;
 var last_recDate = null;
 var last_seq = null;
@@ -246,6 +247,7 @@ function handleData(data) {
     length: length,
     int: current_int
   };
+  packetCache.set(pkt, decoded_p);
   packBuff.push(pkt);
 
   var newBuff = [];
@@ -264,6 +266,16 @@ function handleData(data) {
 
   update_view();
   pkt.int = current_int;
+}
+
+//キャッシュ済みデコード結果を取得（未登録時はデコードしてWeakMapへ保存）
+function getDecodedPacket(pkt) {
+  if (!pkt) return null;
+  var cached = packetCache.get(pkt);
+  if (cached) return cached;
+  var decoded = decode_packet(pkt.body);
+  if (decoded) packetCache.set(pkt, decoded);
+  return decoded;
 }
 
 //バイナリパケット（先頭12Bヘッダ＋3軸Float32波形）をデコード

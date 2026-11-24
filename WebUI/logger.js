@@ -278,7 +278,7 @@ function update_view() {
   if (packBuff.length > 0) {
     acc = { x: [], y: [], z: [] };
     packBuff.forEach(function (packet) {
-      var data = decode_packet(packet.body);
+      var data = getDecodedPacket(packet);
       if (!data) return;
       acc.x.push(...data.x);
       acc.y.push(...data.y);
