@@ -49,6 +49,22 @@ h3 {
   margin: 2em 0 0.5em 0;
 }
 
+dialog{
+  display: none;
+}
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog[open] {
+  display: block;
+}
+
 .visually-hidden {
   position: absolute !important;
   clip-path: inset(50%) !important;
@@ -266,19 +282,6 @@ body.grabbing * {
   min-width: 0;
 }
 
-
-dialog:modal {
-  overscroll-behavior: contain;
-}
-
-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-dialog:not([open]) {
-  display: none;
-}
 
 #ws_dialog[open] {
   position: fixed;

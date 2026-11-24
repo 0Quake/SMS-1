@@ -12,7 +12,6 @@ var waveform_to_draw;
 var groupData_to_draw;
 var view_sample_num = 0;//波形描画時用のダミー（ロガーのsample_numと分離）
 
-let activeBtn = null;
 let ctrlGroup = null; // 保存・削除ダイアログの対象グループ
 let needsReload = false;
 let pendingIdbWrites = 0;
@@ -320,7 +319,7 @@ var update_representative_value = throttle(function () {
       p.int = current_int;
     }
   });
-  if (packBuff.length > 0) packBuff[packBuff.length - 1].int = current_int;
+  if (packBuff.length > 0) packBuff.at(-1).int = current_int;
 
   var prevRecording = recording;
   var aboveThreshold = Int >= record_threshold;
@@ -549,7 +548,7 @@ function process_groups(group) {
   groupData.length = groupData.x.length;
   var firstPkt = group.packets[0].decoded;
   groupData.startDate = new Date(Number(firstPkt.reportDate) - (firstPkt.length / sampling_freq) * 1000);
-  groupData.endDate = group.packets[group.packets.length - 1].decoded.reportDate;
+  groupData.endDate = group.packets.at(-1).decoded.reportDate;
 
   return groupData;
 }
@@ -564,7 +563,7 @@ function groupPackets(_resArr, metaMap) {
     if (!packet.decoded) return;
 
     if (packet.prev_uid && prevPacket && packet.prev_uid == prevPacket.uid) {
-      groups[groups.length - 1].packets.push(packet);
+      groups.at(-1).packets.push(packet);
     } else {
       groups.push({
         packets: [packet]
@@ -679,9 +678,7 @@ function openRecordView(group) {
     waveform_to_draw.r.push(Math.sqrt(waveform_to_draw.x[i] ** 2 + waveform_to_draw.y[i] ** 2 + waveform_to_draw.z[i] ** 2));
   }
 
-  document.getElementById("set-h-zoom").value = 0;
-  xzoomfactor = 1;
-  x_scroll = 0.5;
+  resetHzoom(false);
 
   document.getElementById("view_ttl").textContent = `波形ビュー：${group.name || "名称未設定"}`;
 
@@ -691,14 +688,7 @@ function openRecordView(group) {
   document.getElementById("memo_status").textContent = "";
 
   //グラフの縦軸範囲自動決定
-  var max_amp = 0.001;
-  [waveform_to_draw.x, waveform_to_draw.y, waveform_to_draw.z, waveform_to_draw.r].forEach(function (arr) {
-    for (let i = 0; i < arr.length; i++) {
-      var av = Math.abs(arr[i]);
-      if (max_amp < av) max_amp = av;
-    }
-  });
-  set_vertical_max(max_amp);
+  auto_vertical_max(waveform_to_draw);
 
   document.getElementById("waveform_view").showModal();
   draw_graphs();
@@ -757,7 +747,7 @@ function create_csv(g) {
   try {
     var stDate = g.decoded.startDate;
     var endDate = g.decoded.endDate;
-    var sid = decode_packet(g.packets[0].body).sid;
+    var sid = g.packets[0].decoded.sid;
     var maxInt = g.decoded.maxInt > -10 ? g.decoded.maxInt : "-";
 
     var name = (g.name || "").trim() || "名称未設定";
@@ -767,14 +757,14 @@ function create_csv(g) {
       metaCol = `"${metaCol.replace(/"/g, '""')}"`;
     }
 
-    var csv = `sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt};,${metaCol},\n`;
-    csv += "x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";
-
+    var csv = [];
+    csv.push(`sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt};,${metaCol},`);
+    csv.push("x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]");
 
     for (let i = 0; i < g.decoded.x.length; i++) {
-      csv += [g.decoded.x[i].toFixed(3), g.decoded.y[i].toFixed(3), g.decoded.z[i].toFixed(3)].join(",") + "\n";
+      csv.push([g.decoded.x[i].toFixed(3), g.decoded.y[i].toFixed(3), g.decoded.z[i].toFixed(3)].join(","));
     }
-    return csv;
+    return csv.join("\n");
   } catch (err) {
     alert("書き出しに失敗しました。");
     return null;

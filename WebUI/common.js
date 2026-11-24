@@ -76,9 +76,6 @@ const ctx_r = canvas_r.getContext("2d");
 
 //共通イベント登録・遅延計測タイマー・Canvas リサイズ監視の初期化
 function initCommon() {
-  const wsDialog = document.getElementById("ws_dialog");
-  if (wsDialog && !wsDialog.open) wsDialog.show();
-
   window.addEventListener("load", function () {
     wsConnect();
   });
@@ -232,8 +229,8 @@ function handleData(data) {
   last_recDate = new Date();
   last_seq = sequence;
 
-  if (packBuff.length > 0 && packBuff[packBuff.length - 1].uid) {
-    var prev_uid = packBuff[packBuff.length - 1].uid;
+  if (packBuff.length > 0 && packBuff.at(-1).uid) {
+    var prev_uid = packBuff.at(-1).uid;
   } else {
     var prev_uid = null;
   }
@@ -265,7 +262,6 @@ function handleData(data) {
   sensor_status(`最終記録 ${last_repDate.toLocaleTimeString("ja-JP")} (データ長:${length})`);
 
   if (!is_history) update_view();
-  pkt.int = current_int;
 }
 
 //キャッシュ済みデコード結果を取得（未登録時はデコードしてWeakMapへ保存）
@@ -340,6 +336,8 @@ function connection_status(str) {
   if (typeof onConnectionChange === "function") onConnectionChange(wsConnected);
   const wsDialog = document.getElementById("ws_dialog");
   if (!wsDialog) return;
+  const shouldShow = (str === "切断" || str === "エラー" || str === "接続制限");
+  if (!wsConnected && !shouldShow) return;
   if (typeof wsDialog.show !== "function") {
     if (wsConnected) {
       wsDialog.removeAttribute("open");
@@ -454,22 +452,22 @@ function drawTimeGrid(canvas, ctx, len) {
     freq = 0.25;
   }
 
-  for (let i = start_index; i < end_index + 1; i++) {
-    ctx.lineWidth = 1;
-    if (i % (10 * sampling_freq) == 0 || (freq < 1 && i % (1 * sampling_freq) == 0)) {
+  var step = freq * sampling_freq;
+  var step2 = freq < 1 ? sampling_freq : 10 * sampling_freq;
+  var first = Math.ceil(start_index / step) * step;
+
+  ctx.lineWidth = 1;
+  for (let i = first; i <= end_index; i += step) {
+    if (i % step2 === 0) {
       ctx.strokeStyle = "#4f4f53";
     } else {
       ctx.strokeStyle = "#363639";
     }
-
-    if (i % (freq * sampling_freq) == 0) {
-      var x = ((i - start_index) / (end_index - start_index)) * canvas.width;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, canvas.height);
-      ctx.closePath();
-      ctx.stroke();
-    }
+    var x = ((i - start_index) / (end_index - start_index)) * canvas.width;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
   }
 }
 
@@ -482,21 +480,36 @@ function drawAmplitudeGrid(canvas, ctx) {
   ctx.strokeStyle = "#363639";
   var freq = line_count > 6 ? 2 : 1;//10本以上なら一個とばしに
   for (let i = 0; i <= line_count; i += freq) {
-    var y = (canvas.height * 0.5) + (i / line_count / 2) * canvas.height;
+    var v_center = canvas.height * 0.5;
+    var y_offset = (i / line_count / 2) * canvas.height;
+    //下半分の目盛
+    var y = v_center + y_offset
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(canvas.width, y);
-    ctx.closePath();
     ctx.stroke();
-  }
-  for (let i = freq; i <= line_count; i += freq) {
-    var y = (canvas.height * 0.5) - (i / line_count / 2) * canvas.height;
+
+    //上半分の目盛
+    var y = v_center - y_offset
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(canvas.width, y);
-    ctx.closePath();
     ctx.stroke();
   }
+}
+
+//4軸波形の最大振幅から縦軸の最大振幅を自動決定
+function auto_vertical_max(waveform) {
+  if (!waveform) return;
+  var max_amp = 0.001;
+  [waveform.x, waveform.y, waveform.z, waveform.r].forEach(function (arr) {
+    if (!arr) return;
+    for (let i = 0; i < arr.length; i++) {
+      var av = Math.abs(arr[i]);
+      if (max_amp < av) max_amp = av;
+    }
+  });
+  set_vertical_max(max_amp);
 }
 
 //縦軸の最大振幅を更新しズームUIと目盛ラベルへ反映
@@ -528,11 +541,11 @@ function setHzoom() {
 }
 
 //横軸ズームとスクロール位置を初期状態へリセット
-function resetHzoom() {
+function resetHzoom(redraw = true) {
   document.getElementById("set-h-zoom").value = 0;
   xzoomfactor = 1;
   x_scroll = 0.5;
-  draw_graphs();
+  if (redraw !== false) draw_graphs();
 }
 
 //キャンバスドラッグ状態の終了処理
@@ -606,12 +619,10 @@ function DCRemoval(data) {
 function filter_wave(acc, filter_func) {
   var fft_len = FFT_num;
   while (fft_len < acc.length) fft_len *= 2;
-  var acc_complex = new Array(fft_len).fill(0);
-  acc.forEach(function (val, i) {
-    acc_complex[i] = val;
-  });
-
-  acc_complex = acc_complex.map(r => [r, 0]);
+  var acc_complex = new Array(fft_len);
+  for (let i = 0; i < fft_len; i++) {
+    acc_complex[i] = [i < acc.length ? acc[i] : 0, 0];
+  }
 
   var fft_r = fft(acc_complex);
 
@@ -634,12 +645,12 @@ function filter_wave(acc, filter_func) {
   return ifft_r.slice(0, acc.length);
 }
 
+function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
+function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
+function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
+function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
 //基数2 Cooley-Tukey 再帰FFT本体（複素数演算を内包）
 function fftrec(c, T, N, s = 0, w = 1) {
-  function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
-  function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
-  function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
-  function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
   if (N === 1) return [c[s]];
 
   const Nh = N / 2, Td = T * 2, wd = w * 2;

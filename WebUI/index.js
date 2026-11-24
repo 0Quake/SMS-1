@@ -105,8 +105,8 @@ function update_view() {
 function update_level_meter() {
   if (acc && acc.x.length > 0) {
     var gauge_max = 5;//deg
-    var xx = Math.asin(Math.max(-1, Math.min(1, acc.x[acc.x.length - 1] / GRAVITY_GAL))) * 180 / Math.PI;
-    var yy = -Math.asin(Math.max(-1, Math.min(1, acc.y[acc.y.length - 1] / GRAVITY_GAL))) * 180 / Math.PI;
+    var xx = Math.asin(Math.max(-1, Math.min(1, acc.x.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
+    var yy = -Math.asin(Math.max(-1, Math.min(1, acc.y.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
     var rr = Math.sqrt(xx ** 2 + yy ** 2);
     if (rr > gauge_max) {
       xx = xx / rr * gauge_max;
@@ -234,25 +234,18 @@ function draw_graphs() {
 
   //グラフの縦軸範囲自動決定
   if (document.getElementById("auto-v-max").checked) {
-    var max_amp = 0.001;
-    [waveform.x, waveform.y, waveform.z, waveform.r].forEach(function (arr) {
-      for (let i = 0; i < arr.length; i++) {
-        var av = Math.abs(arr[i]);
-        if (max_amp < av) max_amp = av;
-      }
-    });
-    set_vertical_max(max_amp);
+    auto_vertical_max(waveform);
   }
 
   //グラフの単位表示
+  if (current_tab == "acc" || current_tab == "raw") {
+    var unit = "[cm/s^2]";
+  } else if (current_tab == "spd") {
+    var unit = "[cm/s]";
+  } else {
+    var unit = "";
+  }
   document.querySelectorAll(".graph_unit").forEach(function (el) {
-    if (current_tab == "acc" || current_tab == "raw") {
-      var unit = "[gal]";
-    } else if (current_tab == "spd") {
-      var unit = "[cm/s]";
-    } else {
-      var unit = "";
-    }
     el.textContent = unit;
   });
 
