@@ -1,5 +1,5 @@
 if (!Array.prototype.at) {
-  Array.prototype.at = function(n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return (n < 0 || n >= this.length) ? undefined : this[n]; };
+  Array.prototype.at = function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return (n < 0 || n >= this.length) ? undefined : this[n]; };
 }
 
 var sampling_freq = 100;
@@ -264,7 +264,7 @@ function handleData(data) {
 
   sensor_status(`最終記録 ${last_repDate.toLocaleTimeString("ja-JP")} (データ長:${length})`);
 
-  update_view();
+  if (!is_history) update_view();
   pkt.int = current_int;
 }
 
