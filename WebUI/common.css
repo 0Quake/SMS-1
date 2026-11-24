@@ -251,6 +251,10 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+dialog:not([open]) {
+  display: none;
+}
+
 #ws_dialog[open] {
   position: fixed;
   inset: 0;

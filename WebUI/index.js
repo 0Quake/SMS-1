@@ -105,8 +105,8 @@ function update_view() {
 function update_level_meter() {
   if (acc && acc.x.length > 0) {
     var gauge_max = 5;//deg
-    var xx = Math.asin(Math.max(-1, Math.min(1, acc.x.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
-    var yy = -Math.asin(Math.max(-1, Math.min(1, acc.y.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
+    var xx = Math.asin(Math.max(-1, Math.min(1, acc.x[acc.x.length - 1] / GRAVITY_GAL))) * 180 / Math.PI;
+    var yy = -Math.asin(Math.max(-1, Math.min(1, acc.y[acc.y.length - 1] / GRAVITY_GAL))) * 180 / Math.PI;
     var rr = Math.sqrt(xx ** 2 + yy ** 2);
     if (rr > gauge_max) {
       xx = xx / rr * gauge_max;
@@ -149,9 +149,12 @@ var update_representative_value = throttle(function () {
 
   //JMA震度階級計算
   var kaikyu = shindo_kaikyu(Int);
+  var shindoEl = document.getElementById("shindo");
+  var obsStr = Number.isFinite(Int) ? `（計測震度 ${Int.toFixed(1)}）` : "";
   document.getElementById("shindo_val").innerText = kaikyu;
-  document.getElementById("shindo").style.background = shindoColor[kaikyu].background;
-  document.getElementById("shindo").style.color = shindoColor[kaikyu].color;
+  shindoEl.setAttribute("aria-label", `現在の震度 ${shindoLabel[kaikyu] || kaikyu}${obsStr}`);
+  shindoEl.style.background = shindoColor[kaikyu].background;
+  shindoEl.style.color = shindoColor[kaikyu].color;
 
 
   //SI値計算

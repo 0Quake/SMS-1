@@ -11,13 +11,14 @@
 </head>
 
 <body>
-    <a href="#main_content" class="skip-link visually-hidden">メインコンテンツへ移動</a>
+    <a href="#main_content" class="skip-link visually-hidden">記録データ履歴へ移動</a>
+    <a href="#footer_controls" class="skip-link visually-hidden">新規記録メニューへ移動</a>
     <header>
         <div id="title_container">
             <h1><span>SMS-1地震計</span> <span>データロガー</span></h1>
             <button type="button" id="removeAll">データ全削除</button>
             <div id="connection_control" role="group" aria-label="接続操作">
-                <span id="connection_status" role="status" aria-live="polite">未接続</span> (遅延<span id="d_latency">-</span>)：
+                <span id="connection_status">未接続</span> (遅延<span id="d_latency">-</span>)：
                 <button type="button" id="connect" class="inline_button">再接続</button>
                 <button type="button" id="disconnect" class="inline_button">切断</button>
             </div>
@@ -33,15 +34,15 @@
                 <button type="button" class="record_open_btn">
                     <span class="left_block">
                         <span class="visually-hidden">震度</span>
-                        <span class="maxInt">?</span>
+                        <span class="maxInt" role="img" aria-label="不明">?</span>
                     </span>
                     <span class="center_block">
-                        <div class="d_title"></div>
-                        <div class="d_subtitle"></div>
+                        <span class="d_title"></span>
+                        <span class="d_subtitle"></span>
                     </span>
                 </button>
                 <span class="right_block">
-                    <button type="button" class="btn_menu" aria-label="操作メニューを開く">
+                    <button type="button" class="btn_menu" aria-haspopup="menu" aria-label="操作メニューを開く">
                         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path d="M12,20q-0.82,0-1.41-0.59T10,18t0.59-1.41T12,16t1.41,0.59Q14,17.18 14,18t-0.59,1.41T12,20Zm0-6q-0.82,0-1.41-0.59T10,12t0.59-1.41T12,10t1.41,0.59Q14,11.18 14,12t-0.59,1.41T12,14Zm0-6q-0.82,0-1.41-0.59T10,6t0.59-1.41T12,4t1.41,0.59Q14,5.18 14,6T13.41,7.41T12,8Z" />
                         </svg>
@@ -61,7 +62,7 @@
             <header>
                 <h1 id="view_ttl"></h1>
                 <div id="title_btn_wrap">
-                    <button type="button" id="view_menu" class="btn_menu" aria-label="操作メニューを開く">
+                    <button type="button" id="view_menu" class="btn_menu" aria-haspopup="menu" aria-label="操作メニューを開く">
                         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path d="M12,20q-0.82,0-1.41-0.59T10,18t0.59-1.41T12,16t1.41,0.59Q14,17.18 14,18t-0.59,1.41T12,20Zm0-6q-0.82,0-1.41-0.59T10,12t0.59-1.41T12,10t1.41,0.59Q14,11.18 14,12t-0.59,1.41T12,14Zm0-6q-0.82,0-1.41-0.59T10,6t0.59-1.41T12,4t1.41,0.59Q14,5.18 14,6T13.41,7.41T12,8Z" />
                         </svg>
@@ -71,29 +72,29 @@
             </header>
 
             <div class="dialog_body">
-                <div id="graph_wrap">
-                    <div class="wf_wrap">
+                <div id="graph_wrap" role="region" aria-label="波形グラフ（視覚表示）">
+                    <div class="wf_wrap" aria-hidden="true">
                         <div class="wf_left">
                             <div class="v_max"></div><span>NS<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
                         <div class="cvs_wrap"><canvas height="200" id="waveform_y" width="400" role="img" aria-label="NS方向 波形グラフ"></canvas></div>
                     </div>
-                    <div class="wf_wrap">
+                    <div class="wf_wrap" aria-hidden="true">
                         <div class="wf_left">
                             <div class="v_max"></div><span>EW<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
                         <div class="cvs_wrap"><canvas height="200" id="waveform_x" width="400" role="img" aria-label="EW方向 波形グラフ"></canvas></div>
                     </div>
-                    <div class="wf_wrap">
+                    <div class="wf_wrap" aria-hidden="true">
                         <div class="wf_left">
                             <div class="v_max"></div><span>UD<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
                         <div class="cvs_wrap"><canvas height="200" id="waveform_z" width="400" role="img" aria-label="UD方向 波形グラフ"></canvas></div>
                     </div>
-                    <div class="wf_wrap" id="wf_r_wrap">
+                    <div class="wf_wrap" id="wf_r_wrap" aria-hidden="true">
                         <div class="wf_left">
                             <div class="v_max"></div><span>合成<span class="graph_unit">[gal]</span></span>
                             <div class="v_min_r">0</div>
@@ -101,7 +102,7 @@
                         <div class="cvs_wrap" id="cvs_r_wrap"><canvas height="200" id="waveform_res" width="400" role="img" aria-label="3軸合成 波形グラフ"></canvas></div>
                     </div>
                     <div id="bottom-scale">
-                        <div class="wf_wrap">
+                        <div class="wf_wrap" aria-hidden="true">
                             <div class="wf_left"></div>
                             <div id="date_scale" role="group" aria-label="表示時間範囲"><span id="date_start"></span> <span id="date_range"></span> <span id="date_end"></span></div>
                         </div>
@@ -122,11 +123,11 @@
             </div>
         </dialog>
     </main>
-    <footer>
+    <footer id="footer_controls" tabindex="-1" aria-label="記録操作">
         <div class="footer_inner">
             <div id="footer_s1">
-                <div id="shindo" role="group" aria-label="現在の震度">
-                    <div id="shindo_val">?</div>
+                <div id="shindo" role="img" aria-label="現在の震度 不明">
+                    <div id="shindo_val" aria-hidden="true">?</div>
                 </div>
             </div>
             <div id="footer_s2">

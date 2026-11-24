@@ -12,16 +12,17 @@
 
 <body>
     <a href="#main_content" class="skip-link visually-hidden">メインコンテンツへ移動</a>
+    <a href="#tab_wrap" class="skip-link visually-hidden">表示切替へ移動</a>
     <header>
         <h1><span>SMS-1地震計</span> <span>リアルタイムデータ</span></h1>
 
 
         <div id="summary_sect" role="region" aria-label="リアルタイム計測サマリー">
             <div id="shindo_wrap">
-                <div id="shindo" role="group" aria-label="現在の震度">
-                    <span>震度</span>
-                    <span id=shindo_val>?</span>
-                    <span id=d_obsint>(-.-)</span>
+                <div id="shindo" role="img" aria-label="現在の震度 不明">
+                    <span aria-hidden="true">震度</span>
+                    <span id="shindo_val" aria-hidden="true">?</span>
+                    <span id=d_obsint aria-hidden="true">(-.-)</span>
                 </div>
             </div>
             <div id="cards_wrap" role="list" aria-label="地震指標">
@@ -50,7 +51,7 @@
                         <div class="c_label">CWA震度</div>
                         <div class="c_val" id="d_twInt_val">-</div>
                     </div>
-                    <div class="card colored_card" id="d_mmi" role="listitem">
+                    <div class="card colored_card" id="d_si_card" role="listitem">
                         <div class="c_label">SI値<sub>60s</sub></div>
                         <div class="c_val" id="d_si">-</div>
                     </div>
@@ -72,29 +73,29 @@
     </header>
     <main id="main_content" tabindex="-1">
         <div id="waveform_sect">
-            <div id="graph_wrap">
-                <div class="wf_wrap">
+            <div id="graph_wrap" role="region" aria-label="波形グラフ（視覚表示）">
+                <div class="wf_wrap" aria-hidden="true">
                     <div class="wf_left">
                         <div class="v_max"></div><span>NS<span class="graph_unit">[gal]</span></span>
                         <div class="v_min"></div>
                     </div>
                     <div class="cvs_wrap"><canvas height="200" id="waveform_y" width="400" role="img" aria-label="NS方向 波形グラフ"></canvas></div>
                 </div>
-                <div class="wf_wrap">
+                <div class="wf_wrap" aria-hidden="true">
                     <div class="wf_left">
                         <div class="v_max"></div><span>EW<span class="graph_unit">[gal]</span></span>
                         <div class="v_min"></div>
                     </div>
                     <div class="cvs_wrap"><canvas height="200" id="waveform_x" width="400" role="img" aria-label="EW方向 波形グラフ"></canvas></div>
                 </div>
-                <div class="wf_wrap">
+                <div class="wf_wrap" aria-hidden="true">
                     <div class="wf_left">
                         <div class="v_max"></div><span>UD<span class="graph_unit">[gal]</span></span>
                         <div class="v_min"></div>
                     </div>
                     <div class="cvs_wrap"><canvas height="200" id="waveform_z" width="400" role="img" aria-label="UD方向 波形グラフ"></canvas></div>
                 </div>
-                <div class="wf_wrap" id="wf_r_wrap">
+                <div class="wf_wrap" id="wf_r_wrap" aria-hidden="true">
                     <div class="wf_left">
                         <div class="v_max"></div><span>合成<span class="graph_unit">[gal]</span></span>
                         <div class="v_min_r">0</div>
@@ -102,12 +103,12 @@
                     <div class="cvs_wrap" id="cvs_r_wrap"><canvas height="200" id="waveform_res" width="400" role="img" aria-label="3軸合成 波形グラフ"></canvas></div>
                 </div>
                 <div id="bottom-scale">
-                    <div class="wf_wrap">
+                    <div class="wf_wrap" aria-hidden="true">
                         <div class="wf_left"></div>
                         <div id="date_scale" role="group" aria-label="表示時間範囲"><span id="date_start">--:--:--</span> <span id="date_range">Δt=--</span> <span id="date_end">--:--:--</span></div>
                     </div>
                     <div id="controls" role="group" aria-label="グラフズーム設定">
-                        <div class="zoom_wrap"><label for="set-v-zoom">縦軸ズーム</label> <input type="range" id="set-v-zoom" max="2" min="-4" step="0.01" value="1" disabled> <label for="auto-v-max"><input type="checkbox" id="auto-v-max" checked>自動</label></div>
+                        <div class="zoom_wrap"><label for="set-v-zoom">縦軸ズーム</label> <input type="range" id="set-v-zoom" max="2" min="-4" step="0.01" value="1" disabled> <label for="auto-v-max"><input type="checkbox" id="auto-v-max" aria-label="縦軸ズーム自動" checked>自動</label></div>
                         <div class="zoom_wrap"><label for="set-h-zoom">横軸ズーム</label> <input type="range" id="set-h-zoom" max="1" min="0" step="0.01" value="0"> <span class="zoom_spacer" aria-hidden="true">自動</span></div>
                     </div>
                 </div>
@@ -115,8 +116,8 @@
             <div id="pref_wrap">
                 <section>
                     <h2>接続状態</h2>
-                    <div id="connection_status" role="status" aria-live="polite">未接続</div>
-                    <div id="sensor_status" role="status" aria-live="polite"></div>
+                    <div id="connection_status">未接続</div>
+                    <div id="sensor_status"></div>
                     <div>遅延：<span id="d_latency">-</span></div>
                     <button type="button" id="connect">再接続</button><button type="button" id="disconnect">切断</button>
                 </section>
@@ -124,8 +125,8 @@
                     <h2>校正</h2>
                     <div id="calib_wrap">
                         <h3 id="calib_title">水平調整</h3>
-                        <div id="meter_circle" role="img" aria-labelledby="calib_title" aria-describedby="calib_desc">
-                            <svg aria-hidden="true" width="200" height="200" viewBox="0 0 200 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+                        <div id="meter_circle" aria-hidden="true" aria-label="水準器の視覚表示" role="img" aria-labelledby="calib_title" aria-describedby="calib_desc">
+                            <svg width="200" height="200" viewBox="0 0 200 200" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
                                 <circle cx="100" cy="100" r="3" fill="#fff" />
                                 <circle cx="100" cy="100" r="10" fill="none" stroke="#62626C" />
                                 <circle cx="100" cy="100" r="20" fill="none" stroke="#62626C" />
@@ -147,7 +148,7 @@
         </div>
     </main>
 
-    <footer id="tab_wrap">
+    <footer id="tab_wrap" tabindex="-1">
         <nav class="footer_inner" aria-label="表示切替">
             <div class="tab_radiogroup" role="radiogroup" aria-label="表示モード">
                 <label class="menu_btn">

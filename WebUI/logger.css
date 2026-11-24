@@ -143,10 +143,12 @@ h2{
 }
 
 .d_title {
+  display: block;
   font-size: 16px;
   margin-bottom: 3px;
 }
 .d_subtitle {
+  display: block;
   font-size: 12px;
   color: var(--text-muted);
   font-family: ui-monospace, monospace;
@@ -180,20 +182,14 @@ h2{
    操作メニューダイアログ
    ========================================== */
 #dialog_dataControl {
-  position-anchor: --active-trigger;
   margin: 0;
-  inset: auto;
-  padding: 0;
+  padding: 2px;
   position: fixed;
-  right: anchor(left);
-  top: anchor(top);
-  position-try-fallbacks: flip-block;
   background: var(--bg-bar);
   border: solid 1px var(--bg-main);
   box-shadow: 2px 1px 5px rgba(0, 0, 0, .3);
   font-size: 0;
   border-radius: 5px;
-  padding: 2px;
 }
 
 #dialog_dataControl::backdrop {

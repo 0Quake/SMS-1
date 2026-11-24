@@ -84,8 +84,6 @@ function initLogger() {
 
   // ダイアログが閉じたらクリーンアップ（backdropクリックやEscで閉じた時も発火する）
   dialog_dataControl.addEventListener('close', () => {
-    activeBtn?.style.removeProperty('anchor-name');
-    activeBtn = null;
     if (needsReload && !document.getElementById("waveform_view").open) {
       needsReload = false;
       loadWindow();
@@ -222,6 +220,7 @@ function update_status() {
   var powerBtn = document.getElementById("power_btn");
   var status = document.getElementById("status");
   var recLabel;
+  var statusText;
   var powerLabel = Suspended ? "ロガーOFF" : "ロガーON";
   var isActiveRec = !Suspended && wsConnected && recording;
 
@@ -232,22 +231,24 @@ function update_status() {
   powerBtn.classList.add(Suspended ? "off" : "on");
 
   if (Suspended) {
-    status.innerText = "記録停止中";
+    statusText = "記録停止中";
   } else if (!wsConnected) {
-    status.innerText = "自動記録待機中";
+    statusText = "自動記録待機中";
   } else if (recording) {
     if (!recordStartTime) recordStartTime = Date.now();
     var sec = Math.floor((Date.now() - recordStartTime) / 1000);
     var mm = String(Math.floor(sec / 60)).padStart(2, "0");
     var ss = String(sec % 60).padStart(2, "0");
     recLabel = manualRecording ? "記録中：クリックで停止" : "記録中：クリックで次回検知まで停止";
-    status.innerText = `記録中（${mm}:${ss}）`;
+    statusText = `記録中（${mm}:${ss}）`;
   } else {
     recLabel = "待機中：クリックで手動記録を開始";
-    status.innerText = "自動記録待機中";
+    statusText = "自動記録待機中";
   }
 
   if (!isActiveRec) recordStartTime = null;
+  status.setAttribute("aria-live", isActiveRec ? "off" : "polite");
+  if (status.innerText !== statusText) status.innerText = statusText;
   if (recLabel) {
     recBtn.title = recLabel;
     recBtn.setAttribute("aria-label", recLabel);
@@ -295,9 +296,11 @@ var update_representative_value = throttle(function () {
 
   //JMA震度計算
   var kaikyu = shindo_kaikyu(Int);
+  var shindoEl = document.getElementById("shindo");
   document.getElementById("shindo_val").innerText = kaikyu;
-  document.getElementById("shindo").style.background = shindoColor[kaikyu].background;
-  document.getElementById("shindo").style.color = shindoColor[kaikyu].color;
+  shindoEl.setAttribute("aria-label", `現在の震度 ${shindoLabel[kaikyu] || kaikyu}`);
+  shindoEl.style.background = shindoColor[kaikyu].background;
+  shindoEl.style.color = shindoColor[kaikyu].color;
 
   current_int = Int;
   packBuff.forEach(function (p) {
@@ -586,15 +589,16 @@ function drawItem(_resArr, metaMap) {
 
 //操作メニューダイアログをボタン位置基準で開く
 function openDataControlMenu(btn, group) {
-  // 前のボタンにアンカーが残っていれば消す（同時に1つだけアンカーを存在させる）
-  activeBtn?.style.removeProperty('anchor-name');
-
-  // 今回クリックされたボタンをアンカーにする
-  btn.style.anchorName = '--active-trigger';
-  activeBtn = btn;
   ctrlGroup = group;
-
   dialog_dataControl.showModal();
+  const rect = btn.getBoundingClientRect();
+  const dlgRect = dialog_dataControl.getBoundingClientRect();
+  let top = rect.top;
+  let left = rect.left - dlgRect.width;
+  if (left < 5) left = rect.right; // 画面左端からはみ出る場合は右側に表示
+  if (top + dlgRect.height > window.innerHeight - 5) top = window.innerHeight - dlgRect.height - 5; // 画面下端はみ出し防止
+  dialog_dataControl.style.top = `${top}px`;
+  dialog_dataControl.style.left = `${left}px`;
 }
 
 //1イベント分のリスト行DOMをテンプレートから生成しメニュー・モーダルイベントを登録
@@ -613,13 +617,15 @@ function createRecordElement(group) {
   clone.querySelector(".d_subtitle").innerText = `${stTimeStr}～${edTimeStr} (${lenStr})`;
 
   var kaikyu = shindo_kaikyu(group.decoded.maxInt);
-  clone.querySelector(".maxInt").innerText = kaikyu;
+  var maxIntEl = clone.querySelector(".maxInt");
+  maxIntEl.innerText = kaikyu;
+  maxIntEl.setAttribute("aria-label", shindoLabel[kaikyu] || String(kaikyu));
   var c = shindoColor[kaikyu];
-  clone.querySelector(".maxInt").style.background = c.background;
-  clone.querySelector(".maxInt").style.color = c.color;
+  maxIntEl.style.background = c.background;
+  maxIntEl.style.color = c.color;
 
   var menuBtn = clone.querySelector(".btn_menu");
-  menuBtn.setAttribute("aria-label", 'この記録の操作メニューを開く');
+  menuBtn.setAttribute("aria-label", `${name} の操作メニューを開く`);
   menuBtn.addEventListener("click", function (e) {
     e.stopPropagation();
     openDataControlMenu(this, group);
@@ -702,7 +708,7 @@ function draw_graphs() {
 //指定グループをCSVファイルとしてダウンロード保存
 function saveGroup(group) {
   var safeName = ((group.name || "").trim() || "名称未設定").replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, "_");
-  var fileName_d = `SMS-1_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-").replaceAll(":", "-")}_${safeName}.csv`;
+  var fileName_d = `SMS-1_${group.decoded.startDate.toLocaleString("ja-jp").replace(/[\/ :]/g, "-")}_${safeName}.csv`;
   var fileName = prompt("保存するファイル名を指定", fileName_d);
   if (fileName) {
     if (!fileName.toLowerCase().endsWith(".csv")) fileName += ".csv";
@@ -730,7 +736,7 @@ function create_csv(g) {
     var memo = g.memo || "";
     var metaCol = `name:${name}; memo: ${memo};`;
     if (/[",\r\n]/.test(metaCol)) {
-      metaCol = `"${metaCol.replaceAll('"', '""')}"`;
+      metaCol = `"${metaCol.replace(/"/g, '""')}"`;
     }
 
     var csv = `sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt};,${metaCol},\n`;

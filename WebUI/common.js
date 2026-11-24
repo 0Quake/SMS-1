@@ -1,3 +1,7 @@
+if (!Array.prototype.at) {
+  Array.prototype.at = function(n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return (n < 0 || n >= this.length) ? undefined : this[n]; };
+}
+
 var sampling_freq = 100;
 var sample_num = 6000;
 var FFT_num = 8192;
@@ -15,6 +19,20 @@ var shindoColor = {
   "6-": { background: "rgb(194, 26, 0)", color: "rgb(255, 255, 255)", },
   "6+": { background: "rgb(128, 0, 21)", color: "rgb(255, 255, 255)", },
   7: { background: "rgb(165, 0, 194)", color: "rgb(255, 255, 255)", },
+};
+
+var shindoLabel = {
+  "?": "不明",
+  0: "0",
+  1: "1",
+  2: "2",
+  3: "3",
+  4: "4",
+  "5-": "5弱",
+  "5+": "5強",
+  "6-": "6弱",
+  "6+": "6強",
+  7: "7",
 };
 
 var lpgmColor = {
@@ -297,11 +315,23 @@ function decode_packet(packet) {
 
 //WebSocket接続状態表示の更新
 function connection_status(str) {
+  var el = document.getElementById("connection_status");
+  if (el.innerText === str) return;
+  el.innerText = str;
   wsConnected = (str === "接続済" || str === "受信中");
-  document.getElementById("connection_status").innerText = str;
   if (typeof onConnectionChange === "function") onConnectionChange(wsConnected);
   const wsDialog = document.getElementById("ws_dialog");
   if (!wsDialog) return;
+  if (typeof wsDialog.show !== "function") {
+    if (wsConnected) {
+      wsDialog.removeAttribute("open");
+      wsDialog.style.display = "none";
+    } else {
+      wsDialog.setAttribute("open", "");
+      wsDialog.style.display = "flex";
+    }
+    return;
+  }
   if (wsConnected) {
     if (wsDialog.open) wsDialog.close();
   } else {
