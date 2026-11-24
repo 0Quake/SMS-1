@@ -115,9 +115,8 @@
                     <h2 id="detail_heading">詳細情報</h2>
                     <div id="detail_content"></div>
                     <small>直流成分を除去した加速度波形を、負荷軽減のために間引いて表示しています。震度はデータ長全体をウィンドウとした値です。</small>
-                </section>
-                <section id="detail" aria-labelledby="memo_heading">
-                    <h2 id="memo_heading">メモ（自由入力）</h2>
+
+                    <h2 id="memo_heading">メモ（自由入力）<span id="memo_status" role="status" aria-live="polite"></span></h2>
                     <textarea id="record_memo" rows="2" aria-label="メモ欄"></textarea>
                 </section>
             </div>
@@ -138,13 +137,15 @@
                 </div>
             </div>
             <div id="footer_s3">
-                <button type="button" id="rec_btn" class="stop" aria-label="停止中：クリックして開始" title="停止中：クリックして開始">
+                <button type="button" id="rec_btn" class="pause" disabled>
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_pause">
                         <path d="M14,19V5h4V19H14ZM6,19V5h4V19H6Z" />
                     </svg>
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_rec">
                         <path d="M15.54,15.54Q17,14.08 17,12q0-2.08-1.46-3.54T12,7Q9.93,7 8.46,8.46T7,12t1.46,3.54T12,17t3.54-1.46ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Z" />
                     </svg>
+                </button>
+                <button type="button" id="power_btn" class="off" aria-label="ロガーOFF" title="ロガーOFF">
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_stop">
                         <path d="M12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.9 2.79,8.09T4.93,4.93l1.4,1.4q-1.1,1.1-1.71,2.55T4,12q0,3.35 2.33,5.68T12,20t5.68-2.32T20,12q0-1.68-0.61-3.13T17.68,6.32l1.4-1.4q1.35,1.35 2.14,3.16T22,12q0,2.07-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm-1-9V2h2V13H11Z" />
                     </svg>

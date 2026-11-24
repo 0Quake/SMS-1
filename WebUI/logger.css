@@ -16,13 +16,12 @@ section {
   display: inline;
   background: none;
   border: none;
-  margin: 0;
-  padding: 0;
   font-size: inherit;
   text-decoration: none;
   color: #87a2ce;
   box-shadow: none;
-  padding: 0 0.2em;
+  padding: 0 3px;
+  margin: 0 2px;
 }
 
 .inline_button:hover {
@@ -51,7 +50,7 @@ h2{
 }
 
 #connection_control {
-  display: inline;
+  display: inline-flex;
   font-size: 14px;
   color: var(--text-sub);
 }
@@ -128,12 +127,12 @@ h2{
 }
 
 .maxInt {
-  display: inline-block;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
   height: 35px;
   width: 35px;
-  line-height: 35px;
   border-radius: 4px;
-  text-align: center;
   font-size: 18px;
   border: 1px solid rgba(0, 0, 0, .4);
   font-weight: 700;
@@ -242,8 +241,8 @@ dialog#waveform_view {
 }
 
 dialog#waveform_view::backdrop {
-  background-color: rgba(20, 20, 20, 0.6);
-  backdrop-filter: blur(10px);
+    background: rgba(30, 30, 30, 0.4);
+    backdrop-filter: blur(5px) saturate(40%);
 }
 
 dialog#waveform_view .dialog_body {
@@ -304,7 +303,7 @@ dialog#waveform_view header button {
 }
 
 #detail h2 {
-  margin: 0;
+  margin: 9px 0 4px 0;
   font-size: 1.17em;
 }
 
@@ -325,18 +324,17 @@ footer .footer_inner > div {
 }
 
 #shindo {
-  display: inline-block;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
   width: 40px;
   border-radius: 5px;
   height: 40px;
-  padding: 4px;
-  text-align: center;
   font-weight: 700;
   border: 1px solid rgba(0, 0, 0, .4);
   background: rgb(191, 191, 191);
   color: rgb(68, 68, 68);
   font-size: 26px;
-  line-height: 32px;
 }
 
 #footer_s2 {
@@ -353,16 +351,27 @@ footer .footer_inner > div {
   color: var(--text-muted);
 }
 
-#rec_btn {
+#footer_s3 {
+  display: flex;
+}
+
+#rec_btn,
+#power_btn {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   fill: #FFF;
   background: none;
   border: none;
   box-shadow: none;
   padding: 5px;
   margin: 0;
+  height: 56px;
 }
 
-#rec_btn svg {
+#rec_btn svg,
+#power_btn svg {
   display: none;
   width: 32px;
 }
@@ -377,14 +386,41 @@ footer .footer_inner > div {
   fill: rgb(44, 206, 32);
 }
 
-#rec_btn.stop #icon_stop {
+#rec_btn:disabled {
+  display: none;
+}
+
+#power_btn {
+  padding-top: 13px;
+  padding-bottom: 0px;
+}
+#power_btn #icon_stop {
   display: inline-block;
+  height: 30px;
+  margin: auto;
+}
+#power_btn.off {
   fill: var(--text-muted);
+  color: var(--text-muted);
+}
+#power_btn.on {
+  fill: #FFF;
+  color: #FFF;
+}
+#power_btn::after{
+  font-size: 10px;
+  line-height: 13px;
+}
+#power_btn.off::after {
+  content: "OFF";
+}
+#power_btn.on::after {
+  content: "ON";
 }
 
 #record_memo {
   width: 100%;
-  margin: 3px 0px;
+  margin: 0px;
   font-size: 14px;
   padding: 8px 5px;
   color: rgb(204, 204, 204);
@@ -396,4 +432,9 @@ footer .footer_inner > div {
 }
 #record_memo:focus {
   border-color: #999;
+}
+#memo_status{
+  color: #999;
+  font-size: 13px;
+  font-weight: normal;
 }

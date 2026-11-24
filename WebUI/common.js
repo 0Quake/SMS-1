@@ -28,6 +28,7 @@ var lpgmColor = {
 var socket;
 var reconnect_timer;
 var manual_disconnect = false;
+var wsConnected = false;
 var packBuff = [];
 var last_repDate = null;
 var last_recDate = null;
@@ -296,10 +297,12 @@ function decode_packet(packet) {
 
 //WebSocket接続状態表示の更新
 function connection_status(str) {
+  wsConnected = (str === "接続済" || str === "受信中");
   document.getElementById("connection_status").innerText = str;
+  if (typeof onConnectionChange === "function") onConnectionChange(wsConnected);
   const wsDialog = document.getElementById("ws_dialog");
   if (!wsDialog) return;
-  if (str === "接続済" || str === "受信中") {
+  if (wsConnected) {
     if (wsDialog.open) wsDialog.close();
   } else {
     if (!wsDialog.open) wsDialog.show();

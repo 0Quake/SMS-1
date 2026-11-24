@@ -3,6 +3,8 @@ var Suspended = true;
 var acc = null;
 var acc_d = null;
 var recording = false;
+var manualRecording = false;
+var autoRecordBlocked = false;
 var recordStartTime = null;
 
 var waveform_to_draw;
@@ -40,11 +42,25 @@ function initLogger() {
   });
 
   document.getElementById("rec_btn").addEventListener("click", function () {
-    var wasRecording = recording;
+    if (Suspended || !wsConnected) return;
+    if (recording) {
+      stopRecording(!manualRecording);
+    } else {
+      manualRecording = true;
+      autoRecordBlocked = false;
+      recording = true;
+      update_status();
+      idb_add();
+    }
+  });
+
+  document.getElementById("power_btn").addEventListener("click", function () {
     Suspended = !Suspended;
-    if (Suspended) recording = false;
-    update_status();
-    if (wasRecording && !recording) refreshListIfIdle();
+    if (Suspended) {
+      stopRecording(false);
+    } else {
+      update_status();
+    }
   });
 
   document.getElementById("removeAll").addEventListener("click", function () {
@@ -92,10 +108,21 @@ function initLogger() {
     if (groupData_to_draw) openDataControlMenu(this, groupData_to_draw);
   });
 
+  document.getElementById("record_memo").addEventListener("input", function () {
+    document.getElementById("memo_status").innerText = "編集中";
+  });
+
   document.getElementById("record_memo").addEventListener("change", function () {
     if (!groupData_to_draw) return;
-    groupData_to_draw.memo = this.value;
-    saveGroupMeta(groupData_to_draw);
+    var targetGroup = groupData_to_draw;
+    var savedValue = this.value;
+    targetGroup.memo = savedValue;
+    document.getElementById("memo_status").innerText = "保存中";
+    saveGroupMeta(targetGroup, function () {
+      if (groupData_to_draw === targetGroup && document.getElementById("record_memo").value === savedValue) {
+        document.getElementById("memo_status").innerText = "保存済";
+      }
+    });
   });
 
   ["dialog_dataControl", "waveform_view"].forEach(function (id) {
@@ -170,33 +197,66 @@ function update_record_threshold(val) {
   return true;
 }
 
-//録画ボタンのアイコン・ツールチップ・ステータス表示を更新
+//記録状態を停止し、必要なら自動フック抑止と一覧再読込を行う
+function stopRecording(blockAuto) {
+  var wasRecording = recording;
+  recording = false;
+  manualRecording = false;
+  autoRecordBlocked = Boolean(blockAuto);
+  update_status();
+  if (wasRecording && pendingIdbWrites === 0) refreshListIfIdle();
+}
+
+//接続状態変化時に記録停止とボタン表示更新を行う
+function onConnectionChange(connected) {
+  if (!connected) {
+    stopRecording(false);
+  } else {
+    update_status();
+  }
+}
+
+//録画ボタン・電源ボタンのアイコン・ツールチップ・ステータス表示を更新
 function update_status() {
-  var btn = document.getElementById("rec_btn");
+  var recBtn = document.getElementById("rec_btn");
+  var powerBtn = document.getElementById("power_btn");
   var status = document.getElementById("status");
-  btn.classList.remove("rec", "pause", "stop");
-  if (recording) {
+  var recLabel;
+  var powerLabel = Suspended ? "ロガーOFF" : "ロガーON";
+  var isActiveRec = !Suspended && wsConnected && recording;
+
+  recBtn.classList.remove("rec", "pause");
+  recBtn.classList.add(isActiveRec ? "rec" : "pause");
+  recBtn.disabled = Suspended || !wsConnected;
+  powerBtn.classList.remove("on", "off");
+  powerBtn.classList.add(Suspended ? "off" : "on");
+
+  if (Suspended) {
+    status.innerText = "記録停止中";
+  } else if (!wsConnected) {
+    status.innerText = "自動記録待機中";
+  } else if (recording) {
     if (!recordStartTime) recordStartTime = Date.now();
     var sec = Math.floor((Date.now() - recordStartTime) / 1000);
     var mm = String(Math.floor(sec / 60)).padStart(2, "0");
     var ss = String(sec % 60).padStart(2, "0");
-    btn.classList.add("rec");
-    btn.title = "記録中：クリックして停止";
-    btn.setAttribute("aria-label", "記録中：クリックして停止");
+    recLabel = manualRecording ? "記録中：クリックで停止" : "記録中：クリックで次回検知まで停止";
     status.innerText = `記録中（${mm}:${ss}）`;
-  } else if (!Suspended) {
-    recordStartTime = null;
-    btn.classList.add("pause");
-    btn.title = "待機中：クリックして停止";
-    btn.setAttribute("aria-label", "待機中：クリックして停止");
-    status.innerText = "記録待機中";
   } else {
-    recordStartTime = null;
-    btn.classList.add("stop");
-    btn.title = "停止中：クリックして開始";
-    btn.setAttribute("aria-label", "停止中：クリックして開始");
-    status.innerText = "記録停止中";
+    recLabel = "待機中：クリックで手動記録を開始";
+    status.innerText = "自動記録待機中";
   }
+
+  if (!isActiveRec) recordStartTime = null;
+  if (recLabel) {
+    recBtn.title = recLabel;
+    recBtn.setAttribute("aria-label", recLabel);
+  } else {
+    recBtn.removeAttribute("title");
+    recBtn.removeAttribute("aria-label");
+  }
+  powerBtn.title = powerLabel;
+  powerBtn.setAttribute("aria-label", powerLabel);
 }
 
 //受信バッファから3軸加速度・DC除去を更新し代表値・録画判定へ渡す
@@ -248,7 +308,9 @@ var update_representative_value = throttle(function () {
   if (packBuff.length > 0) packBuff.at(-1).int = current_int;
 
   var prevRecording = recording;
-  recording = Int >= record_threshold && !Suspended;
+  var aboveThreshold = Int >= record_threshold;
+  if (!aboveThreshold) autoRecordBlocked = false;
+  recording = !Suspended && wsConnected && (manualRecording || (aboveThreshold && !autoRecordBlocked));
   update_status();
   if (recording) {
     idb_add();
@@ -377,7 +439,7 @@ function loadWindow() {
 }
 
 //指定グループの名前・メモをIndexedDB(GroupMeta)へ保存
-function saveGroupMeta(group) {
+function saveGroupMeta(group, onComplete) {
   if (!group || group.headUid === undefined) return;
   openWaveformDB((_iDB) => {
     const _tx = _iDB.transaction(["GroupMeta"], "readwrite");
@@ -393,6 +455,7 @@ function saveGroupMeta(group) {
     }
     _tx.oncomplete = () => {
       _iDB.close();
+      if (onComplete) onComplete();
       refreshListIfIdle();
     };
   });
@@ -591,6 +654,7 @@ function openRecordView(group) {
   var maxIntStr = group.decoded.maxInt > -10 ? `${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})` : "? (-)";
   document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${maxIntStr}`;
   document.getElementById("record_memo").value = group.memo || "";
+  document.getElementById("memo_status").innerText = "";
 
   //グラフの縦軸範囲自動決定
   var max_amp = 0.001;
@@ -637,7 +701,8 @@ function draw_graphs() {
 
 //指定グループをCSVファイルとしてダウンロード保存
 function saveGroup(group) {
-  var fileName_d = `SMS-1_AutoSaved_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-").replaceAll(":", "-")}.csv`;
+  var safeName = ((group.name || "").trim() || "名称未設定").replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, "_");
+  var fileName_d = `SMS-1_${group.decoded.startDate.toLocaleString("ja-jp").replaceAll("/", "-").replaceAll(" ", "-").replaceAll(":", "-")}_${safeName}.csv`;
   var fileName = prompt("保存するファイル名を指定", fileName_d);
   if (fileName) {
     if (!fileName.toLowerCase().endsWith(".csv")) fileName += ".csv";
@@ -661,7 +726,14 @@ function create_csv(g) {
     var sid = decode_packet(g.packets.at(0).body).sid;
     var maxInt = g.decoded.maxInt > -10 ? g.decoded.maxInt : "-";
 
-    var csv = `sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt};,,\n`;
+    var name = (g.name || "").trim() || "名称未設定";
+    var memo = g.memo || "";
+    var metaCol = `name:${name}; memo: ${memo};`;
+    if (/[",\r\n]/.test(metaCol)) {
+      metaCol = `"${metaCol.replaceAll('"', '""')}"`;
+    }
+
+    var csv = `sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt};,${metaCol},\n`;
     csv += "x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]\n";
 
 
