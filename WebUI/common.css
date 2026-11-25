@@ -335,7 +335,7 @@ progress::-webkit-progress-bar {
 progress::-webkit-progress-value {
   background-color: #FFF;
   border-radius: 6px;
-  transition: width 0.2s ease;
+  transition: width 0.1s ease;
 }
 
 progress::-moz-progress-bar {

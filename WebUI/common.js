@@ -297,7 +297,7 @@ function handleData(data) {
 
   const splashProgress = document.getElementById("splash_progress");
   if (splashProgress && !initialDataReady) {
-    updateLoadingStatus(`波形を受信中 ${String(Math.round(Math.min(sum_length / sample_num, 1) * 100)).padStart(3, '0')}%`);
+    updateLoadingStatus(`波形を受信中 ${String(Math.min(99, Math.round(sum_length / sample_num * 100))).padStart(2, '0')}%`);
     splashProgress.value = is_history ? 0.2 + 0.8 * Math.min(sum_length / sample_num, 1) : 1;
   }
 

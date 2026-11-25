@@ -38,6 +38,13 @@ constexpr uint16_t COLOR_GrayText = 0xce59; // ボタン文字・グレー文字
 constexpr uint16_t COLOR_Grid     = 0x4208; // 波形グリッド
 constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操作時間[ms]
 
+constexpr int32_t MENU_BTN_W  = 145;
+constexpr int32_t MENU_BTN_H  = 54;
+constexpr int32_t MENU_BTN_X1 = 10;
+constexpr int32_t MENU_BTN_X2 = 165;
+constexpr int32_t MENU_BTN_Y1 = 35;
+constexpr int32_t MENU_BTN_Y2 = 99;
+
 
 const int sample_num = 6000;
 const int margin = 32; // 読んでいる途中にその値が更新、が無いように32samplesの余裕を持たせる
@@ -107,15 +114,15 @@ volatile unsigned long lastInteractionTime = 0;
 volatile bool sleeping = false;
 
 LGFX_Button qrBtn, menuBtn, backBtn;
-LGFX_Button wifiBtn, briBtn, lockBtn, ledBtn;
+LGFX_Button wifiBtn, briBtn, sleepBtn, ledBtn;
 
 enum ScreenMode { SCREEN_SUMMARY, SCREEN_QR, SCREEN_MENU };
 volatile ScreenMode screen_mode = SCREEN_SUMMARY;
 enum WaveformAxis { NS, EW, UD };
 volatile WaveformAxis current_axis = UD;
-volatile bool wifi_enabled = true;
-volatile bool sleep_locked = false;
-volatile bool led_enabled  = true;
+volatile bool wifi_enabled  = true;
+volatile bool sleep_enabled = true;
+volatile bool led_enabled   = true;
 bool svr_started = false;
 
 void setup() {
@@ -130,7 +137,7 @@ void setup() {
   prefs.begin("sms1", false);
   wifi_enabled       = prefs.getBool("wifi", true);
   current_brightness = prefs.getUChar("bri", 255);
-  sleep_locked       = prefs.getBool("lock", false);
+  sleep_enabled      = prefs.getBool("sleep", true);
   led_enabled        = prefs.getBool("led", true);
 
   M5.Display.setBrightness(current_brightness);
@@ -231,7 +238,7 @@ void loop() {
   static uint8_t curr_brightness = current_brightness;
   static ScreenMode curr_screen_mode = SCREEN_SUMMARY;
   static bool curr_wifi_enabled = wifi_enabled;
-  static bool curr_sleep_locked = sleep_locked;
+  static bool curr_sleep_enabled = sleep_enabled;
   static bool curr_led_enabled = led_enabled;
   static int BatteryLevel = 0;
 
@@ -239,7 +246,7 @@ void loop() {
   uint8_t new_brightness = current_brightness;
   ScreenMode new_screen_mode = screen_mode;
   bool new_wifi_enabled = wifi_enabled;
-  bool new_sleep_locked = sleep_locked;
+  bool new_sleep_enabled = sleep_enabled;
   bool new_led_enabled = led_enabled;
 
   bool bri_changed = false;
@@ -284,9 +291,9 @@ void loop() {
     prefs.putBool("wifi", new_wifi_enabled);
     settings_changed = true;
   }
-  if (new_sleep_locked != curr_sleep_locked) {
-    curr_sleep_locked = new_sleep_locked;
-    prefs.putBool("lock", new_sleep_locked);
+  if (new_sleep_enabled != curr_sleep_enabled) {
+    curr_sleep_enabled = new_sleep_enabled;
+    prefs.putBool("sleep", new_sleep_enabled);
     settings_changed = true;
   }
   if (new_led_enabled != curr_led_enabled) {
@@ -305,7 +312,7 @@ void loop() {
       if (curr_screen_mode != SCREEN_QR || settings_changed) drawQR(new_wifi_enabled);
     } else if (new_screen_mode == SCREEN_MENU) {
       if (curr_screen_mode != SCREEN_MENU || settings_changed || bri_changed) {
-        drawMenu(new_wifi_enabled, new_brightness, new_sleep_locked, new_led_enabled);
+        drawMenu(new_wifi_enabled, new_brightness, new_sleep_enabled, new_led_enabled);
       }
     } else {
       new_led_color = drawSummary(curr_screen_mode != SCREEN_SUMMARY);
@@ -336,7 +343,7 @@ void loop() {
   for (int i = 0; i < 5; i++) {
     if (sleeping != curr_sleeping) break;
     if (!sleeping && (current_brightness != curr_brightness || screen_mode != curr_screen_mode ||
-                      wifi_enabled != curr_wifi_enabled || sleep_locked != curr_sleep_locked ||
+                      wifi_enabled != curr_wifi_enabled || sleep_enabled != curr_sleep_enabled ||
                       led_enabled != curr_led_enabled)) break;
     delay(50);
   }
@@ -482,11 +489,11 @@ void init_display() {
   qrBtn.initButtonUL  (&canvas,  19, 170,  45, 49, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "QR");
   menuBtn.initButtonUL(&canvas, 256, 170,  45, 49, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "Menu");
   backBtn.initButtonUL(&canvas, 256, 170,  45, 49, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
-  wifiBtn.initButtonUL(&canvas,  10,  35, 145, 54, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
-  briBtn.initButtonUL (&canvas, 165,  35, 145, 54, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
-  lockBtn.initButtonUL(&canvas,  10,  99, 145, 54, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
-  ledBtn.initButtonUL (&canvas, 165,  99, 145, 54, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
-  LGFX_Button* btns[] = { &qrBtn, &menuBtn, &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
+  wifiBtn.initButtonUL(&canvas, MENU_BTN_X1, MENU_BTN_Y1, MENU_BTN_W, MENU_BTN_H, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  briBtn.initButtonUL (&canvas, MENU_BTN_X2, MENU_BTN_Y1, MENU_BTN_W, MENU_BTN_H, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  sleepBtn.initButtonUL(&canvas, MENU_BTN_X1, MENU_BTN_Y2, MENU_BTN_W, MENU_BTN_H, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  ledBtn.initButtonUL  (&canvas, MENU_BTN_X2, MENU_BTN_Y2, MENU_BTN_W, MENU_BTN_H, COLOR_BtnBD, COLOR_BtnBG, COLOR_GrayText, "");
+  LGFX_Button* btns[] = { &qrBtn, &menuBtn, &backBtn, &wifiBtn, &briBtn, &sleepBtn, &ledBtn };
   for (auto* b : btns) b->setDrawCb(drawBtnCb);
 }
 
@@ -610,16 +617,38 @@ void drawQR(bool wifiOn) {
   canvas.drawCentreString("Tap to return", 160, 208, &fonts::lgfxJapanGothicP_12);
 }
 
-//設定メニュー画面の描画
-void drawMenu(bool wifiOn, uint8_t bri, bool lockOn, bool ledOn) {
-  canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
+//設定メニューボタンの描画（左：項目名、右：現在値）
+void drawMenuBtn(LGFX_Button& btn, int32_t x, int32_t y,
+                 const char* title, const char* value, uint16_t valColor) {
+  constexpr int32_t PAD = 10;
+
+  btn.drawButton(false, "");
+
+  int32_t cy = y + MENU_BTN_H / 2;
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
 
-  const char* briStr = (bri < 100) ? "Disp: Low" : (bri < 200) ? "Disp: Mid" : "Disp: High";
-  wifiBtn.drawButton(false, wifiOn ? "WiFi: ON" : "WiFi: OFF");
-  briBtn.drawButton (false, briStr);
-  lockBtn.drawButton(false, lockOn ? "Lock: ON" : "Lock: OFF");
-  ledBtn.drawButton (false, ledOn  ? "LED: ON"  : "LED: OFF");
+  canvas.setTextColor(COLOR_GrayText, COLOR_BtnBG);
+  canvas.setTextDatum(ML_DATUM);
+  canvas.drawString(title, x + PAD, cy);
+
+  canvas.setTextColor(valColor, COLOR_BtnBG);
+  canvas.setTextDatum(MR_DATUM);
+  canvas.drawString(value, x + MENU_BTN_W - PAD, cy);
+
+  canvas.setTextDatum(0);
+}
+
+//設定メニュー画面の描画
+void drawMenu(bool wifiOn, uint8_t bri, bool sleepOn, bool ledOn) {
+  canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
+
+  const char* briStr = (bri < 100) ? "Low" : (bri < 200) ? "Mid" : "High";
+
+  drawMenuBtn(wifiBtn,  MENU_BTN_X1, MENU_BTN_Y1, "WiFi",  wifiOn  ? "ON" : "OFF", wifiOn  ? GREEN : COLOR_GrayText);
+  drawMenuBtn(briBtn,   MENU_BTN_X2, MENU_BTN_Y1, "Disp",  briStr,                 COLOR_GrayText);
+  drawMenuBtn(sleepBtn, MENU_BTN_X1, MENU_BTN_Y2, "Sleep", sleepOn ? "ON" : "OFF", sleepOn ? GREEN : COLOR_GrayText);
+  drawMenuBtn(ledBtn,   MENU_BTN_X2, MENU_BTN_Y2, "LED",   ledOn   ? "ON" : "OFF", ledOn   ? GREEN : COLOR_GrayText);
+
   canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
   backBtn.drawButton(false, "Prev");
 }
@@ -1158,7 +1187,7 @@ void TouchTask(void *pvParameters){
     static bool Ignore_touch = false;
 
     ScreenMode prev_mode = screen_mode;
-    LGFX_Button* allBtns[] = { &qrBtn, &menuBtn, &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
+    LGFX_Button* allBtns[] = { &qrBtn, &menuBtn, &backBtn, &wifiBtn, &briBtn, &sleepBtn, &ledBtn };
     if (sleeping || Ignore_touch) {
       for (auto* b : allBtns) {
         b->press(false);
@@ -1181,13 +1210,13 @@ void TouchTask(void *pvParameters){
       if (t.wasPressed()) screen_mode = SCREEN_SUMMARY;
     
     } else if (screen_mode == SCREEN_MENU) {
-      LGFX_Button* menuBtns[] = { &backBtn, &wifiBtn, &briBtn, &lockBtn, &ledBtn };
+      LGFX_Button* menuBtns[] = { &backBtn, &wifiBtn, &briBtn, &sleepBtn, &ledBtn };
       for (auto* b : menuBtns) b->press(t.isPressed() && b->contains(t.x, t.y));
 
-      if (backBtn.justPressed())      screen_mode = SCREEN_SUMMARY;
-      else if (wifiBtn.justPressed()) wifi_enabled = !wifi_enabled;
-      else if (lockBtn.justPressed()) sleep_locked = !sleep_locked;
-      else if (ledBtn.justPressed())  led_enabled  = !led_enabled;
+      if (backBtn.justPressed())       screen_mode = SCREEN_SUMMARY;
+      else if (wifiBtn.justPressed())  wifi_enabled  = !wifi_enabled;
+      else if (sleepBtn.justPressed()) sleep_enabled = !sleep_enabled;
+      else if (ledBtn.justPressed())   led_enabled   = !led_enabled;
       else if (briBtn.justPressed()) {
         if (current_brightness < 100)      current_brightness = 140;
         else if (current_brightness < 200) current_brightness = 255;
@@ -1208,7 +1237,7 @@ void TouchTask(void *pvParameters){
       Ignore_touch = false;
     }
 
-    if (!sleeping && !sleep_locked && (long)(millis() - lastInteractionTime) > SLEEP_TIMEOUT_MS) {
+    if (!sleeping && sleep_enabled && (long)(millis() - lastInteractionTime) > SLEEP_TIMEOUT_MS) {
       sleeping = true;
     }
   }
