@@ -200,6 +200,14 @@ function initCommon() {
   document.querySelectorAll('canvas').forEach(function (el) {
     resizeObserver.observe(el);
   });
+  //radio,checkboxのオートコンプリートキャンセル
+  document.querySelectorAll('input').forEach((el) => {
+    if (el.type === "checkbox" || el.type === "radio") {
+      el.checked = el.defaultChecked;
+    } else if (el.type === "range") {
+      el.value = el.defaultValue;
+    }
+  });
 }
 initCommon();
 
