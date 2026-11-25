@@ -79,6 +79,11 @@
     <main id="main_content" tabindex="-1">
         <div id="waveform_sect">
             <div id="graph_wrap" role="region" aria-label="波形グラフ（視覚表示）">
+                <div id="spec_legend" role="group" aria-label="スペクトログラム強度凡例" style="display: none;">
+                    <span id="spec_min_db">-60 dB</span>
+                    <span class="spec_bar" aria-hidden="true"></span>
+                    <span id="spec_max_db">0 dB</span>
+                </div>
                 <div class="wf_wrap">
                     <div class="wf_left" aria-hidden="true">
                         <div class="v_max"></div><span>NS<span class="graph_unit">[gal]</span></span>
@@ -113,7 +118,8 @@
                         <div id="date_scale" role="group" aria-label="表示時間範囲"><span id="date_start">--:--:--</span> <span id="date_range">Δt=--</span> <span id="date_end">--:--:--</span></div>
                     </div>
                     <div id="zoom-controls" role="group" aria-label="グラフズーム設定">
-                        <div class="zoom_wrap"><label for="set-v-zoom">縦ズーム</label> <input type="range" id="set-v-zoom" max="2" min="-4" step="0.01" value="1" disabled> <label for="auto-v-max"><input type="checkbox" id="auto-v-max" aria-label="縦軸ズーム自動" checked>自動</label></div>
+                        <div class="zoom_wrap" id="v_zoom_wrap"><label for="set-v-zoom">縦ズーム</label> <input type="range" id="set-v-zoom" max="2" min="-4" step="0.01" value="1" disabled> <label for="auto-v-max"><input type="checkbox" id="auto-v-max" aria-label="縦軸ズーム自動" checked>自動</label></div>
+                        <div class="zoom_wrap" id="spec_zoom_wrap" style="display: none;"><label for="set-spec-gain">表示上限</label> <input type="range" id="set-spec-gain" min="-50" max="60" step="1" value="10"> <span></span></div>
                         <div class="zoom_wrap"><label for="set-h-zoom">横ズーム</label> <input type="range" id="set-h-zoom" max="0.998" min="0" step="0.002" value="0"></div>
                     </div>
                     <div id="mode-controls" role="group" aria-label="表示モード設定">

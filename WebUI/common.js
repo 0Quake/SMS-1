@@ -66,6 +66,7 @@ var current_tab = "acc";
 var graphType = "waveform";
 var remove_g = true;
 var graph_source = null;
+var spec_max_db = 10;
 
 const canvas_x = document.getElementById("waveform_x");
 const canvas_y = document.getElementById("waveform_y");
@@ -142,6 +143,8 @@ function initCommon() {
 
   document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50));
   document.getElementById("set-v-zoom").addEventListener("change", setVzoom);
+  document.getElementById("set-spec-gain")?.addEventListener("input", throttle(setSpecGain, 50));
+  document.getElementById("set-spec-gain")?.addEventListener("change", setSpecGain);
   document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
   document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
   document.getElementById("set-h-zoom").addEventListener("dblclick", resetHzoom);
@@ -523,7 +526,14 @@ function draw_graphs() {
   document.getElementById("date_range").textContent = `Δt=${dt < 10 ? dt.toFixed(2) : dt.toFixed(1)}s`;
   document.getElementById("date_end").textContent = new Date(end_date).toLocaleTimeString("ja-JP");
 
+  const vZoomWrap = document.getElementById("v_zoom_wrap");
+  const specZoomWrap = document.getElementById("spec_zoom_wrap");
+  const legend = document.getElementById("spec_legend");
+
   if (graphType == "waveform") {
+    if (vZoomWrap) vZoomWrap.style.display = "";
+    if (specZoomWrap) specZoomWrap.style.display = "none";
+    if (legend) legend.style.display = "none";
     document.getElementById("set-v-zoom").disabled = document.getElementById("auto-v-max").checked;
     document.getElementById("auto-v-max").disabled = false;
 
@@ -546,19 +556,36 @@ function draw_graphs() {
       el.textContent = unit;
     });
 
+    canvas_y.setAttribute("aria-label", "NS方向 波形グラフ");
+    canvas_x.setAttribute("aria-label", "EW方向 波形グラフ");
+    canvas_z.setAttribute("aria-label", "UD方向 波形グラフ");
+    canvas_r.setAttribute("aria-label", "3軸合成 波形グラフ");
+
     draw_waveform(waveform.x, canvas_x, ctx_x);
     draw_waveform(waveform.y, canvas_y, ctx_y);
     draw_waveform(waveform.z, canvas_z, ctx_z);
     draw_waveform(waveform.r, canvas_r, ctx_r);
   } else if (graphType == "spectrogram") {
-    document.getElementById("set-v-zoom").disabled = true;
-    document.getElementById("auto-v-max").disabled = true;
+    if (vZoomWrap) vZoomWrap.style.display = "none";
+    if (specZoomWrap) specZoomWrap.style.display = "";
+    const [minDb, maxDb] = getSpecDbRange();
+    document.getElementById("set-spec-gain")?.setAttribute("aria-valuetext", `${minDb} 〜 ${maxDb} dB`);
+    if (legend) {
+      legend.style.display = "flex";
+      document.getElementById("spec_min_db").textContent = `${minDb} dB`;
+      document.getElementById("spec_max_db").textContent = `${maxDb} dB`;
+    }
 
     document.querySelectorAll(".graph_unit").forEach(function (el) {
       el.textContent = "[Hz]";
     });
     document.querySelectorAll(".v_max").forEach(function (el) { el.textContent = "50"; });
     document.querySelectorAll(".v_min").forEach(function (el) { el.textContent = "0"; });
+
+    canvas_y.setAttribute("aria-label", "NS方向 スペクトログラム (0〜50 Hz)");
+    canvas_x.setAttribute("aria-label", "EW方向 スペクトログラム (0〜50 Hz)");
+    canvas_z.setAttribute("aria-label", "UD方向 スペクトログラム (0〜50 Hz)");
+    canvas_r.setAttribute("aria-label", "3軸合成 スペクトログラム (0〜50 Hz)");
 
     draw_spectrogram(waveform.x, canvas_x, ctx_x, "x");
     draw_spectrogram(waveform.y, canvas_y, ctx_y, "y");
@@ -750,14 +777,26 @@ function makeSpectrogramFrame(wave, resolution_x, winSize) {
   return frame;
 }
 
+const SPEC_RANGE_DB = 60; // スペクトログラムのダイナミックレンジ幅[dB]
+
+//スペクトログラムの[minDb, maxDb]を算出
+function getSpecDbRange() {
+  return [spec_max_db - SPEC_RANGE_DB, spec_max_db];
+}
+
+//スペクトログラム感度スライダー変更時のハンドラ
+function setSpecGain() {
+  spec_max_db = Number(this.value);
+  draw_graphs();
+}
+
 //スペクトログラムのヘルパー ImageData生成
 function makeSpectrogramImg(resolution_x, frame, winSize) {
   const resolution_y = winSize / 2;//半分以降の折り返し部分を捨てる
 
-  const imgData = new ImageData(resolution_x, resolution_y);;
+  const imgData = new ImageData(resolution_x, resolution_y);
   const pixels = imgData.data;
-  const minDb = -60; // 仮の下限（後で実測に合わせて調整）
-  const maxDb = 20;  // 仮の上限
+  const [minDb, maxDb] = getSpecDbRange();
   for (let x = 0; x < resolution_x; x++) {
     for (let bin = 0; bin < resolution_y; bin++) {
       const db = frame[x][bin];
@@ -783,6 +822,13 @@ function drawScale(canvas, ctx, len = sample_num) {
 
 //時間軸（縦線）のグリッド描画（表示幅に応じて間隔を自動調整）
 function drawTimeGrid(canvas, ctx, len) {
+  if (graphType == "waveform") {
+    var colors = ["#4f4f53", "#363639"];
+  } else if (graphType == "spectrogram") {
+    var colors = ["#FFFFFF20", "#FFFFFF40"];
+  }
+
+
   ctx.lineWidth = 1;
 
   var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
@@ -813,9 +859,9 @@ function drawTimeGrid(canvas, ctx, len) {
   ctx.lineWidth = 1;
   for (let i = first; i <= end_index; i += step) {
     if (i % step2 === 0) {
-      ctx.strokeStyle = "#4f4f53";
+      ctx.strokeStyle = colors[0];
     } else {
-      ctx.strokeStyle = "#363639";
+      ctx.strokeStyle = colors[1];
     }
     var x = ((i - start_index) / (end_index - start_index)) * canvas.width;
     ctx.beginPath();
@@ -831,16 +877,18 @@ function drawAmplitudeGrid(canvas, ctx) {
   if (graphType == "waveform") {
     var line_count = GetMaxDigit(vertical_max);
     if (line_count === 1) line_count = 5;//最大桁1のときは特例5分割
+    ctx.strokeStyle = "#363639";
   } else if (graphType == "spectrogram") {
     var line_count = 5;
+    ctx.strokeStyle = "#FFFFFF20";
   }
 
   ctx.lineWidth = 1;
-  ctx.strokeStyle = "#363639";
   var freq = line_count > 6 ? 2 : 1;//10本以上なら一個とばしに
   for (let i = 0; i <= line_count; i += freq) {
     var v_center = canvas.height * 0.5;
     var y_offset = (i / line_count / 2) * canvas.height;
+
     //下半分の目盛
     var y = v_center + y_offset
     ctx.beginPath();
@@ -848,12 +896,14 @@ function drawAmplitudeGrid(canvas, ctx) {
     ctx.lineTo(canvas.width, y);
     ctx.stroke();
 
-    //上半分の目盛
-    var y = v_center - y_offset
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(canvas.width, y);
-    ctx.stroke();
+    //上半分の目盛、ただし中央の2重描画防止
+    if (i != 0) {
+      var y = v_center - y_offset
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
   }
 }
 
