@@ -544,11 +544,13 @@ function draw_graphs() {
   const vZoomWrap = document.getElementById("v_zoom_wrap");
   const specZoomWrap = document.getElementById("spec_zoom_wrap");
   const legend = document.getElementById("spec_legend");
+  const cvsRWrap = document.getElementById("cvs_r_wrap");
 
   if (graphType == "waveform") {
     if (vZoomWrap) vZoomWrap.style.display = "";
     if (specZoomWrap) specZoomWrap.style.display = "none";
     if (legend) legend.style.display = "none";
+    if (cvsRWrap) cvsRWrap.style.height = "";
     document.getElementById("set-v-zoom").disabled = document.getElementById("auto-v-max").checked;
     document.getElementById("auto-v-max").disabled = false;
 
@@ -578,6 +580,7 @@ function draw_graphs() {
   } else if (graphType == "spectrogram") {
     if (vZoomWrap) vZoomWrap.style.display = "none";
     if (specZoomWrap) specZoomWrap.style.display = "";
+    if (cvsRWrap) cvsRWrap.style.height = "150px";
     const [minDb, maxDb] = getSpecDbRange();
     document.getElementById("set-spec-gain")?.setAttribute("aria-valuetext", `上限 ${maxDb} dB（表示範囲 ${minDb} 〜 ${maxDb} dB）`);
     if (legend) {
