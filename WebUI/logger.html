@@ -88,28 +88,28 @@
                             <div class="v_max"></div><span>NS<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
-                        <div class="cvs_wrap"><canvas height="200" id="waveform_y" width="400" role="img" aria-label="NS方向 波形グラフ"></canvas></div>
+                        <div class="cvs_wrap"><canvas height="200" id="waveform_y" width="400" role="img" aria-label="NS方向 グラフ"></canvas></div>
                     </div>
                     <div class="wf_wrap">
                         <div class="wf_left" aria-hidden="true">
                             <div class="v_max"></div><span>EW<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
-                        <div class="cvs_wrap"><canvas height="200" id="waveform_x" width="400" role="img" aria-label="EW方向 波形グラフ"></canvas></div>
+                        <div class="cvs_wrap"><canvas height="200" id="waveform_x" width="400" role="img" aria-label="EW方向 グラフ"></canvas></div>
                     </div>
                     <div class="wf_wrap">
                         <div class="wf_left" aria-hidden="true">
                             <div class="v_max"></div><span>UD<span class="graph_unit">[gal]</span></span>
                             <div class="v_min"></div>
                         </div>
-                        <div class="cvs_wrap"><canvas height="200" id="waveform_z" width="400" role="img" aria-label="UD方向 波形グラフ"></canvas></div>
+                        <div class="cvs_wrap"><canvas height="200" id="waveform_z" width="400" role="img" aria-label="UD方向 グラフ"></canvas></div>
                     </div>
                     <div class="wf_wrap" id="wf_r_wrap">
                         <div class="wf_left" aria-hidden="true">
                             <div class="v_max"></div><span>合成<span class="graph_unit">[gal]</span></span>
                             <div class="v_min_r">0</div>
                         </div>
-                        <div class="cvs_wrap" id="cvs_r_wrap"><canvas height="200" id="waveform_res" width="400" role="img" aria-label="3軸合成 波形グラフ"></canvas></div>
+                        <div class="cvs_wrap" id="cvs_r_wrap"><canvas height="200" id="waveform_res" width="400" role="img" aria-label="3軸合成 グラフ"></canvas></div>
                     </div>
                     <div id="bottom-control">
                         <div class="wf_wrap" aria-hidden="true">
@@ -118,7 +118,7 @@
                         </div>
                         <div id="zoom-controls" role="group" aria-label="グラフズーム設定">
                             <div class="zoom_wrap" id="v_zoom_wrap"><label for="set-v-zoom">縦軸ズーム</label> <input type="range" id="set-v-zoom" max="2" min="-4" step="0.01" value="1" disabled> <label for="auto-v-max"><input type="checkbox" id="auto-v-max" aria-label="縦軸ズーム自動" checked>自動</label></div>
-                            <div class="zoom_wrap" id="spec_zoom_wrap" style="display: none;"><label for="set-spec-gain">表示上限</label> <input type="range" id="set-spec-gain" min="-50" max="60" step="1" value="10"> <span></span></div>
+                            <div class="zoom_wrap" id="spec_zoom_wrap" style="display: none;"><label for="set-spec-gain">表示上限</label> <input type="range" id="set-spec-gain" min="-50" max="60" step="1" value="10" aria-valuetext="上限 10 dB（表示範囲 -50 〜 10 dB）"> <span></span></div>
                             <div class="zoom_wrap"><label for="set-h-zoom">横軸ズーム</label> <input type="range" id="set-h-zoom" max="1" min="0" step="0.001" value="0"></div>
                         </div>
                         <div id="mode-controls" role="group" aria-label="表示モード設定">
@@ -139,7 +139,7 @@
                 <section id="detail" aria-labelledby="detail_heading">
                     <h2 id="detail_heading">詳細情報</h2>
                     <div id="detail_content"></div>
-                    <small>荷軽減のために間引いて表示しています。震度はデータ長全体をウィンドウとした値です。</small>
+                    <small>負荷軽減のために間引いて表示しています。震度はデータ長全体をウィンドウとした値です。</small>
 
                     <h2 id="memo_heading">メモ（自由入力）<span id="memo_status" role="status" aria-live="polite"></span></h2>
                     <textarea id="record_memo" rows="2" aria-label="メモ欄"></textarea>

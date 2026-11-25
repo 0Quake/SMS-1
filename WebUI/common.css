@@ -279,6 +279,10 @@ body.grabbing * {
   display: flex;
   gap: 3px;
   justify-content: center;
+  flex-wrap: wrap;
+  font-size: 14px;
+  overflow-y: hidden;
+  overflow-x: auto;
 }
 .control_group{
   display: inline-flex;
@@ -287,13 +291,18 @@ body.grabbing * {
   padding: 3px;
   gap: 3px;
   background: var(--bg-main);
+  text-align: center;
 }
 #mode-controls label{
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   border: solid 1px transparent;
   border-radius: 3px;
   margin: 0;
-  padding: 1px 6px;
+  padding: 2px 6px;
   color: #CCC;
+  white-space: nowrap;
 }
 #mode-controls label input{
   margin: 0 4px 0 0;

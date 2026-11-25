@@ -563,11 +563,6 @@ function draw_graphs() {
       el.textContent = unit;
     });
 
-    canvas_y.setAttribute("aria-label", "NS方向 波形グラフ");
-    canvas_x.setAttribute("aria-label", "EW方向 波形グラフ");
-    canvas_z.setAttribute("aria-label", "UD方向 波形グラフ");
-    canvas_r.setAttribute("aria-label", "3軸合成 波形グラフ");
-
     draw_waveform(waveform.x, canvas_x, ctx_x);
     draw_waveform(waveform.y, canvas_y, ctx_y);
     draw_waveform(waveform.z, canvas_z, ctx_z);
@@ -576,7 +571,7 @@ function draw_graphs() {
     if (vZoomWrap) vZoomWrap.style.display = "none";
     if (specZoomWrap) specZoomWrap.style.display = "";
     const [minDb, maxDb] = getSpecDbRange();
-    document.getElementById("set-spec-gain")?.setAttribute("aria-valuetext", `${minDb} 〜 ${maxDb} dB`);
+    document.getElementById("set-spec-gain")?.setAttribute("aria-valuetext", `上限 ${maxDb} dB（表示範囲 ${minDb} 〜 ${maxDb} dB）`);
     if (legend) {
       legend.style.display = "flex";
       document.getElementById("spec_min_db").textContent = `${minDb} dB`;
@@ -588,11 +583,6 @@ function draw_graphs() {
     });
     document.querySelectorAll(".v_max").forEach(function (el) { el.textContent = "50"; });
     document.querySelectorAll(".v_min").forEach(function (el) { el.textContent = "0"; });
-
-    canvas_y.setAttribute("aria-label", "NS方向 スペクトログラム (0〜50 Hz)");
-    canvas_x.setAttribute("aria-label", "EW方向 スペクトログラム (0〜50 Hz)");
-    canvas_z.setAttribute("aria-label", "UD方向 スペクトログラム (0〜50 Hz)");
-    canvas_r.setAttribute("aria-label", "3軸合成 スペクトログラム (0〜50 Hz)");
 
     draw_spectrogram(waveform.x, canvas_x, ctx_x, "x");
     draw_spectrogram(waveform.y, canvas_y, ctx_y, "y");
