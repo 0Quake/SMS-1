@@ -80,7 +80,7 @@ function inlineAssets(html, baseDir) {
   });
 
   if (hasJsPlaceholder) {
-    const bundledJs = `(function(){\n${jsChunks.join("\n;\n")}\n})();`;
+    const bundledJs = `(function(){\n;\n${jsChunks.join("\n;\n")}\n})();`;
     html = html.replace("<!--__INLINE_JS__-->", () => `<script>\n${bundledJs}\n</script>`);
   }
 

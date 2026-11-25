@@ -101,6 +101,32 @@ function update_view() {
   update_level_meter();
 }
 
+var smoothScroll_timeout;
+var smoothScroll_enabled = false;
+function smoothScroll_anm() {
+  if (smoothScroll_enabled) {
+    if (last_recDate) smoothScroll_offset = Math.floor(sampling_freq * (new Date() - last_recDate) / 1000);
+    else smoothScroll_offset = 0
+    draw_graphs();
+  }
+
+  if (smoothScroll_timeout) clearTimeout(smoothScroll_timeout);
+  smoothScroll_timeout = setTimeout(function () {
+    requestAnimationFrame(smoothScroll_anm)
+  }, smoothScroll_enabled ?
+    (xzoomfactor < 0.4 ? 33 : 80) :
+    500)
+}
+
+window.addEventListener("load", function () {
+  smoothScroll_anm();
+});
+document.getElementById("graph_smoothScroll")?.addEventListener('change', (e) => {
+  smoothScroll_enabled = document.getElementById("graph_smoothScroll").checked;
+  if (!smoothScroll_enabled) smoothScroll_offset = 0;
+  draw_graphs();
+});
+
 //最新加速度から傾斜角を算出し水平器バブルの位置と角度表示を更新
 function update_level_meter() {
   if (acc && acc.x.length > 0) {

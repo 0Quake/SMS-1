@@ -60,6 +60,7 @@ var current_int = -999;
 var vertical_max = 1;
 var xzoomfactor = 1;
 var x_scroll = 0.5;
+var smoothScroll_offset = 0;
 var drag_startX = null;
 var origin_scroll = 0;
 var current_tab = "acc";
@@ -288,6 +289,7 @@ function handleData(data) {
   }
 
   last_recDate = new Date();
+  smoothScroll_offset = 0;
   last_seq = sequence;
 
   if (packBuff.length > 0 && packBuff.at(-1).uid) {
@@ -439,23 +441,28 @@ function sensor_status(status) {
 //
 
 //波形描画 draw_spectrogram互換
-function draw_waveform(xyz_wave, canvas, ctx) {
-  if (!xyz_wave) return;
+function draw_waveform(wave, canvas, ctx) {
+  if (!wave) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  drawScale(canvas, ctx, xyz_wave.length);
+  drawScale(canvas, ctx, wave.length);
 
   ctx.lineWidth = 2;
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#FFF";
   ctx.beginPath();
 
-  var start_index = Math.round(xyz_wave.length * ((1 - xzoomfactor) * x_scroll));
-  var end_index = Math.round(xyz_wave.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+  var start_index = Math.round(wave.length * ((1 - xzoomfactor) * x_scroll));
+  var end_index = Math.round(wave.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
   if (end_index <= start_index) return;
-  var trimed_data = xyz_wave.slice(start_index, end_index);
+  var waveWithOffset = [
+    ...wave,
+    ...new Array(Math.min(smoothScroll_offset, sample_num)).fill(0)
+  ].slice(-wave.length)
 
-  var max_points = 2000;
+  var trimed_data = waveWithOffset.slice(start_index, end_index);
+
+  var max_points = 6000;
   if (trimed_data.length > max_points) {
     var mabiki = Math.ceil(trimed_data.length / (max_points / 2));
     var mabikiData = [];
@@ -623,15 +630,18 @@ const resolution_x = 100;
 // winSize_L > winSize_H前提で書いてるので注意
 const winSize_L = 2 ** 7;
 const winSize_H = 2 ** 6;
-function draw_spectrogram(xyz_wave, canvas, ctx, axis) {
-  if (!xyz_wave) return;
+function draw_spectrogram(wave, canvas, ctx, axis) {
+  if (!wave) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const sx = resolution_x * ((1 - xzoomfactor) * x_scroll);
+  const offset_x = (graph_source?.padToSampleNum && smoothScroll_offset > 0)
+    ? resolution_x * (smoothScroll_offset / wave.length)
+    : 0;
+  const sx = resolution_x * ((1 - xzoomfactor) * x_scroll) + offset_x;
   const sw = resolution_x * xzoomfactor;
-  if (sw <= 0) return;
+  if (sw <= 0 || sx >= resolution_x) return;
 
-  const frame_full = mixedSpectrogramFrame(xyz_wave, axis);
+  const frame_full = mixedSpectrogramFrame(wave, axis);
 
   cvs.width = resolution_x;
   cvs.height = winSize_L / 2;
@@ -640,7 +650,7 @@ function draw_spectrogram(xyz_wave, canvas, ctx, axis) {
   ctx.imageSmoothingEnabled = true; // ぼかす
   ctx.drawImage(cvs, sx, 0, sw, cvs.height, 0, 0, canvas.width, canvas.height);
 
-  drawScale(canvas, ctx, xyz_wave.length);
+  drawScale(canvas, ctx, wave.length);
 }
 
 const CMAP_VIRIDIS = [
@@ -689,7 +699,7 @@ var SpectrogramFrame_archive = {
   "z": {},
   "r": {},
 }
-function mixedSpectrogramFrame(xyz_wave, axis) {
+function mixedSpectrogramFrame(wave, axis) {
   const cacheKey = graph_source ? graph_source.cacheKey : uidCounter;
   if (
     SpectrogramFrame_archive[axis].sequence === cacheKey &&
@@ -699,8 +709,8 @@ function mixedSpectrogramFrame(xyz_wave, axis) {
     return SpectrogramFrame_archive[axis].frame;
   }
 
-  const frame_L = makeSpectrogramFrame(xyz_wave, resolution_x, winSize_L);
-  const frame_H = makeSpectrogramFrame(xyz_wave, resolution_x, winSize_H);
+  const frame_L = makeSpectrogramFrame(wave, resolution_x, winSize_L);
+  const frame_H = makeSpectrogramFrame(wave, resolution_x, winSize_H);
 
   const frame_mixed = [];
   for (let x = 0; x < resolution_x; x++) {
@@ -739,6 +749,9 @@ function makeSpectrogramFrame(wave, resolution_x, winSize) {
     0.5 * (1 - Math.cos((2 * Math.PI * i) / (winSize - 1)))
   );
 
+  const real = new Float64Array(winSize);
+  const imag = new Float64Array(winSize);
+
   const frame = [];
   for (let i = 0; i < resolution_x; i++) {
     var padding = [0, 0];//左右が境界をはみ出す場合のゼロ埋め量
@@ -755,20 +768,19 @@ function makeSpectrogramFrame(wave, resolution_x, winSize) {
       rightEnd = wave.length;
     }
 
-    var waveInWin = [
-      ...Array(padding[0]).fill(wave[leftEnd]),
-      ...wave.slice(leftEnd, rightEnd),
-      ...Array(padding[1]).fill(wave[rightEnd - 1]),
-    ];
-    var wave_hann = waveInWin.map((v, i) => [v * hann[i], 0]);
+    let pos = 0;
+    const leftVal = wave[leftEnd];
+    for (let k = 0; k < padding[0]; k++, pos++) real[pos] = leftVal * hann[pos];
+    for (let k = leftEnd; k < rightEnd; k++, pos++) real[pos] = wave[k] * hann[pos];
+    const rightVal = wave[rightEnd - 1];
+    for (let k = 0; k < padding[1]; k++, pos++) real[pos] = rightVal * hann[pos];
+    imag.fill(0);
 
-    const spectrum = fft(wave_hann);
+    transform(real, imag);
 
     const mag_dB = new Float32Array(resolution_y);//ガベージコレクション最適化で型と長さ設定
     for (let y = 0; y < resolution_y; y++) {
-      const r = spectrum[y][0];
-      const i = spectrum[y][1];
-      const mag = Math.hypot(r, i) / winSize;
+      const mag = Math.hypot(real[y], imag[y]) / winSize;
       mag_dB[y] = 20 * Math.log10(mag + 1e-6);//dBに変換
     }
 
@@ -1050,57 +1062,25 @@ function DCRemoval(data) {
 function filter_wave(acc, filter_func) {
   var fft_len = FFT_num;
   while (fft_len < acc.length) fft_len *= 2;
-  var acc_complex = new Array(fft_len);
+  const real = new Float64Array(fft_len);
+  const imag = new Float64Array(fft_len);
+  for (let i = 0; i < acc.length; i++) real[i] = acc[i];
+
+  transform(real, imag);
+
   for (let i = 0; i < fft_len; i++) {
-    acc_complex[i] = [i < acc.length ? acc[i] : 0, 0];
+    const i_tmp = (i > fft_len / 2) ? (fft_len - i) : i;
+    const freq = i_tmp * sampling_freq / fft_len;
+    const filter = filter_func(freq);
+    real[i] *= filter;
+    imag[i] *= filter;
   }
 
-  var fft_r = fft(acc_complex);
+  inverseTransform(real, imag);
 
-  fft_r.forEach(function (el, i) {
-    if (i > fft_len / 2) {//ナイキスト周波数以降の値は折り返し
-      var i_tmp = fft_len - i;
-    } else {
-      var i_tmp = i;
-    }
-
-    var freq = i_tmp * sampling_freq / fft_len;
-    var filter = filter_func(freq);
-    el[0] *= filter;
-    el[1] *= filter;
-  });
-
-  var ifft_r = ifft(fft_r);
-  ifft_r = ifft_r.map(([r]) => r);
-
-  return ifft_r.slice(0, acc.length);
-}
-
-function expi(theta) { return [Math.cos(theta), Math.sin(theta)]; }
-function iadd([ax, ay], [bx, by]) { return [ax + bx, ay + by]; }
-function isub([ax, ay], [bx, by]) { return [ax - bx, ay - by]; }
-function imul([ax, ay], [bx, by]) { return [ax * bx - ay * by, ax * by + ay * bx]; }
-//基数2 Cooley-Tukey 再帰FFT本体（複素数演算を内包）
-function fftrec(c, T, N, s = 0, w = 1) {
-  if (N === 1) return [c[s]];
-
-  const Nh = N / 2, Td = T * 2, wd = w * 2;
-  const rec = fftrec(c, Td, Nh, s, wd).concat(fftrec(c, Td, Nh, s + w, wd));
-  for (let i = 0; i < Nh; i++) {
-    const l = rec[i], re = imul(rec[i + Nh], expi(T * i));
-    [rec[i], rec[i + Nh]] = [iadd(l, re), isub(l, re)];
-  }
-  return rec;
-}
-//順離散フーリエ変換 (FFT)
-function fft(f) {
-  const N = f.length, T = -2 * Math.PI / N;
-  return fftrec(f, T, N);
-}
-//逆離散フーリエ変換 (IFFT)
-function ifft(F) {
-  const N = F.length, T = 2 * Math.PI / N;
-  return fftrec(F, T, N).map(([r, i]) => [r / N, i / N]);
+  const out = new Array(acc.length);
+  for (let i = 0; i < acc.length; i++) out[i] = real[i] / fft_len;
+  return out;
 }
 
 //Smoothstep
