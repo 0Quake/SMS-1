@@ -10,9 +10,17 @@ const MINIFY_OPTIONS = {
   removeRedundantAttributes: true,
   removeScriptTypeAttributes: true,
   removeStyleLinkTypeAttributes: true,
+  removeAttributeQuotes: true,
+  removeOptionalTags: true,
+  sortAttributes: true,
+  sortClassName: true,
   useShortDoctype: true,
-  minifyCSS: true,
-  minifyJS: true,
+  minifyCSS: { level: 2 },
+  minifyJS: {
+    compress: {
+      passes: 2,
+    },
+  },
 };
 
 const EXTERNAL_URL_RE = /^(?:https?:)?\/\/|^data:/i;
@@ -48,7 +56,9 @@ function inlineAssets(html, baseDir) {
     return `<style>\n${css}\n</style>`;
   });
 
-  // JS (<script src="..."></script>)
+  // JS (<script src="..."></script>): ローカルJSを1つのIIFEに結合してトップレベルもマングル可能にする
+  const jsChunks = [];
+  let hasJsPlaceholder = false;
   html = html.replace(/<script\b([^>]*?)>([\s\S]*?)<\/script>/gi, (match, attrs) => {
     const src = getAttr(attrs, "src");
     if (!src || EXTERNAL_URL_RE.test(src)) {
@@ -61,9 +71,18 @@ function inlineAssets(html, baseDir) {
       throw new Error(`参照された JS が見つかりません: ${src} (${assetPath})`);
     }
 
-    const js = fs.readFileSync(assetPath, "utf8");
-    return `<script>\n${js}\n</script>`;
+    jsChunks.push(fs.readFileSync(assetPath, "utf8"));
+    if (!hasJsPlaceholder) {
+      hasJsPlaceholder = true;
+      return "<!--__INLINE_JS__-->";
+    }
+    return "";
   });
+
+  if (hasJsPlaceholder) {
+    const bundledJs = `(function(){\n${jsChunks.join("\n;\n")}\n})();`;
+    html = html.replace("<!--__INLINE_JS__-->", () => `<script>\n${bundledJs}\n</script>`);
+  }
 
   return html;
 }
