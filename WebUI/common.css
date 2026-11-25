@@ -35,7 +35,8 @@ header h1,
 .wf_left,
 .menu_btn,
 button,
-#controls {
+#zoom-controls,
+#mode-controls {
   user-select: none;
 }
 
@@ -49,6 +50,11 @@ h3 {
   margin: 2em 0 0.5em 0;
 }
 
+input[type="radio"],
+input[type="checkbox"]{
+  margin: 0 3px;
+
+}
 dialog{
   display: none;
 }
@@ -123,6 +129,10 @@ button {
   }
 }
 
+:disabled {
+    cursor: not-allowed;
+}
+
 button:hover:where(:not(:disabled)) {
   background: var(--bg-hover);
 }
@@ -130,6 +140,12 @@ button:hover:where(:not(:disabled)) {
 button:active:where(:not(:disabled)) {
   background: var(--bg-main);
   box-shadow: 0px 0px 0px rgba(0, 0, 0, 1);
+}
+
+label:has(:disabled){
+  cursor: not-allowed;
+  text-decoration: line-through;
+  color: #CCC;
 }
 
 /* ==========================================
@@ -236,7 +252,7 @@ body.grabbing * {
 /* ==========================================
    スケール・ズーム操作
    ========================================== */
-#bottom-scale {
+#bottom-control {
   border-radius: 4px;
   padding: 3px 3px;
   margin: 8px;
@@ -246,7 +262,7 @@ body.grabbing * {
   box-shadow: 0 0 5px rgba(0, 0, 0, .5);
 }
 
-#bottom-scale .wf_wrap {
+#bottom-control .wf_wrap {
   margin: 0;
   padding: 0;
   background: none;
@@ -258,7 +274,41 @@ body.grabbing * {
   justify-content: space-between;
 }
 
-#controls {
+#mode-controls{
+  padding: 5px 0;
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+}
+.control_group{
+  display: inline-flex;
+  border: solid 1px var(--border-ui);
+  border-radius: 5px;
+  padding: 3px;
+  gap: 3px;
+  background: var(--bg-main);
+}
+#mode-controls label{
+  border: solid 1px transparent;
+  border-radius: 3px;
+  margin: 0;
+  padding: 1px 6px;
+  color: #CCC;
+}
+#mode-controls label input{
+  margin: 0 4px 0 0;
+}
+#mode-controls label:has(:checked){
+  color: #FFF;
+  background: var(--bg-hover);
+  border-color: var(--border-ui);
+}
+#mode-controls label:has(:disabled){
+  color: #999;
+  background: none;
+}
+
+#zoom-controls {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;

@@ -62,6 +62,10 @@ var xzoomfactor = 1;
 var x_scroll = 0.5;
 var drag_startX = null;
 var origin_scroll = 0;
+var current_tab = "acc";
+var graphType = "waveform";
+var remove_g = true;
+var graph_source = null;
 
 const canvas_x = document.getElementById("waveform_x");
 const canvas_y = document.getElementById("waveform_y");
@@ -141,6 +145,26 @@ function initCommon() {
   document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
   document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
   document.getElementById("set-h-zoom").addEventListener("dblclick", resetHzoom);
+  document.getElementById("auto-v-max")?.addEventListener("change", function () {
+    document.getElementById("set-v-zoom").disabled = this.checked;
+    if (this.checked) draw_graphs();
+  });
+  document.querySelectorAll('input[name="graph_type"]').forEach((radio) => {
+    radio.addEventListener('change', (e) => {
+      graphType = e.currentTarget.value;
+      draw_graphs();
+    });
+  });
+  document.getElementById("graph_remove_g")?.addEventListener('change', (e) => {
+    remove_g = e.currentTarget.checked;
+    draw_graphs();
+  });
+  document.querySelectorAll('input[name="tab"]').forEach((radio) => {
+    radio.addEventListener('change', (e) => {
+      current_tab = e.currentTarget.value;
+      draw_graphs();
+    });
+  });
 
   document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
     el.addEventListener('pointerdown', (e) => {
@@ -411,22 +435,22 @@ function sensor_status(status) {
 //   波形描画・操作
 //
 
-//単一軸の波形をCanvasへ描画（2000点超はMin-Maxバケットで間引き）
-function draw_waveform(xyz_acc, canvas, ctx) {
-  if (!xyz_acc) return;
+//波形描画 draw_spectrogram互換
+function draw_waveform(xyz_wave, canvas, ctx) {
+  if (!xyz_wave) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  drawScale(canvas, ctx, xyz_acc.length);
+  drawScale(canvas, ctx, xyz_wave.length);
 
   ctx.lineWidth = 2;
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#FFF";
   ctx.beginPath();
 
-  var start_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll));
-  var end_index = Math.round(xyz_acc.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+  var start_index = Math.round(xyz_wave.length * ((1 - xzoomfactor) * x_scroll));
+  var end_index = Math.round(xyz_wave.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
   if (end_index <= start_index) return;
-  var trimed_data = xyz_acc.slice(start_index, end_index);
+  var trimed_data = xyz_wave.slice(start_index, end_index);
 
   var max_points = 2000;
   if (trimed_data.length > max_points) {
@@ -466,6 +490,290 @@ function draw_waveform(xyz_acc, canvas, ctx) {
   }
   ctx.stroke();
 }
+
+//選択中モードの波形・スペクトログラム・時間軸・単位を更新し4軸Canvasを描画
+function draw_graphs() {
+  if (!graph_source) return;
+  var waveform;
+  if (current_tab == "acc") {
+    document.getElementById("graph_remove_g").disabled = false;
+    waveform = remove_g ? graph_source.acc_d : graph_source.acc;
+  } else if (current_tab == "spd") {
+    document.getElementById("graph_remove_g").disabled = true;
+    waveform = graph_source.vel_d;
+  }
+  if (!waveform?.x || graph_source.len <= 0) return;
+
+  if (graph_source.padToSampleNum) {
+    waveform = format_wave(waveform);//ゼロ埋めORトリム
+  }
+
+  var len = graph_source.len;
+  var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
+  var end_index = Math.round(len * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+
+  var data_start_date = graph_source.startDate;
+  var data_end_date = data_start_date + (len / sampling_freq * 1000);
+
+  var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / len);
+  var end_date = data_end_date - ((data_end_date - data_start_date) * ((len - end_index) / len));
+
+  var dt = (end_index - start_index) / sampling_freq;
+  document.getElementById("date_start").textContent = new Date(start_date).toLocaleTimeString("ja-jp");
+  document.getElementById("date_range").textContent = `Δt=${dt < 10 ? dt.toFixed(2) : dt.toFixed(1)}s`;
+  document.getElementById("date_end").textContent = new Date(end_date).toLocaleTimeString("ja-JP");
+
+  if (graphType == "waveform") {
+    document.getElementById("set-v-zoom").disabled = document.getElementById("auto-v-max").checked;
+    document.getElementById("auto-v-max").disabled = false;
+
+    //グラフの縦軸範囲自動決定
+    if (document.getElementById("auto-v-max").checked) {
+      auto_vertical_max(waveform);
+    } else {
+      set_vertical_max(vertical_max, false); // 手動時はラベルのみ復元
+    }
+
+    //グラフの単位表示
+    if (current_tab == "acc") {
+      var unit = "[cm/s^2]";
+    } else if (current_tab == "spd") {
+      var unit = "[cm/s]";
+    } else {
+      var unit = "";
+    }
+    document.querySelectorAll(".graph_unit").forEach(function (el) {
+      el.textContent = unit;
+    });
+
+    draw_waveform(waveform.x, canvas_x, ctx_x);
+    draw_waveform(waveform.y, canvas_y, ctx_y);
+    draw_waveform(waveform.z, canvas_z, ctx_z);
+    draw_waveform(waveform.r, canvas_r, ctx_r);
+  } else if (graphType == "spectrogram") {
+    document.getElementById("set-v-zoom").disabled = true;
+    document.getElementById("auto-v-max").disabled = true;
+
+    document.querySelectorAll(".graph_unit").forEach(function (el) {
+      el.textContent = "[Hz]";
+    });
+    document.querySelectorAll(".v_max").forEach(function (el) { el.textContent = "50"; });
+    document.querySelectorAll(".v_min").forEach(function (el) { el.textContent = "0"; });
+
+    draw_spectrogram(waveform.x, canvas_x, ctx_x, "x");
+    draw_spectrogram(waveform.y, canvas_y, ctx_y, "y");
+    draw_spectrogram(waveform.z, canvas_z, ctx_z, "z");
+    draw_spectrogram(waveform.r, canvas_r, ctx_r, "r");
+  }
+}
+
+//波形配列を表示ウィンドウ長(sample_num)に合わせて先頭ゼロ埋めまたは末尾トリム（非破壊）
+function format_wave(wave) {
+  var len = wave.x.length;
+  if (len >= sample_num) {
+    //パケット単位の都合ではみ出た部分を切る
+    return {
+      x: wave.x.slice(-sample_num),
+      y: wave.y.slice(-sample_num),
+      z: wave.z.slice(-sample_num),
+      r: wave.r.slice(-sample_num)
+    };
+  }
+  //足りない部分をゼロ埋め
+  var pad = new Array(sample_num - len).fill(0);
+  return {
+    x: pad.concat(wave.x),
+    y: pad.concat(wave.y),
+    z: pad.concat(wave.z),
+    r: pad.concat(wave.r)
+  };
+}
+
+//スペクトログラム描画 draw_spectrogram互換
+const cvs = document.createElement("canvas");
+const offCtx = cvs.getContext("2d");
+const resolution_x = 100;
+// winSize_L > winSize_H前提で書いてるので注意
+const winSize_L = 2 ** 7;
+const winSize_H = 2 ** 6;
+function draw_spectrogram(xyz_wave, canvas, ctx, axis) {
+  if (!xyz_wave) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const sx = resolution_x * ((1 - xzoomfactor) * x_scroll);
+  const sw = resolution_x * xzoomfactor;
+  if (sw <= 0) return;
+
+  const frame_full = mixedSpectrogramFrame(xyz_wave, axis);
+
+  cvs.width = resolution_x;
+  cvs.height = winSize_L / 2;
+  const imgData = makeSpectrogramImg(resolution_x, frame_full, winSize_L);
+  offCtx.putImageData(imgData, 0, 0);
+  ctx.imageSmoothingEnabled = true; // ぼかす
+  ctx.drawImage(cvs, sx, 0, sw, cvs.height, 0, 0, canvas.width, canvas.height);
+
+  drawScale(canvas, ctx, xyz_wave.length);
+}
+
+const CMAP_VIRIDIS = [
+  [68, 1, 84],
+  [71, 45, 123],
+  [59, 82, 139],
+  [44, 114, 142],
+  [33, 145, 140],
+  [40, 174, 128],
+  [94, 201, 98],
+  [173, 220, 48],
+  [253, 231, 37],
+];
+
+//制御点配列から256段階のRGBルックアップテーブルを生成
+function buildColorLut(stops) {
+  const lut = new Array(256);
+  const last = stops.length - 1;
+  for (let i = 0; i < 256; i++) {
+    const pos = (i / 255) * last;
+    const idx = Math.min(last - 1, Math.floor(pos));
+    const frac = pos - idx;
+    const c0 = stops[idx];
+    const c1 = stops[idx + 1];
+    lut[i] = [
+      Math.round(c0[0] + (c1[0] - c0[0]) * frac),
+      Math.round(c0[1] + (c1[1] - c0[1]) * frac),
+      Math.round(c0[2] + (c1[2] - c0[2]) * frac),
+    ];
+  }
+  return lut;
+}
+
+const COLOR_LUT = buildColorLut(CMAP_VIRIDIS);
+
+function colorMap(v) {
+  if (!Number.isFinite(v)) return COLOR_LUT[0];
+  const idx = Math.max(0, Math.min(255, Math.round(v * 255)));
+  return COLOR_LUT[idx];
+}
+
+//帯域分割結合済のデータを生成。生成済みならアーカイブから返す。
+var SpectrogramFrame_archive = {
+  "x": {},
+  "y": {},
+  "z": {},
+  "r": {},
+}
+function mixedSpectrogramFrame(xyz_wave, axis) {
+  const cacheKey = graph_source ? graph_source.cacheKey : uidCounter;
+  if (
+    SpectrogramFrame_archive[axis].sequence === cacheKey &&
+    SpectrogramFrame_archive[axis].tab === current_tab &&
+    SpectrogramFrame_archive[axis].remove_g === remove_g
+  ) {
+    return SpectrogramFrame_archive[axis].frame;
+  }
+
+  const frame_L = makeSpectrogramFrame(xyz_wave, resolution_x, winSize_L);
+  const frame_H = makeSpectrogramFrame(xyz_wave, resolution_x, winSize_H);
+
+  const frame_mixed = [];
+  for (let x = 0; x < resolution_x; x++) {
+
+    const spectrum = [];
+    for (let yL = 0; yL < winSize_L / 2; yL++) {
+      const yH = Math.min(
+        winSize_H / 2 - 1,
+        Math.round(yL * (winSize_H / winSize_L))
+      );
+      const freq = yL * (sampling_freq / winSize_L);
+      const step = smoothstep(5, 15, freq);//5-15Hzにかけて切り替え
+
+      spectrum[yL] =
+        (1 - step) * frame_L[x][yL] +
+        (step) * frame_H[x][yH];
+    }
+
+    frame_mixed[x] = spectrum
+  }
+
+  SpectrogramFrame_archive[axis] = {
+    sequence: cacheKey,
+    frame: frame_mixed,
+    tab: current_tab,
+    remove_g: remove_g
+  };
+  return frame_mixed;
+}
+
+//スペクトログラムのヘルパー FFTしてデータ生成
+function makeSpectrogramFrame(wave, resolution_x, winSize) {
+  const resolution_y = winSize / 2;//半分以降の折り返し部分を捨てる
+
+  const hann = Float32Array.from({ length: winSize }, (_, i) =>
+    0.5 * (1 - Math.cos((2 * Math.PI * i) / (winSize - 1)))
+  );
+
+  const frame = [];
+  for (let i = 0; i < resolution_x; i++) {
+    var padding = [0, 0];//左右が境界をはみ出す場合のゼロ埋め量
+    var center = wave.length * (i / resolution_x);
+    var leftEnd = Math.round(center - (winSize / 2));//window左端
+    var rightEnd = leftEnd + winSize;//window右端 誤差で(length!=2^n)じゃなくなるとこまるのでright+winで
+
+    if (leftEnd < 0) {
+      padding[0] = 0 - leftEnd;
+      leftEnd = 0;
+    }
+    if (wave.length < rightEnd) {
+      padding[1] = rightEnd - wave.length;
+      rightEnd = wave.length;
+    }
+
+    var waveInWin = [
+      ...Array(padding[0]).fill(wave[leftEnd]),
+      ...wave.slice(leftEnd, rightEnd),
+      ...Array(padding[1]).fill(wave[rightEnd - 1]),
+    ];
+    var wave_hann = waveInWin.map((v, i) => [v * hann[i], 0]);
+
+    const spectrum = fft(wave_hann);
+
+    const mag_dB = new Float32Array(resolution_y);//ガベージコレクション最適化で型と長さ設定
+    for (let y = 0; y < resolution_y; y++) {
+      const r = spectrum[y][0];
+      const i = spectrum[y][1];
+      const mag = Math.hypot(r, i) / winSize;
+      mag_dB[y] = 20 * Math.log10(mag + 1e-6);//dBに変換
+    }
+
+    frame.push(mag_dB);
+  }
+  return frame;
+}
+
+//スペクトログラムのヘルパー ImageData生成
+function makeSpectrogramImg(resolution_x, frame, winSize) {
+  const resolution_y = winSize / 2;//半分以降の折り返し部分を捨てる
+
+  const imgData = new ImageData(resolution_x, resolution_y);;
+  const pixels = imgData.data;
+  const minDb = -60; // 仮の下限（後で実測に合わせて調整）
+  const maxDb = 20;  // 仮の上限
+  for (let x = 0; x < resolution_x; x++) {
+    for (let bin = 0; bin < resolution_y; bin++) {
+      const db = frame[x][bin];
+      const t = Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)));
+      const [r, g, b] = colorMap(t);
+      const y = resolution_y - 1 - bin; // 上下反転をなおす
+      const idx = (y * resolution_x + x) * 4;
+      pixels[idx] = r;
+      pixels[idx + 1] = g;
+      pixels[idx + 2] = b;
+      pixels[idx + 3] = 255;
+    }
+  }
+  return imgData;
+}
+
 
 //グラフ背景の時間軸・振幅軸グリッドを描画
 function drawScale(canvas, ctx, len = sample_num) {
@@ -520,8 +828,13 @@ function drawTimeGrid(canvas, ctx, len) {
 //振幅軸（横線）のグリッド描画
 function drawAmplitudeGrid(canvas, ctx) {
   //縦軸目盛
-  var line_count = GetMaxDigit(vertical_max);
-  if (line_count === 1) line_count = 5;//最大桁1のときは特例5分割
+  if (graphType == "waveform") {
+    var line_count = GetMaxDigit(vertical_max);
+    if (line_count === 1) line_count = 5;//最大桁1のときは特例5分割
+  } else if (graphType == "spectrogram") {
+    var line_count = 5;
+  }
+
   ctx.lineWidth = 1;
   ctx.strokeStyle = "#363639";
   var freq = line_count > 6 ? 2 : 1;//10本以上なら一個とばしに
@@ -637,6 +950,28 @@ function GetMaxDigit(a) {
 //   信号処理・FFT
 //
 
+//台形積分により加速度波形[gal]から速度波形[cm/s]へ変換
+function acc2vel(acc_waveform, bypass_jmaFilter) {
+  if (!bypass_jmaFilter) {
+    acc_waveform = filter_wave(acc_waveform, jma_lowcut);
+  }
+  var speed_waveform = [];
+  var timeSpan = 1 / sampling_freq;//１データの長さ（秒）
+  for (let i = 0; i < acc_waveform.length; i++) {
+    var acc = acc_waveform[i];
+    var oldacc = acc_waveform[i - 1] || 0;
+    var oldspeed = speed_waveform[i - 1] || 0;
+
+    speed_waveform[i] = ((acc + oldacc) * timeSpan) / 2 + oldspeed;
+  }
+  return speed_waveform;
+}
+
+//自作気象庁近似フィルタ：https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
+function jma_lowcut(freq) {
+  return (freq ** 3.03 * 137) / Math.sqrt(1 + (freq ** 3.03 * 137) ** 2) * (1 / (Math.sqrt(1 + (freq ** 2.265 * 10 ** -4.82) ** 2))) ** (1 / 0.002);
+}
+
 //非ゼロ区間の平均値を引いてDC成分（重力・オフセット）を除去
 function DCRemoval(data) {
   data = Array.from(data);
@@ -716,6 +1051,12 @@ function fft(f) {
 function ifft(F) {
   const N = F.length, T = 2 * Math.PI / N;
   return fftrec(F, T, N).map(([r, i]) => [r / N, i / N]);
+}
+
+//Smoothstep
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
 }
 
 //

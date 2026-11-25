@@ -149,16 +149,17 @@ header {
   padding: 0;
 }
 
-#bottom-scale {
+#bottom-control {
   bottom: 78px;
 }
 
-#controls {
-  padding-top: 4px;
+#zoom-controls {
+  padding: 4px 0;
   text-align: center;
+  border-bottom: solid 1px var(--border-ui);
 }
 
-#controls button {
+#zoom-controls button {
   margin: 10px 0;
 }
 
@@ -224,7 +225,7 @@ header {
    フッター・タブメニュー
    ========================================== */
 footer .footer_inner {
-  padding: 0;
+  padding: 0 20px;
 }
 
 .tab_radiogroup {

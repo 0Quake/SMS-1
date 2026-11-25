@@ -8,9 +8,7 @@ var autoRecordBlocked = false;
 var recordStartTime = null;
 var postTriggerEndTime = null;
 
-var waveform_to_draw;
 var groupData_to_draw;
-var view_sample_num = 0;//波形描画時用のダミー（ロガーのsample_numと分離）
 
 let ctrlGroup = null; // 保存・削除ダイアログの対象グループ
 let needsReload = false;
@@ -90,8 +88,7 @@ function initLogger() {
     }
   });
   document.getElementById("waveform_view").addEventListener('close', () => {
-    waveform_to_draw = null;
-    view_sample_num = 0;
+    graph_source = null;
     if (needsReload && !dialog_dataControl.open) {
       needsReload = false;
       loadWindow();
@@ -664,19 +661,42 @@ function createRecordElement(group) {
   return clone;
 }
 
-//選択した記録イベントのDC除去波形を準備し波形ビューモーダルを表示
+//選択した記録イベントの加速度・DC除去・速度波形を準備し波形ビューモーダルを表示
 function openRecordView(group) {
-  view_sample_num = group.decoded.x.length;
-  waveform_to_draw = {
-    x: DCRemoval(group.decoded.x),
-    y: DCRemoval(group.decoded.y),
-    z: DCRemoval(group.decoded.z),
+  var dec = group.decoded;
+  var view_acc = {
+    x: dec.x,
+    y: dec.y,
+    z: dec.z,
     r: []
   };
-  groupData_to_draw = group;
-  for (let i = 0; i < waveform_to_draw.x.length; i++) {
-    waveform_to_draw.r.push(Math.sqrt(waveform_to_draw.x[i] ** 2 + waveform_to_draw.y[i] ** 2 + waveform_to_draw.z[i] ** 2));
+  var view_acc_d = {
+    x: DCRemoval(dec.x),
+    y: DCRemoval(dec.y),
+    z: DCRemoval(dec.z),
+    r: []
+  };
+  var view_vel_d = {
+    x: DCRemoval(acc2vel(view_acc_d.x)),
+    y: DCRemoval(acc2vel(view_acc_d.y)),
+    z: DCRemoval(acc2vel(view_acc_d.z)),
+    r: []
+  };
+  for (let i = 0; i < dec.x.length; i++) {
+    view_acc.r.push(Math.sqrt(view_acc.x[i] ** 2 + view_acc.y[i] ** 2 + view_acc.z[i] ** 2));
+    view_acc_d.r.push(Math.sqrt(view_acc_d.x[i] ** 2 + view_acc_d.y[i] ** 2 + view_acc_d.z[i] ** 2));
+    view_vel_d.r.push(Math.sqrt(view_vel_d.x[i] ** 2 + view_vel_d.y[i] ** 2 + view_vel_d.z[i] ** 2));
   }
+  groupData_to_draw = group;
+  graph_source = {
+    acc: view_acc,
+    acc_d: view_acc_d,
+    vel_d: view_vel_d,
+    startDate: Number(dec.startDate),
+    len: dec.x.length,
+    cacheKey: Number(dec.startDate),
+    padToSampleNum: false
+  };
 
   resetHzoom(false);
 
@@ -687,36 +707,8 @@ function openRecordView(group) {
   document.getElementById("record_memo").value = group.memo || "";
   document.getElementById("memo_status").textContent = "";
 
-  //グラフの縦軸範囲自動決定
-  auto_vertical_max(waveform_to_draw);
-
   document.getElementById("waveform_view").showModal();
   draw_graphs();
-}
-
-//波形ビューモーダル内の時間軸ラベル更新と4軸Canvas描画
-function draw_graphs() {
-  var waveform = waveform_to_draw;
-  if (!waveform || view_sample_num <= 0) return;
-
-  var start_index = Math.round(view_sample_num * ((1 - xzoomfactor) * x_scroll));
-  var end_index = Math.round(view_sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
-
-  var data_start_date = Number(groupData_to_draw.decoded.startDate);
-  var data_end_date = data_start_date + (view_sample_num / sampling_freq) * 1000;
-
-  var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / view_sample_num);
-  var end_date = data_end_date - ((data_end_date - data_start_date) * ((view_sample_num - end_index) / view_sample_num));
-
-  var dt = (end_index - start_index) / sampling_freq;
-  document.getElementById("date_start").textContent = new Date(start_date).toLocaleTimeString("ja-jp");
-  document.getElementById("date_range").textContent = `Δt=${dt < 10 ? Number(dt.toFixed(2)) : Math.round(dt)}s`;
-  document.getElementById("date_end").textContent = new Date(end_date).toLocaleTimeString("ja-JP");
-
-  draw_waveform(waveform.x, canvas_x, ctx_x);
-  draw_waveform(waveform.y, canvas_y, ctx_y);
-  draw_waveform(waveform.z, canvas_z, ctx_z);
-  draw_waveform(waveform.r, canvas_r, ctx_r);
 }
 
 //

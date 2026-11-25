@@ -277,7 +277,7 @@ dialog#waveform_view header button {
   line-height: normal;
 }
 
-#bottom-scale {
+#bottom-control {
   bottom: 5px;
   text-align: center;
 }

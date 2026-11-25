@@ -1,5 +1,3 @@
-var current_tab = "acc";
-
 var acc = null;
 var acc_d = null;
 var vel_d = {};
@@ -8,13 +6,8 @@ var vel_d = {};
 //   初期化・イベント登録
 //
 
-//UI操作（ズーム自動・RTC同期・タブ切替・ロガー起動）のイベント登録
+//UI操作（RTC同期・タブ切替）のイベント登録
 function initIndex() {
-  document.getElementById("auto-v-max").addEventListener("change", function () {
-    document.getElementById("set-v-zoom").disabled = this.checked;
-    if (this.checked) draw_graphs();
-  });
-
   document.getElementById("rtc_sync").addEventListener("click", function () {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return alert("センサーに接続されていません。");
@@ -30,10 +23,8 @@ function initIndex() {
 
   document.getElementsByName("tab").forEach(function (el) {
     el.addEventListener("change", function () {
-      current_tab = this.value;
       document.getElementById("graph_wrap").style.display = this.value == "pref" ? "none" : "block";
       document.getElementById("pref_wrap").style.display = this.value == "pref" ? "block" : "none";
-      draw_graphs();
     });
   });
 }
@@ -92,6 +83,15 @@ function update_view() {
 
 
   //各種グラフ描画
+  graph_source = (acc && last_repDate) ? {
+    acc,
+    acc_d,
+    vel_d,
+    startDate: last_repDate - (sample_num / sampling_freq * 1000),
+    len: sample_num,
+    cacheKey: uidCounter,
+    padToSampleNum: true
+  } : null;
   draw_graphs();
 
   if (last_recDate) {
@@ -204,79 +204,6 @@ function update_mmi_card() {
   document.getElementById("d_mmi").style.color = mmi_color[mmi_index][1];
 }
 
-//選択中タブの波形・時間軸・単位を更新し4軸Canvasを描画
-function draw_graphs() {
-  var waveform;
-  if (current_tab == "acc") {
-    waveform = acc_d;
-  } else if (current_tab == "raw") {
-    waveform = acc;
-  } else if (current_tab == "spd") {
-    waveform = vel_d;
-  }
-  if (!waveform?.x || !last_repDate) return;
-
-  waveform = format_wave(waveform);//ゼロ埋めORトリム
-
-  var start_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll));
-  var end_index = Math.round(sample_num * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
-
-  var data_start_date = last_repDate - (sample_num / sampling_freq * 1000);
-  var data_end_date = Number(last_repDate);
-
-  var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / sample_num);
-  var end_date = data_end_date - ((data_end_date - data_start_date) * ((sample_num - end_index) / sample_num));
-
-  var dt = (end_index - start_index) / sampling_freq;
-  document.getElementById("date_start").textContent = new Date(start_date).toLocaleTimeString("ja-jp");
-  document.getElementById("date_range").textContent = `Δt=${dt < 10 ? dt.toFixed(2) : dt.toFixed(1)}s`;
-  document.getElementById("date_end").textContent = new Date(end_date).toLocaleTimeString("ja-JP");
-
-  //グラフの縦軸範囲自動決定
-  if (document.getElementById("auto-v-max").checked) {
-    auto_vertical_max(waveform);
-  }
-
-  //グラフの単位表示
-  if (current_tab == "acc" || current_tab == "raw") {
-    var unit = "[cm/s^2]";
-  } else if (current_tab == "spd") {
-    var unit = "[cm/s]";
-  } else {
-    var unit = "";
-  }
-  document.querySelectorAll(".graph_unit").forEach(function (el) {
-    el.textContent = unit;
-  });
-
-  draw_waveform(waveform.x, canvas_x, ctx_x);
-  draw_waveform(waveform.y, canvas_y, ctx_y);
-  draw_waveform(waveform.z, canvas_z, ctx_z);
-  draw_waveform(waveform.r, canvas_r, ctx_r);
-}
-
-//波形配列を表示ウィンドウ長(sample_num)に合わせて先頭ゼロ埋めまたは末尾トリム（非破壊）
-function format_wave(wave) {
-  var len = wave.x.length;
-  if (len >= sample_num) {
-    //パケット単位の都合ではみ出た部分を切る
-    return {
-      x: wave.x.slice(-sample_num),
-      y: wave.y.slice(-sample_num),
-      z: wave.z.slice(-sample_num),
-      r: wave.r.slice(-sample_num)
-    };
-  }
-  //足りない部分をゼロ埋め
-  var pad = new Array(sample_num - len).fill(0);
-  return {
-    x: pad.concat(wave.x),
-    y: pad.concat(wave.y),
-    z: pad.concat(wave.z),
-    r: pad.concat(wave.r)
-  };
-}
-
 //
 //   震度・速度計算
 //
@@ -340,23 +267,6 @@ function calcTWInt() {
   return "?";
 }
 
-//台形積分により加速度波形[gal]から速度波形[cm/s]へ変換
-function acc2vel(acc_waveform, bypass_jmaFilter) {
-  if (!bypass_jmaFilter) {
-    acc_waveform = filter_wave(acc_waveform, jma_lowcut);
-  }
-  var speed_waveform = [];
-  var timeSpan = 1 / sampling_freq;//１データの長さ（秒）
-  for (let i = 0; i < acc_waveform.length; i++) {
-    var acc = acc_waveform[i];
-    var oldacc = acc_waveform[i - 1] || 0;
-    var oldspeed = speed_waveform[i - 1] || 0;
-
-    speed_waveform[i] = ((acc + oldacc) * timeSpan) / 2 + oldspeed;
-  }
-  return speed_waveform;
-}
-
 //10HzLPF (3次バターワース, fc = 10Hz)
 function filterFunc_taiwan(freq) {
   const u = (freq / 10) ** 3;
@@ -402,11 +312,6 @@ function hpf_3rd_butterworth(data, fc, fs) {
   }
   return out;
 }
-//自作気象庁近似フィルタ：https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
-function jma_lowcut(freq) {
-  return (freq ** 3.03 * 137) / Math.sqrt(1 + (freq ** 3.03 * 137) ** 2) * (1 / (Math.sqrt(1 + (freq ** 2.265 * 10 ** -4.82) ** 2))) ** (1 / 0.002);
-}
-
 //SI値を算出
 function calcSI(aX, aY) {
   var delta = 0.05;//十分に小さい値ならいいはず

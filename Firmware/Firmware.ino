@@ -619,19 +619,23 @@ void drawQR(bool wifiOn) {
 
 //設定メニューボタンの描画（左：項目名、右：現在値）
 void drawMenuBtn(LGFX_Button& btn, int32_t x, int32_t y,
-                 const char* title, const char* value, uint16_t valColor) {
+                 const char* title, const char* value, bool color_active = false) {
+  (void)btn;
   constexpr int32_t PAD = 10;
 
-  btn.drawButton(false, "");
+  uint16_t valColor = color_active ? COLOR_BtnBG : COLOR_GrayText; 
+  uint16_t bgColor =  color_active ? COLOR_GrayText : COLOR_BtnBG;
+
+  canvas.fillRoundRect(x, y, MENU_BTN_W, MENU_BTN_H, 4, bgColor);
+  canvas.drawRoundRect(x, y, MENU_BTN_W, MENU_BTN_H, 4, COLOR_BtnBD);
 
   int32_t cy = y + MENU_BTN_H / 2;
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
 
-  canvas.setTextColor(COLOR_GrayText, COLOR_BtnBG);
+  canvas.setTextColor(valColor, bgColor);
   canvas.setTextDatum(ML_DATUM);
   canvas.drawString(title, x + PAD, cy);
 
-  canvas.setTextColor(valColor, COLOR_BtnBG);
   canvas.setTextDatum(MR_DATUM);
   canvas.drawString(value, x + MENU_BTN_W - PAD, cy);
 
@@ -644,10 +648,10 @@ void drawMenu(bool wifiOn, uint8_t bri, bool sleepOn, bool ledOn) {
 
   const char* briStr = (bri < 100) ? "Low" : (bri < 200) ? "Mid" : "High";
 
-  drawMenuBtn(wifiBtn,  MENU_BTN_X1, MENU_BTN_Y1, "WiFi",  wifiOn  ? "ON" : "OFF", wifiOn  ? GREEN : COLOR_GrayText);
-  drawMenuBtn(briBtn,   MENU_BTN_X2, MENU_BTN_Y1, "Disp",  briStr,                 COLOR_GrayText);
-  drawMenuBtn(sleepBtn, MENU_BTN_X1, MENU_BTN_Y2, "Sleep", sleepOn ? "ON" : "OFF", sleepOn ? GREEN : COLOR_GrayText);
-  drawMenuBtn(ledBtn,   MENU_BTN_X2, MENU_BTN_Y2, "LED",   ledOn   ? "ON" : "OFF", ledOn   ? GREEN : COLOR_GrayText);
+  drawMenuBtn(wifiBtn,  MENU_BTN_X1, MENU_BTN_Y1, "WiFi",  wifiOn  ? "ON" : "OFF", wifiOn);
+  drawMenuBtn(briBtn,   MENU_BTN_X2, MENU_BTN_Y1, "Disp",  briStr, false);
+  drawMenuBtn(sleepBtn, MENU_BTN_X1, MENU_BTN_Y2, "Sleep", sleepOn ? "ON" : "OFF", sleepOn);
+  drawMenuBtn(ledBtn,   MENU_BTN_X2, MENU_BTN_Y2, "LED",   ledOn   ? "ON" : "OFF", ledOn);
 
   canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
   backBtn.drawButton(false, "Prev");
