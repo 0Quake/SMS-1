@@ -174,30 +174,44 @@ var update_representative_value = throttle(function () {
 
 }, 300);
 
-//水平2軸の最大速度(PGV)から推定MMIとカード配色を更新
+//水平2軸の最大加速度(PGA)・最大速度(PGV)からWorden et al. (2012)のGMICE＋逆分散加重で推定MMIとカード配色を更新
 function update_mmi_card() {
   var mmi_table = [null, "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"];
   var mmi_color = [null, ["rgb(80, 81, 83)", "rgb(194, 195, 197)",], ["rgb(157, 175, 194)", "rgb(61, 64, 89)",], ["rgb(89, 123, 171)", "rgb(0, 1, 6)",], ["rgb(69, 72, 130)", "rgb(216, 217, 235)",], ["rgb(217, 215, 98)", "rgb(67, 67, 71)",], ["rgb(224, 157, 0)", "rgb(38, 38, 38)",], ["rgb(232, 93, 19)", "rgb(0, 0, 0)",], ["rgb(194, 26, 0)", "rgb(255, 255, 255)",], ["rgb(128, 0, 21)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",], ["rgb(165, 0, 194)", "rgb(255, 255, 255)",],];
 
+  var pga60_h = 0;
+  for (let i = 0; i < acc_d.x.length; i++) {
+    var ax = Math.abs(acc_d.x[i]);
+    var ay = Math.abs(acc_d.y[i]);
+    if (ax > pga60_h) pga60_h = ax;
+    if (ay > pga60_h) pga60_h = ay;
+  }
+
   var pgv60_h = 0;
   for (let i = sampling_freq; i < vel_d.x.length; i++) {
-    var ax = Math.abs(vel_d.x[i]);
-    var ay = Math.abs(vel_d.y[i]);
-    if (ax > pgv60_h) {
-      pgv60_h = ax;
-    }
-    if (ay > pgv60_h) {
-      pgv60_h = ay;
-    }
+    var vx = Math.abs(vel_d.x[i]);
+    var vy = Math.abs(vel_d.y[i]);
+    if (vx > pgv60_h) pgv60_h = vx;
+    if (vy > pgv60_h) pgv60_h = vy;
   }
-  if (!Number.isFinite(pgv60_h) || pgv60_h <= 0) {
+  if (!Number.isFinite(pga60_h) || pga60_h <= 0 || !Number.isFinite(pgv60_h) || pgv60_h <= 0) {
     document.getElementById("d_mmi_val").textContent = "-";
     document.getElementById("d_mmi").style.background = "";
     document.getElementById("d_mmi").style.color = "";
     return;
   }
-  var estimated_mmi = 1.215 + (9.796 - 1.215) / (1 + (4.128 / pgv60_h) ** 0.524);
-  var mmi_index = Math.min(12, Math.max(1, Math.round(estimated_mmi)));
+
+  var logPga = Math.log10(pga60_h);
+  var mmi_pga = (logPga <= 1.57) ? (1.78 + 1.55 * logPga) : (-1.60 + 3.70 * logPga);
+
+  var logPgv = Math.log10(pgv60_h);
+  var mmi_pgv = (logPgv <= 0.53) ? (3.78 + 1.47 * logPgv) : (2.89 + 3.16 * logPgv);
+
+  // Worden et al. (2012) の標準偏差 (SMMI_PGA = 0.66, SMMI_PGV = 0.63) による逆分散加重
+  var w_pga = 1 / (0.66 ** 2);
+  var w_pgv = 1 / (0.63 ** 2);
+  var estimated_mmi = Math.min(12, Math.max(1, (mmi_pga * w_pga + mmi_pgv * w_pgv) / (w_pga + w_pgv)));
+  var mmi_index = Math.round(estimated_mmi);
 
   document.getElementById("d_mmi_val").textContent = `${mmi_table[mmi_index]} (${estimated_mmi.toFixed(1)})`;
   document.getElementById("d_mmi").style.background = mmi_color[mmi_index][0];
