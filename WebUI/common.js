@@ -60,7 +60,7 @@ var current_int = -999;
 
 var vertical_max = 1;
 var xzoomfactor = 1;
-var x_scroll = 0.5;
+var x_scroll = 0;
 var smoothScroll_offset = 0;
 var drag_startX = null;
 var origin_scroll = 0;
@@ -464,8 +464,8 @@ function draw_waveform(wave, canvas, ctx) {
   ctx.strokeStyle = "#FFF";
   ctx.beginPath();
 
-  var start_index = Math.round(wave.length * ((1 - xzoomfactor) * x_scroll));
-  var end_index = Math.round(wave.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+  var start_index = Math.round(wave.length * x_scroll);
+  var end_index = Math.round(wave.length * (x_scroll + xzoomfactor));
   if (end_index <= start_index) return;
   const paddingSize = Math.min(smoothScroll_offset, sample_num);
   const waveWithOffset = [
@@ -538,8 +538,8 @@ function draw_graphs() {
   }
 
   var len = graph_source.len;
-  var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
-  var end_index = Math.round(len * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+  var start_index = Math.round(len * x_scroll);
+  var end_index = Math.round(len * (x_scroll + xzoomfactor));
 
   var data_start_date = graph_source.startDate;
   var data_end_date = data_start_date + (len / sampling_freq * 1000);
@@ -652,7 +652,7 @@ function draw_spectrogram(wave, canvas, ctx, axis) {
   const offset_x = (graph_source?.isRealtime)
     ? (resolution_x / wave.length) * ((total_samples % gridStep) + smoothScroll_offset)
     : 0;
-  const sx = resolution_x * ((1 - xzoomfactor) * x_scroll) + offset_x;
+  const sx = resolution_x * x_scroll + offset_x;
   const sw = resolution_x * xzoomfactor;
   if (sw <= 0 || sx >= resolution_x) return;
 
@@ -904,8 +904,8 @@ function drawTimeGrid(canvas, ctx, len) {
 
   ctx.lineWidth = 1;
 
-  var start_index = Math.round(len * ((1 - xzoomfactor) * x_scroll));
-  var end_index = Math.round(len * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
+  var start_index = Math.round(len * x_scroll);
+  var end_index = Math.round(len * (x_scroll + xzoomfactor));
   if (end_index <= start_index) return;
 
   var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
@@ -1017,8 +1017,14 @@ function setVzoom() {
 
 //横軸ズームスライダー変更時のハンドラ
 function setHzoom() {
-  var len = (typeof view_sample_num !== "undefined" && view_sample_num > 0) ? view_sample_num : sample_num;
-  xzoomfactor = Math.min(1, Math.max(2 / len, 1 - Number(this.value)));
+  const len = (typeof view_sample_num !== "undefined" && view_sample_num > 0) ? view_sample_num : sample_num;
+  const new_zf = Math.min(1, Math.max(2 / len, 1 - Number(this.value)))
+
+  x_scroll = x_scroll + (xzoomfactor - new_zf) / 2
+  if (x_scroll < 0) x_scroll = 0;//左側はみ出し処理
+  if (x_scroll + new_zf > 1) x_scroll = 1 - new_zf;//右側はみ出し処理
+
+  xzoomfactor = new_zf;
   draw_graphs();
 }
 
@@ -1026,9 +1032,11 @@ function setHzoom() {
 function resetHzoom(redraw = true) {
   document.getElementById("set-h-zoom").value = 0;
   xzoomfactor = 1;
-  x_scroll = 0.5;
+  x_scroll = 0;
   if (redraw !== false) draw_graphs();
 }
+
+var drag_draw_raf = null;
 
 //キャンバスドラッグ状態の終了処理
 function endCanvasDrag() {
@@ -1044,12 +1052,23 @@ function pointermove(e) {
       return;
     }
     var el = document.querySelector(".cvs_wrap canvas");
-    var x = e.clientX;
-    if (!el || !el.offsetWidth || x === undefined) return;
-    var moved_pix = x - drag_startX;
-
-    x_scroll = Math.min(1, Math.max(0, origin_scroll - (moved_pix / el.offsetWidth * 1 / (1 - xzoomfactor) * xzoomfactor)));
-    draw_graphs();
+    var curr_x = e.clientX;
+    if (!el || !el.offsetWidth || curr_x === undefined) return;
+    const moved_pix = -(curr_x - drag_startX);//反転
+    const moved_ratio = (moved_pix / el.offsetWidth) * xzoomfactor;
+    const new_x_tmp = origin_scroll + moved_ratio;
+    x_scroll = Math.max(0, Math.min(1 - xzoomfactor, new_x_tmp));
+    if (new_x_tmp < 0 || (1 - xzoomfactor) < new_x_tmp) {
+      //限界までスクロールしたら起点を更新して、即座に逆方向スクロールできるように
+      drag_startX = curr_x;
+      origin_scroll = x_scroll;
+    }
+    if (drag_draw_raf === null) {
+      drag_draw_raf = requestAnimationFrame(() => {
+        drag_draw_raf = null;
+        draw_graphs();
+      });
+    }
   }
 }
 
