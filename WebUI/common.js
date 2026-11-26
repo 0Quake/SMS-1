@@ -145,8 +145,19 @@ function initCommon() {
 
   document.getElementById("set-v-zoom").addEventListener("input", throttle(setVzoom, 50));
   document.getElementById("set-v-zoom").addEventListener("change", setVzoom);
+  document.getElementById("set-v-zoom").addEventListener("dblclick", function () {
+    const autoVMax = document.getElementById("auto-v-max");
+    if (autoVMax) autoVMax.checked = true;
+    this.disabled = true;
+    draw_graphs();
+  });
   document.getElementById("set-spec-gain")?.addEventListener("input", throttle(setSpecGain, 50));
   document.getElementById("set-spec-gain")?.addEventListener("change", setSpecGain);
+  document.getElementById("set-spec-gain")?.addEventListener("dblclick", function () {
+    this.value = this.defaultValue;
+    spec_max_db = Number(this.value);
+    draw_graphs();
+  });
   document.getElementById("set-h-zoom").addEventListener("input", throttle(setHzoom, 50));
   document.getElementById("set-h-zoom").addEventListener("change", setHzoom);
   document.getElementById("set-h-zoom").addEventListener("dblclick", resetHzoom);
