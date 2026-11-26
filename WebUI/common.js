@@ -55,6 +55,7 @@ var last_repDate = null;
 var last_recDate = null;
 var last_seq = null;
 var uidCounter = 0;
+var total_samples = 0;
 var current_int = -999;
 
 var vertical_max = 1;
@@ -235,6 +236,7 @@ function wsConnect() {
   ws.addEventListener("open", (event) => {
     if (ws !== socket) return;
     packBuff = [];
+    total_samples = 0;
     last_seq = null;
     last_recDate = null;
     connection_status("接続済");
@@ -294,10 +296,12 @@ function handleData(data) {
   if (!is_history && sequence != (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
     //データ欠損の際はデータクリア
     packBuff = [];
+    total_samples = 0;
   }
 
   last_recDate = new Date();
   smoothScroll_offset = 0;
+  total_samples += length;
   last_seq = sequence;
 
   if (packBuff.length > 0 && packBuff.at(-1).uid) {
@@ -463,9 +467,10 @@ function draw_waveform(wave, canvas, ctx) {
   var start_index = Math.round(wave.length * ((1 - xzoomfactor) * x_scroll));
   var end_index = Math.round(wave.length * ((1 - xzoomfactor) * x_scroll + xzoomfactor));
   if (end_index <= start_index) return;
-  var waveWithOffset = [
+  const paddingSize = Math.min(smoothScroll_offset, sample_num);
+  const waveWithOffset = [
     ...wave,
-    ...new Array(Math.min(smoothScroll_offset, sample_num)).fill(0)
+    ...new Array(paddingSize).fill(null)
   ].slice(-wave.length)
 
   var trimed_data = waveWithOffset.slice(start_index, end_index);
@@ -476,10 +481,15 @@ function draw_waveform(wave, canvas, ctx) {
     var mabikiData = [];
 
     for (let i = 0; i < trimed_data.length; i += mabiki) {
+      if (trimed_data[i] === null) {
+        mabikiData.push(null, null);
+        continue;
+      }
       var bucketEnd = Math.min(i + mabiki, trimed_data.length);
       var minVal = trimed_data[i], maxVal = trimed_data[i];
       var minIdx = i, maxIdx = i;
       for (let j = i + 1; j < bucketEnd; j++) {
+        if (trimed_data[j] === null) break;
         if (trimed_data[j] < minVal) { minVal = trimed_data[j]; minIdx = j; }
         if (trimed_data[j] > maxVal) { maxVal = trimed_data[j]; maxIdx = j; }
       }
@@ -496,6 +506,7 @@ function draw_waveform(wave, canvas, ctx) {
   }
 
   for (let i = 0; i < trimed_data.length; i++) {
+    if (trimed_data[i] === null) break;
     const x = trimed_data.length > 1 ? (i / (trimed_data.length - 1)) * canvas.width : 0;
     const y = ((-trimed_data[i] / (vertical_max * 2) + 0.5) * canvas.height);
 
@@ -522,7 +533,7 @@ function draw_graphs() {
   }
   if (!waveform?.x || graph_source.len <= 0) return;
 
-  if (graph_source.padToSampleNum) {
+  if (graph_source.isRealtime) {
     waveform = format_wave(waveform);//ゼロ埋めORトリム
   }
 
@@ -627,7 +638,7 @@ function format_wave(wave) {
 //スペクトログラム描画 draw_spectrogram互換
 const cvs = document.createElement("canvas");
 const offCtx = cvs.getContext("2d");
-const resolution_x = 100;
+const resolution_x = 300;
 // winSize_L > winSize_H前提で書いてるので注意
 const winSize_L = 2 ** 7;
 const winSize_H = 2 ** 6;
@@ -635,14 +646,15 @@ function draw_spectrogram(wave, canvas, ctx, axis) {
   if (!wave) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const offset_x = (graph_source?.padToSampleNum && smoothScroll_offset > 0)
-    ? resolution_x * (smoothScroll_offset / wave.length)
+  const frame_full = mixedSpectrogramFrame(wave, axis);
+  //スムーズスクロール分とグリッドからあふれた最新データ分はoffsetで開けておく
+  const gridStep = sample_num / resolution_x;
+  const offset_x = (graph_source?.isRealtime)
+    ? (resolution_x / wave.length) * ((total_samples % gridStep) + smoothScroll_offset)
     : 0;
   const sx = resolution_x * ((1 - xzoomfactor) * x_scroll) + offset_x;
   const sw = resolution_x * xzoomfactor;
   if (sw <= 0 || sx >= resolution_x) return;
-
-  const frame_full = mixedSpectrogramFrame(wave, axis);
 
   cvs.width = resolution_x;
   cvs.height = winSize_L / 2;
@@ -701,49 +713,97 @@ var SpectrogramFrame_archive = {
   "r": {},
 }
 function mixedSpectrogramFrame(wave, axis) {
+  const arch = SpectrogramFrame_archive[axis];
+  const isRealtime = Boolean(graph_source?.isRealtime);
   const cacheKey = graph_source ? graph_source.cacheKey : uidCounter;
-  if (
-    SpectrogramFrame_archive[axis].sequence === cacheKey &&
-    SpectrogramFrame_archive[axis].tab === current_tab &&
-    SpectrogramFrame_archive[axis].remove_g === remove_g
-  ) {
-    return SpectrogramFrame_archive[axis].frame;
-  }
+  const gridStep = sample_num / resolution_x;//ウィンドウずらし幅（ウィンドウ幅とは別）
+  //最新2件分のグリッドのインデックス（ロガー等の一括描画なら単グリッド）
+  const currGrid = isRealtime ? Math.floor(total_samples / gridStep) * gridStep : 0;
+  const lastGrid = (arch.lastSamples !== undefined) ? Math.floor(arch.lastSamples / gridStep) * gridStep : -1;
+  const baseSample = total_samples - wave.length;
 
-  const frame_L = makeSpectrogramFrame(wave, resolution_x, winSize_L);
-  const frame_H = makeSpectrogramFrame(wave, resolution_x, winSize_H);
+  const arch_valid = (//今のデータと同条件か
+    arch.isRealtime === isRealtime &&
+    arch.tab === current_tab &&
+    arch.remove_g === remove_g
+  );
+  const canReuseStatic = !isRealtime && arch.sequence === cacheKey;//そのまま再利用
+  const canIncremental = isRealtime && total_samples >= arch.lastSamples;//末尾につないで再利用
 
-  const frame_mixed = [];
-  for (let x = 0; x < resolution_x; x++) {
-
-    const spectrum = [];
-    for (let yL = 0; yL < winSize_L / 2; yL++) {
-      const yH = Math.min(
-        winSize_H / 2 - 1,
-        Math.round(yL * (winSize_H / winSize_L))
-      );
-      const freq = yL * (sampling_freq / winSize_L);
-      const step = smoothstep(5, 15, freq);//5-15Hzにかけて切り替え
-
-      spectrum[yL] =
-        (1 - step) * frame_L[x][yL] +
-        (step) * frame_H[x][yH];
+  //既存キャッシュの再利用または増分更新
+  if (arch_valid && (canReuseStatic || canIncremental)) {
+    if (!isRealtime || total_samples === arch.lastSamples) {
+      return arch.frame;
     }
 
-    frame_mixed[x] = spectrum
-  }
+    //前回右端付近（片側窓幅分、右パディングあり）＋新着グリッド列のみ再計算
+    const halfWinCols = Math.floor((winSize_L / 2) / gridStep);
+    const updateTargets = [];
+    for (let g = lastGrid - halfWinCols * gridStep; g <= currGrid; g += gridStep) {
+      updateTargets.push(g - baseSample);
+    }
+    const updatedCols = mergeSpectrogramFrames(
+      makeSpectrogramFrame(wave, updateTargets.length, winSize_L, updateTargets),
+      makeSpectrogramFrame(wave, updateTargets.length, winSize_H, updateTargets)
+    );
 
-  SpectrogramFrame_archive[axis] = {
-    sequence: cacheKey,
-    frame: frame_mixed,
-    tab: current_tab,
-    remove_g: remove_g
-  };
+    //末尾付近の仮値を上書き更新
+    const overwriteCount = halfWinCols + 1;
+    for (let k = 0; k < overwriteCount; k++) {
+      arch.frame[resolution_x - overwriteCount + k] = updatedCols[k];
+    }
+    //ずらしながら追加
+    for (let k = overwriteCount; k < updatedCols.length; k++) {
+      arch.frame.shift();
+      arch.frame.push(updatedCols[k]);
+    }
+    arch.lastSamples = total_samples;
+    return arch.frame;
+  } else {
+    //全列一括計算（初回・モード切替・静止データ）
+    let centers = null;
+    if (isRealtime) {
+      centers = [];
+      for (let i = 0; i < resolution_x; i++) {
+        const gridPos = currGrid - (resolution_x - 1 - i) * gridStep;
+        centers.push(gridPos - baseSample);
+      }
+    }
+    const frame_mixed = mergeSpectrogramFrames(
+      makeSpectrogramFrame(wave, resolution_x, winSize_L, centers),
+      makeSpectrogramFrame(wave, resolution_x, winSize_H, centers)
+    );
+
+    SpectrogramFrame_archive[axis] = {
+      isRealtime,
+      sequence: cacheKey,
+      lastSamples: total_samples,
+      frame: frame_mixed,
+      tab: current_tab,
+      remove_g: remove_g
+    };
+    return frame_mixed;
+  }
+}
+
+//L,H 2バンドのスペクトログラムをクロスオーバー
+function mergeSpectrogramFrames(frame_L, frame_H) {
+  const frame_mixed = [];
+  for (let x = 0; x < frame_L.length; x++) {
+    const spectrum = [];
+    for (let yL = 0; yL < winSize_L / 2; yL++) {
+      const yH = Math.min(winSize_H / 2 - 1, Math.round(yL * (winSize_H / winSize_L)));
+      const freq = yL * (sampling_freq / winSize_L);
+      const blend = smoothstep(5, 15, freq);//5-15Hzにかけて切り替え
+      spectrum[yL] = (1 - blend) * frame_L[x][yL] + blend * frame_H[x][yH];
+    }
+    frame_mixed[x] = spectrum;
+  }
   return frame_mixed;
 }
 
 //スペクトログラムのヘルパー FFTしてデータ生成
-function makeSpectrogramFrame(wave, resolution_x, winSize) {
+function makeSpectrogramFrame(wave, resolution_x, winSize, centers = null) {
   const resolution_y = winSize / 2;//半分以降の折り返し部分を捨てる
 
   const hann = Float32Array.from({ length: winSize }, (_, i) =>
@@ -756,7 +816,7 @@ function makeSpectrogramFrame(wave, resolution_x, winSize) {
   const frame = [];
   for (let i = 0; i < resolution_x; i++) {
     var padding = [0, 0];//左右が境界をはみ出す場合のゼロ埋め量
-    var center = wave.length * (i / resolution_x);
+    var center = centers ? centers[i] : wave.length * (i / resolution_x);
     var leftEnd = Math.round(center - (winSize / 2));//window左端
     var rightEnd = leftEnd + winSize;//window右端 誤差で(length!=2^n)じゃなくなるとこまるのでright+winで
 

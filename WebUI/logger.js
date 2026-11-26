@@ -695,7 +695,7 @@ function openRecordView(group) {
     startDate: Number(dec.startDate),
     len: dec.x.length,
     cacheKey: Number(dec.startDate),
-    padToSampleNum: false
+    isRealtime: false
   };
 
   resetHzoom(false);

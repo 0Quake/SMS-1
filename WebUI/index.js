@@ -90,7 +90,7 @@ function update_view() {
     startDate: last_repDate - (sample_num / sampling_freq * 1000),
     len: sample_num,
     cacheKey: uidCounter,
-    padToSampleNum: true
+    isRealtime: true
   } : null;
   draw_graphs();
 
