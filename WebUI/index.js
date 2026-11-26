@@ -131,15 +131,15 @@ document.getElementById("graph_smoothScroll")?.addEventListener('change', (e) =>
 function update_level_meter() {
   if (acc && acc.x.length > 0) {
     var gauge_max = 5;//deg
-    var xx = Math.asin(Math.max(-1, Math.min(1, acc.x.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
-    var yy = -Math.asin(Math.max(-1, Math.min(1, acc.y.at(-1) / GRAVITY_GAL))) * 180 / Math.PI;
+    var xx = Math.asin(clip(acc.x.at(-1) / GRAVITY_GAL, -1, 1)) * 180 / Math.PI;
+    var yy = -Math.asin(clip(acc.y.at(-1) / GRAVITY_GAL, -1, 1)) * 180 / Math.PI;
     var rr = Math.sqrt(xx ** 2 + yy ** 2);
     if (rr > gauge_max) {
       xx = xx / rr * gauge_max;
       yy = yy / rr * gauge_max;
     }
-    document.getElementById("bubble").style.left = Math.max(-1, Math.min(1, xx / gauge_max)) * 50 + 50 + "%";
-    document.getElementById("bubble").style.top = Math.max(-1, Math.min(1, yy / gauge_max)) * 50 + 50 + "%";
+    document.getElementById("bubble").style.left = clip(xx / gauge_max, -1, 1) * 50 + 50 + "%";
+    document.getElementById("bubble").style.top = clip(yy / gauge_max, -1, 1) * 50 + 50 + "%";
     document.getElementById("show_katamuki").textContent = rr.toFixed(2);
   }
 }
@@ -236,7 +236,7 @@ function update_mmi_card() {
   // Worden et al. (2012) の標準偏差 (SMMI_PGA = 0.66, SMMI_PGV = 0.63) による逆分散加重
   var w_pga = 1 / (0.66 ** 2);
   var w_pgv = 1 / (0.63 ** 2);
-  var estimated_mmi = Math.min(12, Math.max(1, (mmi_pga * w_pga + mmi_pgv * w_pgv) / (w_pga + w_pgv)));
+  var estimated_mmi = clip((mmi_pga * w_pga + mmi_pgv * w_pgv) / (w_pga + w_pgv), 1, 12);
   var mmi_index = Math.round(estimated_mmi);
 
   document.getElementById("d_mmi_val").textContent = `${mmi_table[mmi_index]} (${estimated_mmi.toFixed(1)})`;

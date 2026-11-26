@@ -173,11 +173,27 @@ function initCommon() {
 
   document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      drag_startX = e.clientX;
-      origin_scroll = x_scroll;
-      document.body.classList.add("grabbing");
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        drag_startX = e.clientX;
+        origin_scroll = x_scroll;
+        document.body.classList.add("grabbing");
+      } else if (activePointers.size === 2) {
+        drag_startX = null;
+        const { dist, midRatio } = getPinchState(el);
+        pinch_startDist = dist;
+        pinch_origin_zf = xzoomfactor;
+        pinch_anchor = x_scroll + xzoomfactor * midRatio;
+      }
     });
+    el.addEventListener("touchstart", (e) => {
+      if (e.touches.length >= 2) e.preventDefault();
+    }, { passive: false });
+    el.addEventListener("touchmove", (e) => {
+      if (e.touches.length >= 2) e.preventDefault();
+    }, { passive: false });
+    el.addEventListener("gesturestart", (e) => e.preventDefault());
     el.addEventListener("dblclick", resetHzoom);
   });
   window.addEventListener('pointerup', endCanvasDrag);
@@ -701,7 +717,7 @@ const COLOR_LUT = buildColorLut(CMAP_VIRIDIS);
 
 function colorMap(v) {
   if (!Number.isFinite(v)) return COLOR_LUT[0];
-  const idx = Math.max(0, Math.min(255, Math.round(v * 255)));
+  const idx = clip(Math.round(v * 255), 0, 255);
   return COLOR_LUT[idx];
 }
 
@@ -873,7 +889,7 @@ function makeSpectrogramImg(resolution_x, frame, winSize) {
   for (let x = 0; x < resolution_x; x++) {
     for (let bin = 0; bin < resolution_y; bin++) {
       const db = frame[x][bin];
-      const t = Math.max(0, Math.min(1, (db - minDb) / (maxDb - minDb)));
+      const t = clip((db - minDb) / (maxDb - minDb), 0, 1);
       const [r, g, b] = colorMap(t);
       const y = resolution_y - 1 - bin; // 上下反転をなおす
       const idx = (y * resolution_x + x) * 4;
@@ -1001,7 +1017,7 @@ function set_vertical_max(val, syncSlider = true) {
   if (syncSlider) {
     var slider = document.getElementById("set-v-zoom");
     var sVal = -Math.log10(vertical_max);
-    slider.value = Math.min(Number(slider.max), Math.max(Number(slider.min), sVal));
+    slider.value = clip(sVal, Number(slider.min), Number(slider.max));
   }
 
   var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
@@ -1018,11 +1034,9 @@ function setVzoom() {
 //横軸ズームスライダー変更時のハンドラ
 function setHzoom() {
   const len = (typeof view_sample_num !== "undefined" && view_sample_num > 0) ? view_sample_num : sample_num;
-  const new_zf = Math.min(1, Math.max(2 / len, 1 - Number(this.value)))
+  const new_zf = clip(1 - Number(this.value), 2 / len, 1);
 
-  x_scroll = x_scroll + (xzoomfactor - new_zf) / 2
-  if (x_scroll < 0) x_scroll = 0;//左側はみ出し処理
-  if (x_scroll + new_zf > 1) x_scroll = 1 - new_zf;//右側はみ出し処理
+  x_scroll = clip(x_scroll + (xzoomfactor - new_zf) / 2, 0, 1 - new_zf);
 
   xzoomfactor = new_zf;
   draw_graphs();
@@ -1037,15 +1051,63 @@ function resetHzoom(redraw = true) {
 }
 
 var drag_draw_raf = null;
+const activePointers = new Map();
+var pinch_startDist = null;
+var pinch_origin_zf = 1;
+var pinch_anchor = 0;
 
-//キャンバスドラッグ状態の終了処理
-function endCanvasDrag() {
-  drag_startX = null;
-  document.body.classList.remove("grabbing");
+//2本指ピンチの距離とキャンバス内中点比率(0..1)を取得
+function getPinchState(el) {
+  const [p1, p2] = [...activePointers.values()];
+  const dist = p1.x - p2.x;
+  const rect = el.getBoundingClientRect();
+  const midX = (p1.x + p2.x) / 2;
+  const midRatio = rect.width > 0 ? clip((midX - rect.left) / rect.width, 0, 1) : 0.5;
+  return { dist, midRatio };
 }
 
-//横ズーム中のキャンバスドラッグによる時間スクロール処理
+//キャンバスドラッグ状態の終了処理
+function endCanvasDrag(e) {
+  if (e && e.pointerId !== undefined) {
+    activePointers.delete(e.pointerId);
+  } else {
+    activePointers.clear();
+  }
+  if (activePointers.size < 2) pinch_startDist = null;
+  if (activePointers.size === 1) {
+    const [remaining] = activePointers.values();
+    drag_startX = remaining.x;
+    origin_scroll = x_scroll;
+  } else if (activePointers.size === 0) {
+    drag_startX = null;
+    document.body.classList.remove("grabbing");
+  }
+}
+
+//横ズーム中のキャンバスドラッグ・ピンチによる時間操作処理
 function pointermove(e) {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  if (activePointers.size === 2 && pinch_startDist > 10) {
+    //ピンチインズーム
+    var el = document.querySelector(".cvs_wrap canvas");
+    if (!el || !el.offsetWidth) return;
+    const { dist, midRatio } = getPinchState(el);
+    const scale = dist / pinch_startDist;
+    const len = (typeof view_sample_num !== "undefined" && view_sample_num > 0) ? view_sample_num : sample_num;
+    const new_zf = clip(pinch_origin_zf / scale, 2 / len, 1);
+    xzoomfactor = new_zf;
+    x_scroll = clip(pinch_anchor - new_zf * midRatio, 0, 1 - new_zf);
+    document.getElementById("set-h-zoom").value = 1 - new_zf;
+    if (drag_draw_raf === null) {
+      drag_draw_raf = requestAnimationFrame(() => {
+        drag_draw_raf = null;
+        draw_graphs();
+      });
+    }
+    return;
+  }
   if (drag_startX !== null && xzoomfactor !== 1) {
     if (e.pointerType === "mouse" && e.buttons === 0) {
       endCanvasDrag();
@@ -1057,7 +1119,7 @@ function pointermove(e) {
     const moved_pix = -(curr_x - drag_startX);//反転
     const moved_ratio = (moved_pix / el.offsetWidth) * xzoomfactor;
     const new_x_tmp = origin_scroll + moved_ratio;
-    x_scroll = Math.max(0, Math.min(1 - xzoomfactor, new_x_tmp));
+    x_scroll = clip(new_x_tmp, 0, 1 - xzoomfactor);
     if (new_x_tmp < 0 || (1 - xzoomfactor) < new_x_tmp) {
       //限界までスクロールしたら起点を更新して、即座に逆方向スクロールできるように
       drag_startX = curr_x;
@@ -1165,7 +1227,7 @@ function filter_wave(acc, filter_func) {
 
 //Smoothstep
 function smoothstep(edge0, edge1, x) {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  const t = clip((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
 }
 
@@ -1273,4 +1335,7 @@ function throttle(func, limit) {
       lastThis = this;
     }
   };
+}
+function clip(val, min, max) {
+  return Math.min(max, Math.max(min, val))
 }

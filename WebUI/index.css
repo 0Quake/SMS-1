@@ -296,7 +296,7 @@ a.menu_btn {
   font-size: 12px;
   white-space: nowrap;
 }
-@media screen and (max-width:400px) {
+@media screen and (max-width:300px) {
   footer .footer_inner{
     padding: 0 5px;
   }
