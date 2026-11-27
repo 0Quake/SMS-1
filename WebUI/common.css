@@ -188,7 +188,8 @@ footer .footer_inner {
 /* ==========================================
    波形グラフ共通
    ========================================== */
-.wf_wrap {
+.wf_wrap,
+.wf_scale {
   display: flex;
   background: var(--bg-dark);
   border-radius: 4px;
@@ -262,7 +263,7 @@ body.grabbing * {
   box-shadow: 0 0 5px rgba(0, 0, 0, .5);
 }
 
-#bottom-control .wf_wrap {
+.wf_scale {
   margin: 0;
   padding: 0;
   background: none;
@@ -436,5 +437,34 @@ progress::-moz-progress-bar {
 @media screen and (max-width:400px) {
   body {
     zoom: 0.8;
+  }
+}
+@media (forced-colors: active) {
+  .wf_wrap {
+    border: solid 1px;
+  }
+  .cvs_wrap {
+    background: #000;
+    forced-color-adjust: none;
+  }
+  header,
+  footer {
+    border-width: 2px;
+  }
+  .spec_bar{
+    forced-color-adjust: none;
+  }
+  label:has(:disabled){
+    color: GrayText!important;
+  }
+  *:disabled {
+    cursor: not-allowed!important;
+  }
+  progress::-webkit-progress-value {
+    background-color: CanvasText;
+  }
+
+  progress::-moz-progress-bar {
+    background-color: CanvasText;
   }
 }

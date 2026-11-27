@@ -112,6 +112,7 @@ header {
   font-family: ui-monospace;
   white-space: nowrap;
   min-width: 140px;
+  overflow: hidden;
 }
 
 .colored_card {
@@ -206,6 +207,7 @@ header {
 #meter_circle svg {
   position: absolute;
   inset: 0;
+  border-radius: 50%;
 }
 
 #bubble {
@@ -299,5 +301,36 @@ a.menu_btn {
 @media screen and (max-width:300px) {
   footer .footer_inner{
     padding: 0 5px;
+  }
+}
+@media (forced-colors: active) {
+  #shindo,
+  .colored_card {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+  .c_label{
+    background: none!important;
+  }
+  .menu_bg {
+    fill: CanvasText;
+    border: solid 1px;
+  }
+  .menu_bg:has(:checked) {
+    background: Highlight;
+    color: HighlightText;
+    fill: HighlightText;
+    forced-color-adjust:none;
+  }
+  #meter_circle svg {
+    background: Canvas;
+    border: solid 2px CanvasText;
+  }
+  #meter_circle svg * {
+    stroke: CanvasText;
+  }
+  #bubble {
+    border: solid 2px CanvasText;
+    outline: solid 2px Canvas;
   }
 }

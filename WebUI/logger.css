@@ -440,3 +440,45 @@ footer .footer_inner > div {
   font-size: 13px;
   font-weight: normal;
 }
+
+@media (forced-colors: active) {
+  .record_open_btn{
+    border: solid 1px;
+  }
+  .btn_menu{
+    border: solid 1px;
+  }
+  #dialog_dataControl button{
+    border: solid 1px;
+  }
+  .maxInt,
+  #shindo{
+    forced-color-adjust: none;
+    border: solid 1px CanvasText;
+  }
+  #rec_btn,
+  #power_btn {
+    border: solid 1px;
+  }
+  #rec_btn *,
+  #power_btn * {
+    fill: ButtonText;
+  }
+  #rec_btn:disabled {
+    opacity: 1;
+    border: none;
+  }
+  #rec_btn:disabled * {
+    fill: GrayText;
+  }
+  .inline_button{
+    border: solid 1px;
+  }
+  dialog#waveform_view::backdrop {
+    background: Canvas;
+    backdrop-filter: none;
+  }
+  .btn_menu svg {
+    fill: ButtonText;
+  }
+}
