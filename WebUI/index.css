@@ -274,10 +274,12 @@ a.menu_btn {
   border-radius: 13px;
   transition: 80ms;
   overflow: hidden;
+  border: solid 1px transparent;
 }
 
 .menu_bg:has(:checked) {
   background: #414141;
+  border-color: #4f4f4f;
   color: #ffffff;
   fill: #FFF;
 }
