@@ -23,8 +23,8 @@ function initIndex() {
 
   document.getElementsByName("tab").forEach(function (el) {
     el.addEventListener("change", function () {
-      document.getElementById("graph_wrap").style.display = this.value == "pref" ? "none" : "block";
-      document.getElementById("pref_wrap").style.display = this.value == "pref" ? "block" : "none";
+      document.getElementById("graph_wrap").style.display = this.value === "pref" ? "none" : "block";
+      document.getElementById("pref_wrap").style.display = this.value === "pref" ? "block" : "none";
     });
   });
 }
@@ -47,7 +47,7 @@ function update_view() {
       acc.z.push(...data.z);
 
       for (let i = 0; i < data.x.length; i++) {
-        acc.r.push(Math.sqrt(data.x[i] ** 2 + data.y[i] ** 2 + data.z[i] ** 2));
+        acc.r.push(Math.hypot(data.x[i], data.y[i], data.z[i]));
       }
     });
   }
@@ -62,7 +62,7 @@ function update_view() {
       r: []
     };
     for (let i = 0; i < acc.x.length; i++) {
-      acc_d.r.push(Math.sqrt(acc_d.x[i] ** 2 + acc_d.y[i] ** 2 + acc_d.z[i] ** 2));
+      acc_d.r.push(Math.hypot(acc_d.x[i], acc_d.y[i], acc_d.z[i]));
     }
   }
 
@@ -75,7 +75,7 @@ function update_view() {
       r: []
     };
     for (let i = 0; i < vel_d.x.length; i++) {
-      vel_d.r.push(Math.sqrt(vel_d.x[i] ** 2 + vel_d.y[i] ** 2 + vel_d.z[i] ** 2));
+      vel_d.r.push(Math.hypot(vel_d.x[i], vel_d.y[i], vel_d.z[i]));
     }
   } else {
     vel_d = null;
@@ -105,7 +105,7 @@ var smoothScroll_timeout;
 var smoothScroll_enabled = false;
 function smoothScroll_anm() {
   if (smoothScroll_enabled) {
-    if (last_recDate) smoothScroll_offset = Math.floor(sampling_freq * (new Date() - last_recDate) / 1000);
+    if (last_recDate) smoothScroll_offset = Math.floor(sampling_freq * (Date.now() - last_recDate) / 1000);
     else smoothScroll_offset = 0
     draw_graphs();
   }
@@ -133,7 +133,7 @@ function update_level_meter() {
     var gauge_max = 5;//deg
     var xx = Math.asin(clip(acc.x.at(-1) / GRAVITY_GAL, -1, 1)) * 180 / Math.PI;
     var yy = -Math.asin(clip(acc.y.at(-1) / GRAVITY_GAL, -1, 1)) * 180 / Math.PI;
-    var rr = Math.sqrt(xx ** 2 + yy ** 2);
+    var rr = Math.hypot(xx, yy);
     if (rr > gauge_max) {
       xx = xx / rr * gauge_max;
       yy = yy / rr * gauge_max;
@@ -257,7 +257,7 @@ function calcTWInt() {
     r: []
   };
   for (let i = 0; i < acc_tw.x.length; i++) {
-    acc_tw.r.push(Math.sqrt(acc_tw.x[i] ** 2 + acc_tw.y[i] ** 2 + acc_tw.z[i] ** 2));
+    acc_tw.r.push(Math.hypot(acc_tw.x[i], acc_tw.y[i], acc_tw.z[i]));
   }
 
 
@@ -286,7 +286,7 @@ function calcTWInt() {
 
     vel_tw.r = [];
     for (let i = 0; i < vel_tw.x.length; i++) {
-      vel_tw.r.push(Math.sqrt(vel_tw.x[i] ** 2 + vel_tw.y[i] ** 2 + vel_tw.z[i] ** 2));
+      vel_tw.r.push(Math.hypot(vel_tw.x[i], vel_tw.y[i], vel_tw.z[i]));
     }
 
     var pgv_t = Math.max(...vel_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
@@ -395,7 +395,7 @@ function calclpgm(aX, aY) {
     const svaY = calcSva(aY, vY, period, damping_constant);
     const offset = 1 * sampling_freq;//積分の端の特性のため1秒読み飛ばし
     for (let n = offset; n < svaX.length; n++) {
-      const sva = Math.sqrt(svaX[n] ** 2 + svaY[n] ** 2);
+      const sva = Math.hypot(svaX[n], svaY[n]);
       if (sva > maxSva) maxSva = sva;
     }
   }
@@ -411,33 +411,33 @@ function calclpgm(aX, aY) {
 // Nigam・Jennings法による応答計算
 // 参考: https://resp-blog.kke.co.jp/2020/04/06/program_tips_python_spectrum/
 function nigam_jennings(period, acc0, dt, h) {
-  const w = 2.0 * Math.PI / period;
+  const w = 2 * Math.PI / period;
   const w_dt = w * dt;
-  const dw = Math.sqrt(1.0 - h ** 2.0) * w;
+  const dw = Math.sqrt(1 - h ** 2) * w;
   const dw_dt = dw * dt;
   const c = Math.cos(dw_dt);
   const s = Math.sin(dw_dt);
-  const e = Math.E ** (-1.0 * h * w_dt);
-  const c0 = h / Math.sqrt(1.0 - h ** 2.0);
+  const e = Math.E ** (-h * w_dt);
+  const c0 = h / Math.sqrt(1 - h ** 2);
   const c1 = c - c0 * s;
-  const c2 = (2.0 * h ** 2.0 - 1.0) / (w ** 2.0 * dt);
+  const c2 = (2 * h ** 2 - 1) / (w ** 2 * dt);
   const c3 = s / dw;
-  const c4 = (2.0 * h) / (w ** 3.0 * dt);
+  const c4 = (2 * h) / (w ** 3 * dt);
   const c5 = dw * s + h * w * c;
-  const c6 = 1.0 / (w ** 2.0 * dt);
-  const c7 = 1.0 / (w ** 2.0);
+  const c6 = 1 / (w ** 2 * dt);
+  const c7 = 1 / (w ** 2);
 
   const a11 = e * (c0 * s + c);
   const a12 = e * s / dw;
-  const a21 = -1.0 * w * e * s / Math.sqrt(1.0 - h ** 2.0);
+  const a21 = -w * e * s / Math.sqrt(1 - h ** 2);
   const a22 = e * c1;
   const b11 = e * ((c2 + h / w) * c3 + (c4 + c7) * c) - c4;
-  const b12 = -1.0 * e * (c2 * c3 + c4 * c) - c7 + c4;
+  const b12 = -e * (c2 * c3 + c4 * c) - c7 + c4;
   const b21 = e * ((c2 + h / w) * c1 - (c4 + c7) * c5) + c6;
-  const b22 = -1.0 * e * (c2 * c1 - c4 * c5) - c6;
+  const b22 = -e * (c2 * c1 - c4 * c5) - c6;
 
-  let dis = 0.0;
-  let vel = 0.0;
+  let dis = 0;
+  let vel = 0;
 
   let dis_max = 0.0;
   let vel_max = 0.0;

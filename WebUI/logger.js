@@ -301,7 +301,7 @@ function update_view() {
 //現在の計測震度を算出し閾値超過かつ待機解除中ならIndexedDBへ記録（200ms間引き）
 var update_representative_value = throttle(function () {
   var Int = calc_shindo();
-  document.getElementById("status_shindo").textContent = (Int || Int == 0) ? Int.toFixed(1) : "-";
+  document.getElementById("status_shindo").textContent = Number.isFinite(Int) ? Int.toFixed(1) : "-";
 
   //JMA震度計算
   var kaikyu = shindo_kaikyu(Int);
@@ -398,7 +398,7 @@ function idb_add() {
   var dataToRec = packBuff.filter(function (p) {
     return !p.recorded;
   });
-  if (dataToRec.length == 0) return;
+  if (dataToRec.length === 0) return;
   dataToRec.forEach(function (_addObj) { _addObj.recorded = true; });
 
 
@@ -562,7 +562,7 @@ function groupPackets(_resArr, metaMap) {
     packet.decoded = decode_packet(packet.body);
     if (!packet.decoded) return;
 
-    if (packet.prev_uid && prevPacket && packet.prev_uid == prevPacket.uid) {
+    if (packet.prev_uid && prevPacket && packet.prev_uid === prevPacket.uid) {
       groups.at(-1).packets.push(packet);
     } else {
       groups.push({
@@ -598,7 +598,7 @@ function drawItem(_resArr, metaMap) {
 
   groups.reverse().forEach(function (group) {
     var dateStr = group.decoded.startDate.toLocaleDateString("ja-jp");
-    if (prevDate != dateStr) {
+    if (prevDate !== dateStr) {
       var h2 = document.createElement("h2");
       h2.textContent = `${dateStr} のデータ`;
       document.getElementById('items').appendChild(h2);
@@ -686,9 +686,9 @@ function openRecordView(group) {
     r: []
   };
   for (let i = 0; i < dec.x.length; i++) {
-    view_acc.r.push(Math.sqrt(view_acc.x[i] ** 2 + view_acc.y[i] ** 2 + view_acc.z[i] ** 2));
-    view_acc_d.r.push(Math.sqrt(view_acc_d.x[i] ** 2 + view_acc_d.y[i] ** 2 + view_acc_d.z[i] ** 2));
-    view_vel_d.r.push(Math.sqrt(view_vel_d.x[i] ** 2 + view_vel_d.y[i] ** 2 + view_vel_d.z[i] ** 2));
+    view_acc.r.push(Math.hypot(view_acc.x[i], view_acc.y[i], view_acc.z[i]));
+    view_acc_d.r.push(Math.hypot(view_acc_d.x[i], view_acc_d.y[i], view_acc_d.z[i]));
+    view_vel_d.r.push(Math.hypot(view_vel_d.x[i], view_vel_d.y[i], view_vel_d.z[i]));
   }
   groupData_to_draw = group;
   graph_source = {

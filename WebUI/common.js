@@ -121,7 +121,7 @@ function initCommon() {
     if (last_repDate) var dt = last_repDate;
     else if (last_recDate) var dt = last_recDate;
     else return;
-    document.getElementById("d_latency").textContent = ((new Date() - dt) / 1000).toFixed(1) + "秒";
+    document.getElementById("d_latency").textContent = ((Date.now() - dt) / 1000).toFixed(1) + "秒";
   }, 100);
 
   document.getElementById("connect").addEventListener("click", function () {
@@ -320,7 +320,7 @@ function handleData(data) {
   //データ数を計算
   const length = decoded_p.length;
 
-  if (!is_history && sequence != (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
+  if (!is_history && sequence !== (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
     //データ欠損の際はデータクリア
     packBuff = [];
     total_samples = 0;
@@ -331,11 +331,7 @@ function handleData(data) {
   total_samples += length;
   last_seq = sequence;
 
-  if (packBuff.length > 0 && packBuff.at(-1).uid) {
-    var prev_uid = packBuff.at(-1).uid;
-  } else {
-    var prev_uid = null;
-  }
+  const prev_uid = packBuff.at(-1)?.uid ?? null;
 
   var pkt = {
     uid: Date.now() * 1000 + (uidCounter++ % 1000),
@@ -541,7 +537,7 @@ function draw_waveform(wave, canvas, ctx) {
     const x = trimed_data.length > 1 ? (i / (trimed_data.length - 1)) * canvas.width : 0;
     const y = ((-trimed_data[i] / (vertical_max * 2) + 0.5) * canvas.height);
 
-    if (i == 0) {
+    if (i === 0) {
       ctx.moveTo(x, y);
       if (trimed_data.length === 1) ctx.lineTo(canvas.width, y);
     } else {
@@ -555,10 +551,10 @@ function draw_waveform(wave, canvas, ctx) {
 function draw_graphs() {
   if (!graph_source) return;
   var waveform;
-  if (current_tab == "acc") {
+  if (current_tab === "acc") {
     document.getElementById("graph_remove_g").disabled = false;
     waveform = remove_g ? graph_source.acc_d : graph_source.acc;
-  } else if (current_tab == "spd") {
+  } else if (current_tab === "spd") {
     document.getElementById("graph_remove_g").disabled = true;
     waveform = graph_source.vel_d;
   }
@@ -588,7 +584,7 @@ function draw_graphs() {
   const legend = document.getElementById("spec_legend");
   const cvsRWrap = document.getElementById("cvs_r_wrap");
 
-  if (graphType == "waveform") {
+  if (graphType === "waveform") {
     if (vZoomWrap) vZoomWrap.style.display = "";
     if (specZoomWrap) specZoomWrap.style.display = "none";
     if (legend) legend.style.display = "none";
@@ -604,9 +600,9 @@ function draw_graphs() {
     }
 
     //グラフの単位表示
-    if (current_tab == "acc") {
+    if (current_tab === "acc") {
       var unit = "[cm/s^2]";
-    } else if (current_tab == "spd") {
+    } else if (current_tab === "spd") {
       var unit = "[cm/s]";
     } else {
       var unit = "";
@@ -619,7 +615,7 @@ function draw_graphs() {
     draw_waveform(waveform.y, canvas_y, ctx_y);
     draw_waveform(waveform.z, canvas_z, ctx_z);
     draw_waveform(waveform.r, canvas_r, ctx_r);
-  } else if (graphType == "spectrogram") {
+  } else if (graphType === "spectrogram") {
     if (vZoomWrap) vZoomWrap.style.display = "none";
     if (specZoomWrap) specZoomWrap.style.display = "";
     if (cvsRWrap) cvsRWrap.style.height = "150px";
@@ -926,9 +922,9 @@ function drawScale(canvas, ctx, len = sample_num) {
 
 //時間軸（縦線）のグリッド描画（表示幅に応じて間隔を自動調整）
 function drawTimeGrid(canvas, ctx, len) {
-  if (graphType == "waveform") {
+  if (graphType === "waveform") {
     var colors = ["#4f4f53", "#363639"];
-  } else if (graphType == "spectrogram") {
+  } else if (graphType === "spectrogram") {
     var colors = ["#FFFFFF20", "#FFFFFF40"];
   }
 
@@ -978,11 +974,11 @@ function drawTimeGrid(canvas, ctx, len) {
 //振幅軸（横線）のグリッド描画
 function drawAmplitudeGrid(canvas, ctx) {
   //縦軸目盛
-  if (graphType == "waveform") {
+  if (graphType === "waveform") {
     var line_count = GetMaxDigit(vertical_max);
     if (line_count === 1) line_count = 5;//最大桁1のときは特例5分割
     ctx.strokeStyle = "#363639";
-  } else if (graphType == "spectrogram") {
+  } else if (graphType === "spectrogram") {
     var line_count = 5;
     ctx.strokeStyle = "#FFFFFF20";
   }
@@ -1001,7 +997,7 @@ function drawAmplitudeGrid(canvas, ctx) {
     ctx.stroke();
 
     //上半分の目盛、ただし中央の2重描画防止
-    if (i != 0) {
+    if (i !== 0) {
       var y = v_center - y_offset
       ctx.beginPath();
       ctx.moveTo(0, y);
@@ -1151,7 +1147,7 @@ function pointermove(e) {
 
 //最上位桁で切り上げ（縦軸最大値の丸め用）
 function MathCeilToMaxDigit(a) {
-  if (a == 0) return 0;
+  if (a === 0) return 0;
 
   var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
   return Math.ceil(Number((a / c).toPrecision(12))) * c; //この行のMath.roundをMath.floorにすれば切り捨て、Math.ceilにすれば切り上げになる
@@ -1159,7 +1155,7 @@ function MathCeilToMaxDigit(a) {
 
 //最上位桁の数字を取得（縦軸目盛の本数決定用）
 function GetMaxDigit(a) {
-  if (a == 0) return 0;
+  if (a === 0) return 0;
 
   var c = 10 ** (Math.floor(Math.log10(Math.abs(a))));//aと同じ桁数で正の10のべき乗の数
   return Math.floor(Number((a / c).toPrecision(12)));
@@ -1197,7 +1193,7 @@ function DCRemoval(data) {
   if (data.length === 0) return data;
   var start_num = 0;
   for (var i = 0; i < data.length; i++) {
-    if (data[i] != 0) {
+    if (data[i] !== 0) {
       start_num = i;
       break;
     }
@@ -1261,7 +1257,7 @@ function calc_shindo() {
       r: []
     };
     for (let i = 0; i < acc_f.x.length; i++) {
-      acc_f.r.push(Math.sqrt(acc_f.x[i] ** 2 + acc_f.y[i] ** 2 + acc_f.z[i] ** 2));
+      acc_f.r.push(Math.hypot(acc_f.x[i], acc_f.y[i], acc_f.z[i]));
     }
     var acc_s = acc_f.r.sort((a, b) => b - a);
     var idx = Math.round(0.3 * sampling_freq) - 1;
@@ -1271,11 +1267,8 @@ function calc_shindo() {
     var Int = 2 * Math.log10(a) + 0.94;
     Int = Math.trunc(Math.round(Int * 100) / 10) / 10;//小数第３位を四捨五入し、小数第２位を切り捨て
 
-    if (Int < -10 || 100 < Int) {
-      return NaN;
-    } else {
-      return Int;
-    }
+    if (Int < -10 || 100 < Int) return NaN;
+    return Int;
   } catch (err) {
     return NaN;
   }
@@ -1283,14 +1276,11 @@ function calc_shindo() {
 
 //気象庁計測震度用の周波数特性フィルタ（ハイカット・ローカット・周期効果）
 function filterFunc_jmaint(freq) {
-  if (freq == 0) {//直流成分は除去する(後のFCがZeroDivisionにならないよう、例外処理する)
-    return 0;
-  } else {
-    var FH = 1 / Math.sqrt(1 + 0.694 * (freq / 10) ** 2 + 0.241 * (freq / 10) ** 4 + 0.0557 * (freq / 10) ** 6 + 0.009664 * (freq / 10) ** 8 + 0.00134 * (freq / 10) ** 10 + 0.000155 * (freq / 10) ** 12);
-    var FL = Math.sqrt(1 - Math.exp(-((freq / 0.5) ** 3)));
-    var FC = Math.sqrt(1 / freq);
-    return FH * FL * FC;
-  }
+  if (freq === 0) return 0;//直流成分は除去する(後のFCがZeroDivisionにならないよう、例外処理する)
+  var FH = 1 / Math.sqrt(1 + 0.694 * (freq / 10) ** 2 + 0.241 * (freq / 10) ** 4 + 0.0557 * (freq / 10) ** 6 + 0.009664 * (freq / 10) ** 8 + 0.00134 * (freq / 10) ** 10 + 0.000155 * (freq / 10) ** 12);
+  var FL = Math.sqrt(1 - Math.exp(-((freq / 0.5) ** 3)));
+  var FC = Math.sqrt(1 / freq);
+  return FH * FL * FC;
 }
 
 //計測震度から震度階級文字列（0〜7）へ変換
