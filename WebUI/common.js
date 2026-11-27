@@ -450,8 +450,12 @@ function connection_status(str) {
   if (typeof onConnectionChange === "function") onConnectionChange(wsConnected);
   const wsDialog = document.getElementById("ws_dialog");
   if (!wsDialog) return;
+  const wsDialogMsg = document.getElementById("ws_dialog_msg");
   const shouldShow = (str === "切断" || str === "エラー" || str === "接続制限");
   if (!wsConnected && !shouldShow) return;
+  if (wsDialogMsg) {
+    wsDialogMsg.textContent = wsConnected ? "" : "本体と通信できません。接続を確認してください。";
+  }
   if (typeof wsDialog.show !== "function") {
     if (wsConnected) {
       wsDialog.removeAttribute("open");

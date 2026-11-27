@@ -13,15 +13,26 @@ section {
 }
 
 .inline_button {
-  display: inline;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   background: none;
   border: none;
   font-size: inherit;
   text-decoration: none;
   color: #87a2ce;
   box-shadow: none;
-  padding: 0 3px;
+  padding: 2px 6px;
+  vertical-align: middle;
   margin: 0 2px;
+}
+
+@media (pointer: coarse) {
+  .inline_button {
+    min-height: 36px;
+    padding: 4px 8px;
+    margin: -8px 2px;
+  }
 }
 
 .inline_button:hover {
@@ -51,6 +62,7 @@ h2{
 
 #connection_control {
   display: inline-flex;
+  align-items: center;
   font-size: 14px;
   color: var(--text-sub);
 }
@@ -208,7 +220,8 @@ h2{
 }
 
 #dialog_dataControl button:hover,
-#dialog_dataControl button:active {
+#dialog_dataControl button:active,
+#dialog_dataControl button:focus {
   color: #FFF;
   background: var(--bg-main);
 }
@@ -224,13 +237,14 @@ dialog#waveform_view {
   left: 0;
   bottom: 0;
   background: var(--bg-main);
-  border-radius: 5px;
+  border-radius: 5px 5px 0 0;
   box-shadow: 3px 3px 6px 2px rgba(0, 0, 0, .4);
   padding: 0;
   width: 100%;
   max-width: 800px;
   height: auto;
   border: solid 1px #666;
+  border-bottom: none;
 }
 
 dialog#waveform_view::backdrop {
@@ -277,9 +291,8 @@ dialog#waveform_view header button {
   line-height: normal;
 }
 
-#bottom-control {
+#bottom-control-wrap {
   bottom: 5px;
-  text-align: center;
 }
 
 #controls {
@@ -425,7 +438,6 @@ footer .footer_inner > div {
   font-size: 14px;
   padding: 8px 5px;
   background: var(--bg-main);
-  color: rgb(204, 204, 204);
   resize: vertical;
   min-height: 45px;
   max-height: 400px;
@@ -436,7 +448,7 @@ footer .footer_inner > div {
   border-color: #999;
 }
 #memo_status{
-  color: #999;
+  color: var(--text-muted);
   font-size: 13px;
   font-weight: normal;
 }

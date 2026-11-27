@@ -14,7 +14,7 @@
     <div id="splash" role="dialog" aria-modal="true" aria-labelledby="splash_title" aria-describedby="splash_status">
         <div id="splash_title">SMS-1地震計 データロガー</div>
         <progress id="splash_progress" value="0" max="1" aria-label="読み込み進捗"></progress>
-        <div id="splash_status" aria-live="polite">UIをロード中</div>
+        <div id="splash_status">UIをロード中</div>
     </div>
     <a href="#main_content" class="skip-link visually-hidden">記録データ履歴へ移動</a>
     <a href="#footer_controls" class="skip-link visually-hidden">新規記録メニューへ移動</a>
@@ -23,7 +23,9 @@
             <h1><span>SMS-1地震計</span> <span>データロガー</span></h1>
             <button type="button" id="removeAll">データ全削除</button>
             <div id="connection_control" role="group" aria-label="接続操作">
-                <span id="connection_status">未接続</span> (遅延<span id="d_latency">-</span>)：
+                <span>
+                    <span id="connection_status">未接続</span> (遅延<span id="d_latency">-</span>)：
+                </span>
                 <button type="button" id="connect" class="inline_button">再接続</button>
                 <button type="button" id="disconnect" class="inline_button">切断</button>
             </div>
@@ -38,8 +40,7 @@
             <li class="record_item">
                 <button type="button" class="record_open_btn">
                     <span class="left_block">
-                        <span class="visually-hidden">震度</span>
-                        <span class="maxInt" role="img" aria-label="不明">?</span>
+                        <span class="maxInt" role="img" aria-label="震度 不明">?</span>
                     </span>
                     <span class="center_block">
                         <span class="d_title"></span>
@@ -47,7 +48,7 @@
                     </span>
                 </button>
                 <span class="right_block">
-                    <button type="button" class="btn_menu" aria-haspopup="menu" aria-label="操作メニューを開く">
+                    <button type="button" class="btn_menu" aria-haspopup="dialog" aria-label="操作メニューを開く">
                         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path d="M12,20q-0.82,0-1.41-0.59T10,18t0.59-1.41T12,16t1.41,0.59Q14,17.18 14,18t-0.59,1.41T12,20Zm0-6q-0.82,0-1.41-0.59T10,12t0.59-1.41T12,10t1.41,0.59Q14,11.18 14,12t-0.59,1.41T12,14Zm0-6q-0.82,0-1.41-0.59T10,6t0.59-1.41T12,4t1.41,0.59Q14,5.18 14,6T13.41,7.41T12,8Z" />
                         </svg>
@@ -67,7 +68,7 @@
             <header>
                 <h1 id="view_ttl"></h1>
                 <div id="title_btn_wrap">
-                    <button type="button" id="view_menu" class="btn_menu" aria-haspopup="menu" aria-label="操作メニューを開く">
+                    <button type="button" id="view_menu" class="btn_menu" aria-haspopup="dialog" aria-label="操作メニューを開く">
                         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path d="M12,20q-0.82,0-1.41-0.59T10,18t0.59-1.41T12,16t1.41,0.59Q14,17.18 14,18t-0.59,1.41T12,20Zm0-6q-0.82,0-1.41-0.59T10,12t0.59-1.41T12,10t1.41,0.59Q14,11.18 14,12t-0.59,1.41T12,14Zm0-6q-0.82,0-1.41-0.59T10,6t0.59-1.41T12,4t1.41,0.59Q14,5.18 14,6T13.41,7.41T12,8Z" />
                         </svg>
@@ -111,27 +112,36 @@
                         </div>
                         <div class="cvs_wrap" id="cvs_r_wrap"><canvas height="200" id="waveform_res" width="400" role="img" aria-label="3軸合成 グラフ"></canvas></div>
                     </div>
-                    <div id="bottom-control">
-                        <div class="wf_scale" aria-hidden="true">
-                            <div class="wf_left"></div>
-                            <div id="date_scale" role="group" aria-label="表示時間範囲"><span id="date_start"></span> <span id="date_range"></span> <span id="date_end"></span></div>
-                        </div>
-                        <div id="zoom-controls" role="group" aria-label="グラフズーム設定">
-                            <div class="zoom_wrap" id="v_zoom_wrap"><label for="set-v-zoom">縦軸ズーム</label> <input type="range" id="set-v-zoom" max="2" min="-4" step="0.01" value="1" disabled> <label for="auto-v-max"><input type="checkbox" id="auto-v-max" aria-label="縦軸ズーム自動" checked>自動</label></div>
-                            <div class="zoom_wrap" id="spec_zoom_wrap" style="display: none;"><label for="set-spec-gain">表示上限</label> <input type="range" id="set-spec-gain" min="-50" max="60" step="1" value="10" aria-valuetext="上限 10 dB（表示範囲 -50 〜 10 dB）"> <span></span></div>
-                            <div class="zoom_wrap"><label for="set-h-zoom">横軸ズーム</label> <input type="range" id="set-h-zoom" max="1" min="0" step="0.001" value="0"></div>
-                        </div>
-                        <div id="mode-controls" role="group" aria-label="表示モード設定">
-                            <div class="control_group">
-                                <label><input type="radio" name="tab" value="acc" aria-label="加速度表示" checked>加速度</label>
-                                <label><input type="radio" name="tab" value="spd" aria-label="速度表示">速度</label>
+                    <div id="bottom-control-wrap">
+                        <div id="bottom-control">
+                            <div class="wf_scale" aria-hidden="true">
+                                <div class="wf_left"></div>
+                                <div id="date_scale" role="group" aria-label="表示時間範囲"><span id="date_start"></span> <span id="date_range"></span> <span id="date_end"></span></div>
                             </div>
-                            <div class="control_group">
-                                <label><input type="radio" name="graph_type" value="waveform" aria-label="波形表示モード" checked>波形</label>
-                                <label><input type="radio" name="graph_type" value="spectrogram" aria-label="スペクトログラムモード">スペクトログラム</label>
+                            <div id="zoom-controls" role="group" aria-label="グラフズーム設定">
+                                <div class="zoom_wrap" id="v_zoom_wrap">
+                                    <label for="set-v-zoom">縦軸ズーム</label>
+                                    <input type="range" id="set-v-zoom" max="2" min="-4" step="0.01" value="1" disabled>
+                                    <label id="label_auto_v_max" for="auto-v-max">
+                                        <input type="checkbox" id="auto-v-max" aria-label="自動（縦軸ズーム）" checked>
+                                        自動
+                                    </label>
+                                </div>
+                                <div class="zoom_wrap" id="spec_zoom_wrap" style="display: none;"><label for="set-spec-gain">表示上限</label> <input type="range" id="set-spec-gain" min="-50" max="60" step="1" value="10" aria-valuetext="上限 10 dB（表示範囲 -50 〜 10 dB）"> <span></span></div>
+                                <div class="zoom_wrap"><label for="set-h-zoom">横軸ズーム</label> <input type="range" id="set-h-zoom" max="1" min="0" step="0.001" value="0"></div>
                             </div>
-                            <div class="control_group">
-                                <label><input type="checkbox" id="graph_remove_g" aria-label="重力を除去" checked>重力除去</label>
+                            <div id="mode-controls" role="group" aria-label="表示モード設定">
+                                <div class="control_group" role="radiogroup" aria-label="物理量">
+                                    <label><input type="radio" name="tab" value="acc" checked>加速度</label>
+                                    <label><input type="radio" name="tab" value="spd">速度</label>
+                                </div>
+                                <div class="control_group" role="radiogroup" aria-label="グラフ表示形式">
+                                    <label><input type="radio" name="graph_type" value="waveform" checked>波形</label>
+                                    <label><input type="radio" name="graph_type" value="spectrogram">スペクトログラム</label>
+                                </div>
+                                <div class="control_group" role="group" aria-label="グラフオプション">
+                                    <label><input type="checkbox" id="graph_remove_g" checked>重力除去</label>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -164,7 +174,7 @@
                 </div>
             </div>
             <div id="footer_s3">
-                <button type="button" id="rec_btn" class="pause" disabled>
+                <button type="button" id="rec_btn" class="pause" aria-label="記録開始（ロガーOFFのため無効）" disabled>
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="icon_pause">
                         <path d="M14,19V5h4V19H14ZM6,19V5h4V19H6Z" />
                     </svg>
@@ -181,7 +191,7 @@
         </div>
     </footer>
     <dialog id="ws_dialog" aria-label="接続状態">
-        <span role="alert">本体と通信できません。接続を確認してください。</span>
+        <span id="ws_dialog_msg" role="alert"></span>
     </dialog>
     <script src="fft.js"></script>
     <script src="common.js"></script>

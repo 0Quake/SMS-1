@@ -112,7 +112,7 @@ dialog[open] {
    ========================================== */
 button {
   border-radius: 4px;
-  border: solid 1px var(--border-ui);
+  border: solid 1px #888894;
   background: var(--bg-main);
   box-shadow: 2px 1px 2px rgba(0, 0, 0, .3);
   font-size: 15px;
@@ -253,14 +253,25 @@ body.grabbing * {
 /* ==========================================
    スケール・ズーム操作
    ========================================== */
+#bottom-control-wrap {
+  position: sticky;
+  container-type: scroll-state;
+  margin: 8px;
+}
 #bottom-control {
   border-radius: 4px;
   padding: 3px 3px;
-  margin: 8px;
-  position: sticky;
   background: var(--bg-hover);
   border: solid 1px var(--border-ui);
-  box-shadow: 0 0 5px rgba(0, 0, 0, .5);
+  overflow: hidden;
+  box-shadow: 0 0 0 rgba(0, 0, 0, .9);
+  transition: box-shadow 200ms;
+}
+
+@container scroll-state(stuck: bottom) {
+  #bottom-control {
+    box-shadow: 0 0 8px rgba(0, 0, 0, .5);
+  }
 }
 
 .wf_scale {
@@ -371,11 +382,17 @@ body.grabbing * {
 
 #ws_dialog[open] {
   position: fixed;
-  inset: 0;
-  margin: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  max-width: calc(100vw - 24px);
+  width: max-content;
   display: flex;
   align-items: center;
-  padding: 1em 2em;
+  padding: 0.75em 1.5em;
   background: var(--bg-bar);
   color: #fff;
   border: 2px solid rgb(191, 32, 32);
@@ -437,6 +454,11 @@ progress::-moz-progress-bar {
 @media screen and (max-width:400px) {
   body {
     zoom: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
   }
 }
 @media (forced-colors: active) {

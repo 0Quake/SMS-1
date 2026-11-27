@@ -157,10 +157,10 @@ function initLogger() {
   });
   document.querySelector(".d_del").addEventListener("click", function (e) {
     e.stopPropagation();
-    if (ctrlGroup) deleteGroup(ctrlGroup);
-
     dialog_dataControl.close();
-    document.getElementById("waveform_view").close();
+    if (ctrlGroup && deleteGroup(ctrlGroup)) {
+      document.getElementById("waveform_view").close();
+    }
   });
   document.querySelector(".d_dl").addEventListener("click", function (e) {
     e.stopPropagation();
@@ -234,8 +234,10 @@ function update_status() {
   powerBtn.classList.add(Suspended ? "off" : "on");
 
   if (Suspended) {
+    recLabel = "記録開始（ロガーOFFのため無効）";
     statusText = "記録停止中";
   } else if (!wsConnected) {
+    recLabel = "記録開始（未接続のため無効）";
     statusText = "自動記録待機中";
   } else if (recording) {
     if (!recordStartTime) recordStartTime = Date.now();
@@ -257,12 +259,11 @@ function update_status() {
   status.setAttribute("aria-live", isActiveRec ? "off" : "polite");
   if (statusTextEl && statusTextEl.textContent !== statusText) statusTextEl.textContent = statusText;
   if (bufferNotificationEl && bufferNotificationEl.textContent !== bufferText) bufferNotificationEl.textContent = bufferText;
-  if (recLabel) {
-    recBtn.title = recLabel;
-    recBtn.setAttribute("aria-label", recLabel);
-  } else {
+  recBtn.setAttribute("aria-label", recLabel);
+  if (recBtn.disabled) {
     recBtn.removeAttribute("title");
-    recBtn.removeAttribute("aria-label");
+  } else {
+    recBtn.title = recLabel;
   }
   powerBtn.title = powerLabel;
   powerBtn.setAttribute("aria-label", powerLabel);
@@ -513,7 +514,9 @@ function deleteGroup(group) {
         loadWindow();
       };
     });
+    return true;
   }
+  return false;
 }
 
 //
@@ -643,7 +646,7 @@ function createRecordElement(group) {
   var kaikyu = shindo_kaikyu(group.decoded.maxInt);
   var maxIntEl = clone.querySelector(".maxInt");
   maxIntEl.textContent = kaikyu;
-  maxIntEl.setAttribute("aria-label", shindoLabel[kaikyu] || String(kaikyu));
+  maxIntEl.setAttribute("aria-label", `震度 ${shindoLabel[kaikyu] || kaikyu}`);
   var c = shindoColor[kaikyu];
   maxIntEl.style.background = c.background;
   maxIntEl.style.color = c.color;
@@ -698,6 +701,7 @@ function openRecordView(group) {
     isRealtime: false
   };
 
+  document.getElementById("auto-v-max").checked = true;
   resetHzoom(false);
 
   document.getElementById("view_ttl").textContent = `波形ビュー：${group.name || "名称未設定"}`;
