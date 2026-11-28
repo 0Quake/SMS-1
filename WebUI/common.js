@@ -196,9 +196,11 @@ function initCommon() {
         drag_startX = e.clientX;
         origin_scroll = x_scroll;
         document.body.classList.add("grabbing");
-        clearCursorLines();
+        if (e.pointerType === "mouse" && xzoomfactor !== 1) clearCursorLines();
       } else if (activePointers.size === 2) {
         drag_startX = null;
+        touchCursorWrap = null;
+        clearCursorLines();
         const { dist, midRatio } = getPinchState(el);
         pinch_startDist = dist;
         pinch_origin_zf = xzoomfactor;
@@ -213,6 +215,16 @@ function initCommon() {
     }, { passive: false });
     el.addEventListener("gesturestart", (e) => e.preventDefault());
     el.addEventListener("dblclick", resetHzoom);
+  });
+  window.addEventListener('pointerdown', (e) => {
+    const wrapper = e.target?.closest?.(".cvs_wrap");
+    if (!wrapper) {
+      clearCursorLines();
+      return;
+    }
+    if (e.pointerType !== "mouse" && activePointers.size === 1) {
+      touchCursorWrap = wrapper;
+    }
   });
   window.addEventListener('pointerup', endCanvasDrag);
   window.addEventListener('pointercancel', endCanvasDrag);
@@ -1098,7 +1110,7 @@ let cursorLine_exists = false;
 let lastCursorCvs = null;
 let cursorState = null;
 function drawCursorLine() {
-  if (!cursorState || drag_startX !== null) return;//ドラッグ中は描画しない
+  if (!cursorState || (drag_startX !== null && xzoomfactor !== 1) || activePointers.size >= 2) return;//ドラッグ・ピンチ中は描画しない
   const { axis, ratioX, ratioY } = cursorState;
   const cvs = axes[axis]?.cursorCanvas;
   if (!cvs || !graph_source || !waveform_showing?.[axis]) return;
@@ -1236,8 +1248,25 @@ function getPinchState(el) {
   return { dist, midRatio };
 }
 
+let touchCursorWrap = null;
+
+function updateCursorAt(wrapper, clientX, clientY) {
+  const axis = wrapper?.dataset?.axis;
+  const cvs = axes[axis]?.cursorCanvas;
+  if (!cvs) return;
+  const rect = cvs.getBoundingClientRect();
+  cursorState = {
+    axis,
+    ratioX: clip((clientX - rect.left) / rect.width, 0, 1),
+    ratioY: clip((clientY - rect.top) / rect.height, 0, 1),
+  };
+  drawCursorLine();
+}
+
 //キャンバスドラッグ状態の終了処理
 function endCanvasDrag(e) {
+  const isTouchEnd = e?.type === "pointerup" && e.pointerType !== "mouse" && activePointers.size === 1 && touchCursorWrap;
+  const endedWrap = touchCursorWrap;
   if (e && e.pointerId !== undefined) {
     activePointers.delete(e.pointerId);
   } else {
@@ -1250,7 +1279,9 @@ function endCanvasDrag(e) {
     origin_scroll = x_scroll;
   } else if (activePointers.size === 0) {
     drag_startX = null;
+    touchCursorWrap = null;
     document.body.classList.remove("grabbing");
+    if (isTouchEnd) updateCursorAt(endedWrap, e.clientX, e.clientY);
   }
 }
 
@@ -1299,25 +1330,11 @@ function pointermove(e) {
         draw_graphs();
       });
     }
-  } else {
+  } else if (e.pointerType === "mouse") {
     //十字線
     const wrapper = e.target?.closest?.(".cvs_wrap");
     if (wrapper) {
-      const axis = wrapper.dataset?.axis;
-      const cvs = axes[axis]?.cursorCanvas;
-      if (!cvs) return;
-      const rect = cvs.getBoundingClientRect();
-
-      //左上起点
-      const cssX = e.clientX - rect.left;
-      const cssY = e.clientY - rect.top;
-
-      //Canvas内換算
-      const ratioX = clip(cssX / rect.width, 0, 1);
-      const ratioY = clip(cssY / rect.height, 0, 1);
-
-      cursorState = { axis, ratioX, ratioY };
-      drawCursorLine();
+      updateCursorAt(wrapper, e.clientX, e.clientY);
     } else {
       clearCursorLines();
     }
