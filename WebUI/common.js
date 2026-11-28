@@ -500,8 +500,7 @@ function draw_waveform(wave, canvas, ctx, axis) {
   ctx.strokeStyle = "#FFF";
   ctx.beginPath();
 
-  var start_index = Math.round(wave.length * x_scroll);
-  var end_index = Math.round(wave.length * (x_scroll + xzoomfactor));
+  var { start_index, end_index } = getMetaData();
   if (end_index <= start_index) return;
   const paddingSize = Math.min(smoothScroll_offset, sample_num);
   const waveWithOffset = [
@@ -557,6 +556,29 @@ function draw_waveform(wave, canvas, ctx, axis) {
   ctx.stroke();
 }
 
+//表示範囲のサンプルインデックス・時刻メタデータを算出
+function getMetaData() {
+  var len = graph_source?.len ?? 0;
+  var start_index = Math.round(len * x_scroll);
+  var end_index = Math.round(len * (x_scroll + xzoomfactor));
+
+  var data_start_date = graph_source?.startDate ?? 0;
+  var data_end_date = data_start_date + (len / sampling_freq * 1000);
+
+  var start_date = lerp(0, data_start_date, len, data_end_date, start_index);
+  var end_date = lerp(0, data_start_date, len, data_end_date, end_index);
+
+  return {
+    len,
+    start_index,
+    end_index,
+    data_start_date,
+    data_end_date,
+    start_date,
+    end_date,
+  };
+}
+
 //選択中モードの波形・スペクトログラム・時間軸・単位を更新し4軸Canvasを描画
 var waveform_showing;
 function draw_graphs() {
@@ -574,15 +596,7 @@ function draw_graphs() {
     waveform_showing = format_wave(waveform_showing);//ゼロ埋めORトリム
   }
 
-  var len = graph_source.len;
-  var start_index = Math.round(len * x_scroll);
-  var end_index = Math.round(len * (x_scroll + xzoomfactor));
-
-  var data_start_date = graph_source.startDate;
-  var data_end_date = data_start_date + (len / sampling_freq * 1000);
-
-  var start_date = lerp(0, data_start_date, len, data_end_date, start_index);
-  var end_date = lerp(0, data_start_date, len, data_end_date, end_index);
+  var { start_index, end_index, start_date, end_date } = getMetaData();
 
   var dt = (end_index - start_index) / sampling_freq;
   document.getElementById("date_start").textContent = new Date(start_date).toLocaleTimeString("ja-jp");
@@ -947,8 +961,7 @@ function drawTimeGrid(canvas, ctx, len) {
 
   ctx.lineWidth = 1;
 
-  var start_index = Math.round(len * x_scroll);
-  var end_index = Math.round(len * (x_scroll + xzoomfactor));
+  var { start_index, end_index } = getMetaData();
   if (end_index <= start_index) return;
 
   var range = (end_index - start_index) / sampling_freq;//グラフ範囲（秒）
@@ -1117,15 +1130,7 @@ function drawCursorLine() {
   ctx.lineTo(cvs.width, y);
   ctx.stroke();
 
-  var len = graph_source.len;
-  var start_index = Math.round(waveform_showing[axis].length * x_scroll);
-  var end_index = Math.round(waveform_showing[axis].length * (x_scroll + xzoomfactor));
-
-  var data_start_date = graph_source.startDate;
-  var data_end_date = data_start_date + (len / sampling_freq * 1000);
-
-  var start_date = lerp(0, data_start_date, len, data_end_date, start_index);
-  var end_date = lerp(0, data_start_date, len, data_end_date, end_index);
+  var { len, start_index, end_index, start_date, end_date } = getMetaData();
 
   const zeroPad_tmp = (num) => String(num).padStart(2, '0');
   var target_x_index = lerp(0, start_index, cvs.width, end_index, x) - len;
