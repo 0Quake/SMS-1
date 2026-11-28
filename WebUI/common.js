@@ -805,8 +805,9 @@ function mixedSpectrogramFrame(wave, axis) {
       return arch.frame;
     }
 
-    //前回右端付近（片側窓幅分、右パディングあり）＋新着グリッド列のみ再計算
-    const halfWinCols = Math.floor((winSize_L / 2) / gridStep);
+    //前回右端付近（加速度は片側窓幅、速度は端の特性から長めに5秒分）＋新着グリッド列のみ再計算
+    const tailSamples = (current_tab === "spd") ? sampling_freq * 5 : (winSize_L / 2);
+    const halfWinCols = Math.min(resolution_x - 1, Math.floor(tailSamples / gridStep));
     const updateTargets = [];
     for (let g = lastGrid - halfWinCols * gridStep; g <= currGrid; g += gridStep) {
       updateTargets.push(g - baseSample);
