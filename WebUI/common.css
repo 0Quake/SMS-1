@@ -151,6 +151,11 @@ label:has(:disabled){
 /* ==========================================
    ヘッダー・フッター共通
    ========================================== */
+header,
+footer {
+  z-index: 9999;
+}
+
 header {
   text-align: center;
   margin: 0;
@@ -221,33 +226,39 @@ footer .footer_inner {
 }
 
 .v_max,
-.v_min,
-.v_min_r {
+.v_min {
   font-size: 10px;
   text-align: right;
   color: var(--text-sub);
 }
 
-.cvs_wrap {
-  width: 100%;
-  height: 150px;
-}
-
-canvas {
+.cvs_outer {
   width: 100%;
   height: 150px;
   border: solid 1px var(--bg-hover);
+}
+
+.cvs_wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   touch-action: pan-y;
-  cursor: grab;
+  cursor: default;
 }
 body.grabbing,
 body.grabbing * {
   cursor: grabbing !important;
 }
 
-#cvs_r_wrap {
+#cvs_outer_r {
   height: 75px;
-  overflow: hidden;
 }
 
 /* ==========================================
@@ -404,7 +415,7 @@ body.grabbing * {
 #splash {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 99999;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -465,7 +476,7 @@ progress::-moz-progress-bar {
   .wf_wrap {
     border: solid 1px;
   }
-  .cvs_wrap {
+  .cvs_outer {
     background: #000;
     forced-color-adjust: none;
   }

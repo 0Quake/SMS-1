@@ -70,14 +70,20 @@ var remove_g = true;
 var graph_source = null;
 var spec_max_db = 10;
 
-const canvas_x = document.getElementById("waveform_x");
-const canvas_y = document.getElementById("waveform_y");
-const canvas_z = document.getElementById("waveform_z");
-const canvas_r = document.getElementById("waveform_res");
-const ctx_x = canvas_x.getContext("2d", { willReadFrequently: true });
-const ctx_y = canvas_y.getContext("2d", { willReadFrequently: true });
-const ctx_z = canvas_z.getContext("2d", { willReadFrequently: true });
-const ctx_r = canvas_r.getContext("2d", { willReadFrequently: true });
+const axes = ["x", "y", "z", "r"].reduce((acc, axis) => {
+  const canvas = document.getElementById(`waveform_${axis}`);
+  const wrap = canvas.closest(".wf_wrap");
+  acc[axis] = {
+    canvas,
+    ctx: canvas.getContext("2d", { willReadFrequently: true }),
+    cursorCanvas: document.getElementById(`CursorLine_${axis}`),
+    vMaxEl: wrap?.querySelector(".v_max"),
+    vMinEl: wrap?.querySelector(".v_min"),
+    min: axis === "r" ? 0 : -1,
+    max: 1,
+  };
+  return acc;
+}, {});
 
 //
 //   初期化・イベント登録
@@ -182,7 +188,7 @@ function initCommon() {
     });
   });
 
-  document.querySelectorAll(".cvs_wrap canvas").forEach((el) => {
+  document.querySelectorAll(".cvs_outer canvas").forEach((el) => {
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -190,6 +196,7 @@ function initCommon() {
         drag_startX = e.clientX;
         origin_scroll = x_scroll;
         document.body.classList.add("grabbing");
+        clearCursorLines();
       } else if (activePointers.size === 2) {
         drag_startX = null;
         const { dist, midRatio } = getPinchState(el);
@@ -211,6 +218,8 @@ function initCommon() {
   window.addEventListener('pointercancel', endCanvasDrag);
   window.addEventListener('blur', endCanvasDrag);
   window.addEventListener('pointermove', pointermove);
+  document.addEventListener('mouseleave', clearCursorLines);
+  window.addEventListener('blur', clearCursorLines);
 
   const resizeObserver = new ResizeObserver(entries => {
     var resized = false;
@@ -480,11 +489,11 @@ function sensor_status(status) {
 //
 
 //波形描画 draw_spectrogram互換
-function draw_waveform(wave, canvas, ctx) {
+function draw_waveform(wave, canvas, ctx, axis) {
   if (!wave) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  drawScale(canvas, ctx, wave.length);
+  drawScale(canvas, ctx, wave.length, axis);
 
   ctx.lineWidth = 2;
   ctx.lineJoin = "round";
@@ -532,10 +541,11 @@ function draw_waveform(wave, canvas, ctx) {
     trimed_data = mabikiData;
   }
 
+  const { min: scaleMin, max: scaleMax } = axes[axis];
   for (let i = 0; i < trimed_data.length; i++) {
     if (trimed_data[i] === null) break;
-    const x = trimed_data.length > 1 ? (i / (trimed_data.length - 1)) * canvas.width : 0;
-    const y = ((-trimed_data[i] / (vertical_max * 2) + 0.5) * canvas.height);
+    const x = lerp(0, 0, trimed_data.length - 1, canvas.width, i);
+    const y = lerp(scaleMin, canvas.height, scaleMax, 0, trimed_data[i]);
 
     if (i === 0) {
       ctx.moveTo(x, y);
@@ -548,20 +558,20 @@ function draw_waveform(wave, canvas, ctx) {
 }
 
 //選択中モードの波形・スペクトログラム・時間軸・単位を更新し4軸Canvasを描画
+var waveform_showing;
 function draw_graphs() {
   if (!graph_source) return;
-  var waveform;
   if (current_tab === "acc") {
     document.getElementById("graph_remove_g").disabled = false;
-    waveform = remove_g ? graph_source.acc_d : graph_source.acc;
+    waveform_showing = remove_g ? graph_source.acc_d : graph_source.acc;
   } else if (current_tab === "spd") {
     document.getElementById("graph_remove_g").disabled = true;
-    waveform = graph_source.vel_d;
+    waveform_showing = graph_source.vel_d;
   }
-  if (!waveform?.x || graph_source.len <= 0) return;
+  if (!waveform_showing?.x || graph_source.len <= 0) return;
 
   if (graph_source.isRealtime) {
-    waveform = format_wave(waveform);//ゼロ埋めORトリム
+    waveform_showing = format_wave(waveform_showing);//ゼロ埋めORトリム
   }
 
   var len = graph_source.len;
@@ -571,8 +581,8 @@ function draw_graphs() {
   var data_start_date = graph_source.startDate;
   var data_end_date = data_start_date + (len / sampling_freq * 1000);
 
-  var start_date = data_start_date + (data_end_date - data_start_date) * (start_index / len);
-  var end_date = data_end_date - ((data_end_date - data_start_date) * ((len - end_index) / len));
+  var start_date = lerp(0, data_start_date, len, data_end_date, start_index);
+  var end_date = lerp(0, data_start_date, len, data_end_date, end_index);
 
   var dt = (end_index - start_index) / sampling_freq;
   document.getElementById("date_start").textContent = new Date(start_date).toLocaleTimeString("ja-jp");
@@ -582,7 +592,7 @@ function draw_graphs() {
   const vZoomWrap = document.getElementById("v_zoom_wrap");
   const specZoomWrap = document.getElementById("spec_zoom_wrap");
   const legend = document.getElementById("spec_legend");
-  const cvsRWrap = document.getElementById("cvs_r_wrap");
+  const cvsRWrap = document.getElementById("cvs_outer_r");
 
   if (graphType === "waveform") {
     if (vZoomWrap) vZoomWrap.style.display = "";
@@ -594,7 +604,7 @@ function draw_graphs() {
 
     //グラフの縦軸範囲自動決定
     if (document.getElementById("auto-v-max").checked) {
-      auto_vertical_max(waveform);
+      auto_vertical_max(waveform_showing);
     } else {
       set_vertical_max(vertical_max, false); // 手動時はラベルのみ復元
     }
@@ -611,10 +621,14 @@ function draw_graphs() {
       el.textContent = unit;
     });
 
-    draw_waveform(waveform.x, canvas_x, ctx_x);
-    draw_waveform(waveform.y, canvas_y, ctx_y);
-    draw_waveform(waveform.z, canvas_z, ctx_z);
-    draw_waveform(waveform.r, canvas_r, ctx_r);
+    for (const [axis, a] of Object.entries(axes)) {
+      a.min = axis === "r" ? 0 : -vertical_max;
+      a.max = vertical_max;
+      const vm_str = Number(vertical_max.toPrecision(1));
+      if (a.vMaxEl) a.vMaxEl.textContent = "+" + vm_str;
+      if (a.vMinEl) a.vMinEl.textContent = a.min === 0 ? "0" : "-" + vm_str;
+      draw_waveform(waveform_showing[axis], a.canvas, a.ctx, axis);
+    }
   } else if (graphType === "spectrogram") {
     if (vZoomWrap) vZoomWrap.style.display = "none";
     if (specZoomWrap) specZoomWrap.style.display = "";
@@ -630,14 +644,16 @@ function draw_graphs() {
     document.querySelectorAll(".graph_unit").forEach(function (el) {
       el.textContent = "[Hz]";
     });
-    document.querySelectorAll(".v_max").forEach(function (el) { el.textContent = "50"; });
-    document.querySelectorAll(".v_min").forEach(function (el) { el.textContent = "0"; });
 
-    draw_spectrogram(waveform.x, canvas_x, ctx_x, "x");
-    draw_spectrogram(waveform.y, canvas_y, ctx_y, "y");
-    draw_spectrogram(waveform.z, canvas_z, ctx_z, "z");
-    draw_spectrogram(waveform.r, canvas_r, ctx_r, "r");
+    for (const [axis, a] of Object.entries(axes)) {
+      a.min = 0;
+      a.max = 50;
+      if (a.vMaxEl) a.vMaxEl.textContent = "50";
+      if (a.vMinEl) a.vMinEl.textContent = "0";
+      draw_spectrogram(waveform_showing[axis], a.canvas, a.ctx, axis);
+    }
   }
+  if (cursorState) drawCursorLine();
 }
 
 //波形配列を表示ウィンドウ長(sample_num)に合わせて先頭ゼロ埋めまたは末尾トリム（非破壊）
@@ -690,7 +706,7 @@ function draw_spectrogram(wave, canvas, ctx, axis) {
   ctx.imageSmoothingEnabled = true; // ぼかす
   ctx.drawImage(cvs, sx, 0, sw, cvs.height, 0, 0, canvas.width, canvas.height);
 
-  drawScale(canvas, ctx, wave.length);
+  drawScale(canvas, ctx, wave.length, axis);
 }
 
 const CMAP_VIRIDIS = [
@@ -716,9 +732,9 @@ function buildColorLut(stops) {
     const c0 = stops[idx];
     const c1 = stops[idx + 1];
     lut[i] = [
-      Math.round(c0[0] + (c1[0] - c0[0]) * frac),
-      Math.round(c0[1] + (c1[1] - c0[1]) * frac),
-      Math.round(c0[2] + (c1[2] - c0[2]) * frac),
+      Math.round(lerp(0, c0[0], 1, c1[0], frac)),
+      Math.round(lerp(0, c0[1], 1, c1[1], frac)),
+      Math.round(lerp(0, c0[2], 1, c1[2], frac)),
     ];
   }
   return lut;
@@ -915,9 +931,9 @@ function makeSpectrogramImg(resolution_x, frame, winSize) {
 
 
 //グラフ背景の時間軸・振幅軸グリッドを描画
-function drawScale(canvas, ctx, len = sample_num) {
+function drawScale(canvas, ctx, len = sample_num, axis = "x") {
   drawTimeGrid(canvas, ctx, len);
-  drawAmplitudeGrid(canvas, ctx);
+  drawAmplitudeGrid(canvas, ctx, axis);
 }
 
 //時間軸（縦線）のグリッド描画（表示幅に応じて間隔を自動調整）
@@ -963,7 +979,7 @@ function drawTimeGrid(canvas, ctx, len) {
     } else {
       ctx.strokeStyle = colors[1];
     }
-    var x = ((i - start_index) / (end_index - start_index)) * canvas.width;
+    var x = lerp(start_index, 0, end_index, canvas.width, i);
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, canvas.height);
@@ -972,7 +988,7 @@ function drawTimeGrid(canvas, ctx, len) {
 }
 
 //振幅軸（横線）のグリッド描画
-function drawAmplitudeGrid(canvas, ctx) {
+function drawAmplitudeGrid(canvas, ctx, axis = "x") {
   //縦軸目盛
   if (graphType === "waveform") {
     var line_count = GetMaxDigit(vertical_max);
@@ -986,19 +1002,26 @@ function drawAmplitudeGrid(canvas, ctx) {
   ctx.lineWidth = 1;
   var freq = line_count > 6 ? 2 : 1;//10本以上なら一個とばしに
   for (let i = 0; i <= line_count; i += freq) {
-    var v_center = canvas.height * 0.5;
-    var y_offset = (i / line_count / 2) * canvas.height;
+    //半面描画の合成加速度波形グラフかどうか
+    const is_halfSize = graphType === "waveform" && axes[axis]?.min === 0
+    const full_height = is_halfSize ? canvas.height * 2 : canvas.height;
 
-    //下半分の目盛
-    var y = v_center + y_offset
+    var v_center = full_height * 0.5;
+    var y_offset = (i / line_count / 2) * full_height;
+
+    //上半分の目盛
+    var y = v_center - y_offset
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(canvas.width, y);
     ctx.stroke();
 
-    //上半分の目盛、ただし中央の2重描画防止
+    //半面描画の合成加速度波形グラフはここでおわり
+    if (is_halfSize) continue;
+
+    //下半分の目盛、ただし中央の2重描画防止
     if (i !== 0) {
-      var y = v_center - y_offset
+      var y = v_center + y_offset
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(canvas.width, y);
@@ -1021,7 +1044,7 @@ function auto_vertical_max(waveform) {
   set_vertical_max(max_amp);
 }
 
-//縦軸の最大振幅を更新しズームUIと目盛ラベルへ反映
+//縦軸の最大振幅を更新しズームUIへ反映
 function set_vertical_max(val, syncSlider = true) {
   if (!Number.isFinite(val)) return;
   vertical_max = Math.max(MathCeilToMaxDigit(val), 0.001);//最大位までで切り上げ
@@ -1030,10 +1053,6 @@ function set_vertical_max(val, syncSlider = true) {
     var sVal = -Math.log10(vertical_max);
     slider.value = clip(sVal, Number(slider.min), Number(slider.max));
   }
-
-  var vm_str = Number((vertical_max).toPrecision(1));//有効桁数1桁
-  document.querySelectorAll(".v_max").forEach(function (el) { el.textContent = "+" + vm_str; });
-  document.querySelectorAll(".v_min").forEach(function (el) { el.textContent = "-" + vm_str; });
 }
 
 //縦軸ズームスライダー変更時のハンドラ
@@ -1060,6 +1079,141 @@ function resetHzoom(redraw = true) {
   x_scroll = 0;
   if (redraw !== false) draw_graphs();
 }
+
+//マウス位置の十字線など表示
+let cursorLine_exists = false;
+let lastCursorCvs = null;
+let cursorState = null;
+function drawCursorLine() {
+  if (!cursorState || drag_startX !== null) return;//ドラッグ中は描画しない
+  const { axis, ratioX, ratioY } = cursorState;
+  const cvs = axes[axis]?.cursorCanvas;
+  if (!cvs || !graph_source || !waveform_showing?.[axis]) return;
+
+  const x = ratioX * cvs.width;
+  const y = ratioY * cvs.height;
+
+  if (lastCursorCvs && lastCursorCvs !== cvs) {
+    lastCursorCvs.getContext("2d").clearRect(0, 0, lastCursorCvs.width, lastCursorCvs.height);
+  }
+  lastCursorCvs = cvs;
+
+  var ctx = cvs.getContext("2d", { willReadFrequently: true });
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+  cursorLine_exists = true;
+
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = "#888888";
+  ctx.lineWidth = 1;
+
+  ctx.beginPath();
+  ctx.moveTo(x, 0);
+  ctx.lineTo(x, cvs.height);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(0, y);
+  ctx.lineTo(cvs.width, y);
+  ctx.stroke();
+
+  var len = graph_source.len;
+  var start_index = Math.round(waveform_showing[axis].length * x_scroll);
+  var end_index = Math.round(waveform_showing[axis].length * (x_scroll + xzoomfactor));
+
+  var data_start_date = graph_source.startDate;
+  var data_end_date = data_start_date + (len / sampling_freq * 1000);
+
+  var start_date = lerp(0, data_start_date, len, data_end_date, start_index);
+  var end_date = lerp(0, data_start_date, len, data_end_date, end_index);
+
+  const zeroPad_tmp = (num) => String(num).padStart(2, '0');
+  var target_x_index = lerp(0, start_index, cvs.width, end_index, x) - len;
+  const target_x_date = new Date(Math.round(lerp(0, start_date, cvs.width, end_date, x) / 1000) * 1000);
+  var target_x_date_str = `${zeroPad_tmp(target_x_date.getMinutes())}:${zeroPad_tmp(target_x_date.getSeconds())}`;
+
+  const formatter = new Intl.NumberFormat('en-US', {
+    signDisplay: 'always',
+    minimumSignificantDigits: 4,      //A.有効桁数4桁（下限）
+    maximumSignificantDigits: 4,      //B.有効桁数4桁（上限）
+    maximumFractionDigits: 2,         //C.小数点以下2桁まで
+    roundingPriority: 'lessPrecision',//Cを優先
+    useGrouping: false,               //カンマしない
+  });
+
+  const { min: scale_min, max: scale_max } = axes[axis];
+  var target_y_scale = lerp(0, scale_min, cvs.height, scale_max, cvs.height - y);
+
+  const chipRects = [];
+  //TextWithRoundRect(cvs, "bbb", x, y, chipRects);
+  TextWithRoundRect(cvs, `${target_x_date_str}/${Math.round(target_x_index)}smp`, x, cvs.height, chipRects);
+  TextWithRoundRect(cvs, formatter.format(target_y_scale), 0, y, chipRects);
+}
+
+//マウス位置の十字線など消す
+function clearCursorLines() {
+  if (!cursorLine_exists) return;
+
+  Object.values(axes).forEach(({ cursorCanvas }) => {
+    cursorCanvas?.getContext("2d")?.clearRect(0, 0, cursorCanvas.width, cursorCanvas.height);
+  });
+
+  cursorLine_exists = false;
+  lastCursorCvs = null;
+  cursorState = null;
+}
+
+//角丸四角形囲みの文字を描画（重なる場合は描画しない）
+function TextWithRoundRect(canvas, text, x, y, chipRects = []) {
+  const ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const padX = 3 * dpr;
+  const padY = 2 * dpr;
+
+  ctx.save();
+  ctx.font = `${Math.round(11 * dpr)}px sans-serif`;
+  const str = String(text);
+  const m = ctx.measureText(str);
+  const ascent = m.actualBoundingBoxAscent || 10 * dpr;
+  const boxW = m.width + padX * 2;
+  const boxH = ascent + (m.actualBoundingBoxDescent || 2 * dpr) + padY * 2;
+
+  const margin = 4 * dpr;
+
+  const offsetX = x + boxW + margin < canvas.width ? -margin : boxW + margin;
+  const offsetY = y + boxH + margin < canvas.height ? -margin : boxH + margin;
+
+  const rx = x - offsetX;
+  const ry = y - offsetY;
+
+  const overlaps = chipRects.some((r) =>
+    rx < r.x + r.w + margin &&
+    rx + boxW + margin > r.x &&
+    ry < r.y + r.h + margin &&
+    ry + boxH + margin > r.y
+  );
+  if (overlaps) {
+    ctx.restore();
+    return;
+  }
+  chipRects.push({ x: rx, y: ry, w: boxW, h: boxH });
+
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, boxW, boxH, 3 * dpr);
+  ctx.fillStyle = "#181818";
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, dpr);
+  ctx.strokeStyle = "#4e4e51";
+  ctx.stroke();
+
+  ctx.fillStyle = "#ccc";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(str, rx + padX, ry + padY + ascent);
+  ctx.restore();
+}
+
 
 var drag_draw_raf = null;
 const activePointers = new Map();
@@ -1102,7 +1256,7 @@ function pointermove(e) {
   }
   if (activePointers.size === 2 && pinch_startDist > 10) {
     //ピンチインズーム
-    var el = document.querySelector(".cvs_wrap canvas");
+    var el = document.querySelector(".cvs_outer canvas");
     if (!el || !el.offsetWidth) return;
     const { dist, midRatio } = getPinchState(el);
     const scale = dist / pinch_startDist;
@@ -1117,14 +1271,12 @@ function pointermove(e) {
         draw_graphs();
       });
     }
-    return;
-  }
-  if (drag_startX !== null && xzoomfactor !== 1) {
+  } else if (drag_startX !== null && xzoomfactor !== 1) {
     if (e.pointerType === "mouse" && e.buttons === 0) {
       endCanvasDrag();
       return;
     }
-    var el = document.querySelector(".cvs_wrap canvas");
+    var el = document.querySelector(".cvs_outer canvas");
     var curr_x = e.clientX;
     if (!el || !el.offsetWidth || curr_x === undefined) return;
     const moved_pix = -(curr_x - drag_startX);//反転
@@ -1141,6 +1293,28 @@ function pointermove(e) {
         drag_draw_raf = null;
         draw_graphs();
       });
+    }
+  } else {
+    //十字線
+    const wrapper = e.target?.closest?.(".cvs_wrap");
+    if (wrapper) {
+      const axis = wrapper.dataset?.axis;
+      const cvs = axes[axis]?.cursorCanvas;
+      if (!cvs) return;
+      const rect = cvs.getBoundingClientRect();
+
+      //左上起点
+      const cssX = e.clientX - rect.left;
+      const cssY = e.clientY - rect.top;
+
+      //Canvas内換算
+      const ratioX = clip(cssX / rect.width, 0, 1);
+      const ratioY = clip(cssY / rect.height, 0, 1);
+
+      cursorState = { axis, ratioX, ratioY };
+      drawCursorLine();
+    } else {
+      clearCursorLines();
     }
   }
 }
@@ -1343,4 +1517,8 @@ function throttle(func, limit) {
 }
 function clip(val, min, max) {
   return Math.min(max, Math.max(min, val))
+}
+function lerp(x0, y0, x1, y1, x) {
+  if (x1 == x0) return y0;
+  return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
 }
