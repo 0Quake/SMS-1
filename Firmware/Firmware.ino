@@ -1170,9 +1170,11 @@ void sensorTask(void *pvParameters) {
       if(z_dc == -99999.0f) z_dc = fz;//初回はDC成分を初期化
       z_dc = z_dc * 0.98f + fz * 0.02f;//DC成分の更新
 
-      if (sleeping && fabsf(fz - z_dc) > 10.0f) {
-        sleeping = false;
+      if (fabsf(fz - z_dc) > 10.0f) {
         lastInteractionTime = millis();
+        if (sleeping) {
+          sleeping = false;
+        }
       }
     }
 
