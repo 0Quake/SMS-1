@@ -31,10 +31,10 @@ const IPAddress ip(192, 168, 4, 1);       //LocalIP
 const IPAddress subnet(255, 255, 255, 0); //SubnetMask
 
 constexpr uint16_t COLOR_DarkBG   = 0x18c3; // ヘッダ・波形背景
-constexpr uint16_t COLOR_LightBG  = 0x39a7; // 画面背景
-constexpr uint16_t COLOR_BtnBG    = 0x39a7; // ボタン背景
-constexpr uint16_t COLOR_BtnBD    = 0x630d; // ボタン枠線
-constexpr uint16_t COLOR_GrayText = 0xce59; // ボタン文字・グレー文字
+constexpr uint16_t COLOR_LightBG  = 0x2946; // 画面背景
+constexpr uint16_t COLOR_BtnBG    = 0x2946; // ボタン背景
+constexpr uint16_t COLOR_BtnBD    = 0x526b; // ボタン枠線
+constexpr uint16_t COLOR_GrayText = 0xb596; // ボタン文字・グレー文字
 constexpr uint16_t COLOR_Grid     = 0x4208; // 波形グリッド
 constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操作時間[ms]
 
@@ -241,6 +241,8 @@ void loop() {
   static bool curr_sleep_enabled = sleep_enabled;
   static bool curr_led_enabled = led_enabled;
   static int BatteryLevel = 0;
+  static m5::rtc_datetime_t rtc_now = {};
+  static int prev_rtc_sec = -1;
 
   bool new_sleeping = sleeping;
   uint8_t new_brightness = current_brightness;
@@ -264,9 +266,12 @@ void loop() {
       bri_changed = true;
     }
 
-    //電池残量更新
+    //電池残量・RTC時刻更新
     if (!new_sleeping) {
       BatteryLevel = M5.Power.getBatteryLevel();
+      if (new_screen_mode == SCREEN_MENU) {
+        rtc_now = M5.Rtc.getDateTime();
+      }
     }
     
     xSemaphoreGive(i2cMutex);
@@ -312,7 +317,11 @@ void loop() {
       if (curr_screen_mode != SCREEN_QR || settings_changed) drawQR(new_wifi_enabled);
     } else if (new_screen_mode == SCREEN_MENU) {
       if (curr_screen_mode != SCREEN_MENU || settings_changed || bri_changed) {
-        drawMenu(new_wifi_enabled, new_brightness, new_sleep_enabled, new_led_enabled);
+        drawMenu(new_wifi_enabled, new_brightness, new_sleep_enabled, new_led_enabled, rtc_now);
+        prev_rtc_sec = rtc_now.time.seconds;
+      } else if (rtc_now.time.seconds != prev_rtc_sec) {
+        drawMenuClock(rtc_now);
+        prev_rtc_sec = rtc_now.time.seconds;
       }
     } else {
       new_led_color = drawSummary(curr_screen_mode != SCREEN_SUMMARY);
@@ -642,8 +651,24 @@ void drawMenuBtn(LGFX_Button& btn, int32_t x, int32_t y,
   canvas.setTextDatum(0);
 }
 
+//メニュー画面下部のRTC時刻描画
+void drawMenuClock(const m5::rtc_datetime_t& rt) {
+  char buf[24];
+  snprintf(buf, sizeof(buf), "%04d/%02d/%02d %02d:%02d:%02d",
+           rt.date.year, rt.date.month, rt.date.date,
+           rt.time.hours, rt.time.minutes, rt.time.seconds);
+
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
+  canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
+  canvas.setTextDatum(ML_DATUM);
+  canvas.setTextPadding(236);
+  canvas.drawString(buf, MENU_BTN_X1, 170 + 49 / 2);
+  canvas.setTextPadding(0);
+  canvas.setTextDatum(0);
+}
+
 //設定メニュー画面の描画
-void drawMenu(bool wifiOn, uint8_t bri, bool sleepOn, bool ledOn) {
+void drawMenu(bool wifiOn, uint8_t bri, bool sleepOn, bool ledOn, const m5::rtc_datetime_t& rt) {
   canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
 
   const char* briStr = (bri < 100) ? "Low" : (bri < 200) ? "Mid" : "High";
@@ -652,6 +677,8 @@ void drawMenu(bool wifiOn, uint8_t bri, bool sleepOn, bool ledOn) {
   drawMenuBtn(briBtn,   MENU_BTN_X2, MENU_BTN_Y1, "Disp",  briStr, false);
   drawMenuBtn(sleepBtn, MENU_BTN_X1, MENU_BTN_Y2, "Sleep", sleepOn ? "ON" : "OFF", sleepOn);
   drawMenuBtn(ledBtn,   MENU_BTN_X2, MENU_BTN_Y2, "LED",   ledOn   ? "ON" : "OFF", ledOn);
+
+  drawMenuClock(rt);
 
   canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
   backBtn.drawButton(false, "Prev");
