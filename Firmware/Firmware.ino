@@ -30,12 +30,14 @@ const char MDNS_NAME[] = "sms1";          //domain name
 const IPAddress ip(192, 168, 4, 1);       //LocalIP
 const IPAddress subnet(255, 255, 255, 0); //SubnetMask
 
-constexpr uint16_t COLOR_DarkBG   = 0x18c3; // ヘッダ・波形背景
-constexpr uint16_t COLOR_LightBG  = 0x2946; // 画面背景
-constexpr uint16_t COLOR_BtnBG    = 0x2946; // ボタン背景
-constexpr uint16_t COLOR_BtnBD    = 0x526b; // ボタン枠線
-constexpr uint16_t COLOR_GrayText = 0xb596; // ボタン文字・グレー文字
-constexpr uint16_t COLOR_Grid     = 0x4208; // 波形グリッド
+constexpr uint32_t COLOR_DarkBG   = 0x181818U; // ヘッダ・波形背景
+constexpr uint32_t COLOR_LightBG  = 0x282931U; // 画面背景
+constexpr uint32_t COLOR_BtnBG    = 0x282931U; // ボタン背景
+constexpr uint32_t COLOR_BtnBD    = 0x4d4f5aU; // ボタン枠線
+constexpr uint32_t COLOR_GrayText = 0xe0e0e0U; // ボタン文字・グレー文字
+constexpr uint32_t COLOR_Grid     = 0x3a3a3dU; // 波形グリッド
+constexpr uint32_t COLOR_White    = 0xFFFFFFU; // 白
+constexpr uint32_t COLOR_Black    = 0x000000U; // 黒
 constexpr long SLEEP_TIMEOUT_MS   = 30000;  // 自動スリープまでの無操作時間[ms]
 
 constexpr int32_t MENU_BTN_W  = 145;
@@ -106,8 +108,8 @@ struct WSPacket {
 
 struct ShindoStruct {
   const char* grade;
-  uint16_t color;
-  uint16_t background;
+  uint32_t color;
+  uint32_t background;
 };
 
 volatile unsigned long lastInteractionTime = 0;
@@ -140,6 +142,7 @@ void setup() {
   sleep_enabled      = prefs.getBool("sleep", true);
   led_enabled        = prefs.getBool("led", true);
 
+  M5.Display.setColorDepth(24);
   M5.Display.setBrightness(current_brightness);
   show_sprite();
 
@@ -147,6 +150,7 @@ void setup() {
   init_Base();
 
   // メモリ描画領域の初期設定（スプライト）
+  canvas.setColorDepth(24);
   if (!canvas.createSprite(M5.Display.width(), M5.Display.height())) {
     die("Error: Display Alloc Failed");
   }
@@ -307,7 +311,7 @@ void loop() {
     settings_changed = true;
   }
 
-  uint16_t new_led_color = 0;
+  uint32_t new_led_color = 0;
   if(!new_sleeping) {
     //タイトルバーの描画
     drawBattery(BatteryLevel);
@@ -336,7 +340,7 @@ void loop() {
   if (!new_led_enabled) new_led_color = 0;
 
   //LEDの色変更
-  static uint16_t curr_led_color = 0;
+  static uint32_t curr_led_color = 0;
   if (new_led_color != curr_led_color) {
     M5.Led.setAllColor(new_led_color);
     curr_led_color = new_led_color;
@@ -366,7 +370,7 @@ void loop() {
 //待機画面表示
 void show_sprite() {
   M5.Display.fillScreen(COLOR_LightBG);
-  M5.Display.setTextColor(WHITE, COLOR_LightBG);
+  M5.Display.setTextColor(COLOR_White, COLOR_LightBG);
   M5.Display.setTextSize(0.5f);
   M5.Display.drawCentreString("SMS-1 Seismometer", 160, 100, &fonts::FreeSansBold24pt7b); // (文字列, x座標, y座標, フォント番号)
   M5.Display.setTextSize(1.0f);
@@ -383,7 +387,7 @@ void init_Base() {
   M5.Led.setLedInstance(strip);
   M5.Led.begin();
   M5.Led.setBrightness(50);
-  M5.Led.setAllColor((uint16_t)0);//既に光ってるかもしれないのでリセット
+  M5.Led.setAllColor((uint32_t)0);//既に光ってるかもしれないのでリセット
 }
 
 // 1000Hz -> 100Hz ダウンサンプリング用 FIR LPF係数（Blackman窓）
@@ -491,7 +495,7 @@ void init_display() {
   //タイトルバー
   canvas.fillRect(0, 0, 320, 24, COLOR_DarkBG);
   canvas.setTextSize(1);              // テキストサイズ倍率(整数で指定)
-  canvas.setTextColor(WHITE, COLOR_DarkBG);
+  canvas.setTextColor(COLOR_White, COLOR_DarkBG);
   canvas.drawString("SMS-1 Seismometer", 6, 4, &fonts::lgfxJapanGothicP_16);
 
   //ボタンイベント
@@ -507,7 +511,7 @@ void init_display() {
 }
 
 void drawBtnCb(LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool invert, const char* long_name) {
-  uint16_t fill = invert ? COLOR_GrayText : COLOR_BtnBG;
+  uint32_t fill = invert ? COLOR_GrayText : COLOR_BtnBG;
   gfx->fillRoundRect(x, y, w, h, 4, fill);
   gfx->drawRoundRect(x, y, w, h, 4, COLOR_BtnBD);
   gfx->setTextColor(invert ? COLOR_BtnBG : COLOR_GrayText, fill);
@@ -523,14 +527,14 @@ void drawBtnCb(LovyanGFX *gfx, int32_t x, int32_t y, int32_t w, int32_t h, bool 
 
 //電池残量の描画
 void drawBattery(int batteryLevel) {
-  canvas.setTextColor(WHITE, COLOR_DarkBG);
+  canvas.setTextColor(COLOR_White, COLOR_DarkBG);
   canvas.setTextPadding(80);//桁数変化で左に残るのを防止
   canvas.drawRightString("Bat."+String(batteryLevel)+"%", 314, 4, &fonts::lgfxJapanGothicP_16);
   canvas.setTextPadding(0);
 }
 
 //サマリー画面の描画・各種指標の計算
-uint16_t drawSummary(bool force_shindo) {
+uint32_t drawSummary(bool force_shindo) {
   static bool shindo_bypass = false;
 
   prepareWaveforms();
@@ -606,18 +610,18 @@ void drawQR(bool wifiOn) {
 
   if (wifiOn) {
     // 左 (Wi-Fi, V4, 99x99）
-    canvas.fillRect(22, 50, 120, 120, WHITE);
+    canvas.fillRect(22, 50, 120, 120, COLOR_White);
     canvas.qrcode("WIFI:T:WPA;S:" + String(WIFI_SSID) + ";P:" + String(WIFI_PWD) + ";;", 32, 60, 99, 4);
 
     // 右 (URL, V2, 100x100）
-    canvas.fillRect(178, 50, 120, 120, WHITE);
+    canvas.fillRect(178, 50, 120, 120, COLOR_White);
     canvas.qrcode("http://" + String(MDNS_NAME) + ".local", 188, 60, 100, 2);
 
     // 真ん中の右矢印
     canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
     canvas.drawCentreString("→", 160, 102, &fonts::lgfxJapanGothicP_16);
   } else {
-    canvas.setTextColor(WHITE, COLOR_LightBG);
+    canvas.setTextColor(COLOR_White, COLOR_LightBG);
     canvas.drawCentreString("Wi-Fi OFF", 160, 102, &fonts::lgfxJapanGothicP_16);
   }
 
@@ -632,8 +636,8 @@ void drawMenuBtn(LGFX_Button& btn, int32_t x, int32_t y,
   (void)btn;
   constexpr int32_t PAD = 10;
 
-  uint16_t valColor = color_active ? COLOR_BtnBG : COLOR_GrayText; 
-  uint16_t bgColor =  color_active ? COLOR_GrayText : COLOR_BtnBG;
+  uint32_t valColor = color_active ? COLOR_BtnBG : COLOR_GrayText; 
+  uint32_t bgColor =  color_active ? COLOR_GrayText : COLOR_BtnBG;
 
   canvas.fillRoundRect(x, y, MENU_BTN_W, MENU_BTN_H, 4, bgColor);
   canvas.drawRoundRect(x, y, MENU_BTN_W, MENU_BTN_H, 4, COLOR_BtnBD);
@@ -654,7 +658,7 @@ void drawMenuBtn(LGFX_Button& btn, int32_t x, int32_t y,
 //メニュー画面下部のRTC時刻描画
 void drawMenuClock(const m5::rtc_datetime_t& rt) {
   char buf[24];
-  snprintf(buf, sizeof(buf), "%04d/%02d/%02d %02d:%02d:%02d",
+  snprintf(buf, sizeof(buf), "%04d/%02d/%02d  %02d:%02d:%02d",
            rt.date.year, rt.date.month, rt.date.date,
            rt.time.hours, rt.time.minutes, rt.time.seconds);
 
@@ -741,7 +745,7 @@ void drawWaveform(float *waveform, float Peak, const char* axis) {
   }
 
   //波形描画
-  canvas.setColor(WHITE);
+  canvas.setColor(COLOR_White);
   int X0 = 0;
   int Y0 = 0;
   float scale = max(10.0f, powf(10.0f, ceilf(log10f(Peak))));//対数を切り上げでスケール算出
@@ -1020,16 +1024,16 @@ IRAM_ATTR void Apply_Filter_FFT(float *dataR, float *dataI, float *out_sq) {
 
 //震度の変換
 ShindoStruct convert_shindo(float shindo) {
-  if (shindo < 0.5) return {"0",  0xc618, 0x528a};
-  if (shindo < 1.5) return {"1",  0x3a0b, 0x9d78};
-  if (shindo < 2.5) return {"2",  0x0861, 0x5bd5};
-  if (shindo < 3.5) return {"3",  0xc63c, 0x4250};
-  if (shindo < 4.5) return {"4",  0x4a49, 0xdeac};
-  if (shindo < 5.0) return {"5-", 0x2945, 0xe4e0};
-  if (shindo < 5.5) return {"5+", BLACK,  0xeae2};
-  if (shindo < 6.0) return {"6-", WHITE,  0xc0c0};
-  if (shindo < 6.5) return {"6+", WHITE,  0x8002};
-  return {"7", WHITE, 0xa018};
+  if (shindo < 0.5) return {"0",  0xC2C3C5U, 0x505153U};
+  if (shindo < 1.5) return {"1",  0x3D4059U, 0x9DAFC2U};
+  if (shindo < 2.5) return {"2",  0x000106U, 0x597BABU};
+  if (shindo < 3.5) return {"3",  0xD8D9EBU, 0x454882U};
+  if (shindo < 4.5) return {"4",  0x434347U, 0xD9D762U};
+  if (shindo < 5.0) return {"5-", 0x262626U, 0xE09D00U};
+  if (shindo < 5.5) return {"5+", COLOR_Black, 0xE85D13U};
+  if (shindo < 6.0) return {"6-", COLOR_White, 0xC21A00U};
+  if (shindo < 6.5) return {"6+", COLOR_White, 0x800015U};
+  return {"7", COLOR_White, 0xA500C2U};
 }
 
 
@@ -1278,8 +1282,8 @@ void TouchTask(void *pvParameters){
 
 //エラー表示して処理終了
 void die(const char* msg) {
-  M5.Display.fillScreen(BLACK);
-  M5.Display.setTextColor(RED, BLACK);
+  M5.Display.fillScreen(COLOR_Black);
+  M5.Display.setTextColor(0xFF0000U, COLOR_Black);
   M5.Display.drawCentreString(msg, 160, 110, &fonts::lgfxJapanGothicP_16);
   while (true) delay(1000);
 }
