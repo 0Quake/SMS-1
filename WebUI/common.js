@@ -1146,7 +1146,7 @@ function drawCursorLine() {
   var { len, start_index, end_index, start_date, end_date } = getMetaData();
 
   const zeroPad_tmp = (num) => String(num).padStart(2, '0');
-  var target_x_index = lerp(0, start_index, cvs.width, end_index, x) - len;
+  const target_x_index = lerp(0, start_index, cvs.width, end_index, x);
   const target_x_date = new Date(Math.round(lerp(0, start_date, cvs.width, end_date, x) / 1000) * 1000);
   var target_x_date_str = `${zeroPad_tmp(target_x_date.getMinutes())}:${zeroPad_tmp(target_x_date.getSeconds())}`;
 
@@ -1154,6 +1154,7 @@ function drawCursorLine() {
     signDisplay: 'always',
     minimumSignificantDigits: 4,      //A.有効桁数4桁（下限）
     maximumSignificantDigits: 4,      //B.有効桁数4桁（上限）
+    minimumFractionDigits: 2,         //C.小数点以下2桁まで
     maximumFractionDigits: 2,         //C.小数点以下2桁まで
     roundingPriority: 'lessPrecision',//Cを優先
     useGrouping: false,               //カンマしない
@@ -1163,8 +1164,47 @@ function drawCursorLine() {
   var target_y_scale = lerp(0, scale_min, cvs.height, scale_max, cvs.height - y);
 
   const chipRects = [];
-  //TextWithRoundRect(cvs, "bbb", x, y, chipRects);
-  TextWithRoundRect(cvs, `${target_x_date_str}/${Math.round(target_x_index)}smp`, x, cvs.height, chipRects);
+
+  if (graphType === "waveform") {
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    const wf_val = waveform_showing?.[axis][Math.round(target_x_index)];
+    const wf_y = lerp(scale_min, cvs.height, scale_max, 0, wf_val);
+    ctx.arc(x, wf_y, 4, 0, Math.PI * 2);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#181818";
+    ctx.stroke();
+    TextWithRoundRect(cvs, formatter.format(wf_val), x, wf_y, chipRects);
+  } else if (graphType === "spectrogram") {
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+
+    ctx.fillStyle = '#FFFFFF80';
+    ctx.fill();
+
+    const frame = SpectrogramFrame_archive[axis]?.frame;
+    let spec_label = "--";
+    if (frame && frame.length > 0) {
+      const gridStep = sample_num / resolution_x;
+      const offset_x = (graph_source?.isRealtime)
+        ? (resolution_x / waveform_showing[axis].length) * ((total_samples % gridStep) + smoothScroll_offset)
+        : 0;
+      const sx = resolution_x * x_scroll + offset_x;
+      const sw = resolution_x * xzoomfactor;
+      const col = clip(Math.round(sx + ratioX * sw), 0, frame.length - 1);
+      const bin = clip(Math.round((1 - ratioY) * (winSize_L / 2 - 1)), 0, winSize_L / 2 - 1);
+      const db = frame[col]?.[bin];
+      if (Number.isFinite(db)) {
+        spec_label = `${formatter.format(db)} dB`;
+      }
+    }
+    TextWithRoundRect(cvs, spec_label, x, y, chipRects);
+  }
+  TextWithRoundRect(cvs, `${target_x_date_str}/${Math.round(target_x_index) - len}smp`, x, cvs.height, chipRects);
   TextWithRoundRect(cvs, formatter.format(target_y_scale), 0, y, chipRects);
 }
 
@@ -1198,11 +1238,8 @@ function TextWithRoundRect(canvas, text, x, y, chipRects = []) {
 
   const margin = 4 * dpr;
 
-  const offsetX = x + boxW + margin < canvas.width ? -margin : boxW + margin;
-  const offsetY = y + boxH + margin < canvas.height ? -margin : boxH + margin;
-
-  const rx = x - offsetX;
-  const ry = y - offsetY;
+  const rx = Math.min(x + margin, canvas.width - margin - boxW);
+  const ry = Math.max(y - (boxH + margin), 0);
 
   const overlaps = chipRects.some((r) =>
     rx < r.x + r.w + margin &&
