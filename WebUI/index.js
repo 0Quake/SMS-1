@@ -155,14 +155,14 @@ var update_representative_value = throttle(function () {
   var acc10 = acc_d.r.slice(-sampling_freq * 10);
   var pga10 = acc10.length ? Math.max(...acc10) : 0;
   document.getElementById("d_pga10").textContent = pga10.toFixed(1);
-  var vel10 = vel_d.r.slice(sampling_freq).slice(-sampling_freq * 10);
+  var vel_valid = vel_d.r.slice(sampling_freq, -sampling_freq);
+  var vel10 = vel_valid.slice(-sampling_freq * 10);
   var pgv10 = vel10.length ? Math.max(...vel10) : 0;
   document.getElementById("d_pgv10").textContent = pgv10.toFixed(1);
 
   var pga60 = acc_d.r.length ? Math.max(...acc_d.r) : 0;
   document.getElementById("d_pga60").textContent = pga60.toFixed(1);
-  var vel60 = vel_d.r.slice(sampling_freq);
-  var pgv60 = vel60.length ? Math.max(...vel60) : 0;
+  var pgv60 = vel_valid.length ? Math.max(...vel_valid) : 0;
   document.getElementById("d_pgv60").textContent = pgv60.toFixed(1);
 
   update_mmi_card();
@@ -214,7 +214,7 @@ function update_mmi_card() {
   }
 
   var pgv60_h = 0;
-  for (let i = sampling_freq; i < vel_d.x.length; i++) {
+  for (let i = sampling_freq; i < vel_d.x.length - sampling_freq; i++) {
     var vx = Math.abs(vel_d.x[i]);
     var vy = Math.abs(vel_d.y[i]);
     if (vx > pgv60_h) pgv60_h = vx;
@@ -381,8 +381,11 @@ function calcSva(a, v, period, damping_constant) {
   return sva_arr;
 }
 
-//長周期地震動階級を算出（0.05Hz HPF適用、先頭1秒を除外）
+//長周期地震動階級を算出（0.05Hz HPF適用、先頭・末尾各1秒を除外）
 function calclpgm(aX, aY) {
+  const offset = 1 * sampling_freq;//端の特性のため先頭・末尾各1秒を除外
+  if (!aX || !aY || aX.length <= offset * 2 || aY.length <= offset * 2) return 0;
+
   aX = hpf_3rd_butterworth(aX, 0.05, sampling_freq);//長周期を切らないようにHPFは結構下のほうに
   aY = hpf_3rd_butterworth(aY, 0.05, sampling_freq);
   const vX = acc2vel(aX, true);
@@ -393,8 +396,8 @@ function calclpgm(aX, aY) {
   for (let period = 1.6; period <= 7.8 + 1e-9; period += 0.2) {
     const svaX = calcSva(aX, vX, period, damping_constant);
     const svaY = calcSva(aY, vY, period, damping_constant);
-    const offset = 1 * sampling_freq;//積分の端の特性のため1秒読み飛ばし
-    for (let n = offset; n < svaX.length; n++) {
+    const end = svaX.length - offset;
+    for (let n = offset; n < end; n++) {
       const sva = Math.hypot(svaX[n], svaY[n]);
       if (sva > maxSva) maxSva = sva;
     }
