@@ -272,7 +272,7 @@ function wsConnect() {
     reconnect_timer = null;
   }
   const prevSocket = socket;
-  const ws = new WebSocket(`ws://${location.host}/ws`);
+  const ws = new WebSocket(`ws://192.168.4.1/ws`);
   ws.binaryType = 'arraybuffer';
   socket = ws;
   if (prevSocket && (prevSocket.readyState === WebSocket.OPEN || prevSocket.readyState === WebSocket.CONNECTING)) {
@@ -1416,9 +1416,12 @@ function acc2vel(acc_waveform, bypass_jmaFilter) {
   return speed_waveform;
 }
 
-//自作気象庁近似フィルタ：https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
+//気象庁 速度波形用ローカットフィルタ（カットオフ周期5秒 = 0.2Hz, 3次バターワースHPF）
+//参考：https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
 function jma_lowcut(freq) {
-  return (freq ** 3.03 * 137) / Math.sqrt(1 + (freq ** 3.03 * 137) ** 2) * (1 / (Math.sqrt(1 + (freq ** 2.265 * 10 ** -4.82) ** 2))) ** (1 / 0.002);
+  if (freq <= 0) return 0;
+  const u = (0.2 / freq) ** 3;
+  return 1 / Math.sqrt(1 + u * u);
 }
 
 //非ゼロ区間の平均値を引いてDC成分除去
