@@ -50,6 +50,10 @@ function update_view() {
         acc.r.push(Math.hypot(data.x[i], data.y[i], data.z[i]));
       }
     });
+    acc.x = acc.x.slice(-sample_num);
+    acc.y = acc.y.slice(-sample_num);
+    acc.z = acc.z.slice(-sample_num);
+    acc.r = acc.r.slice(-sample_num);
   }
 
   //各軸&合成 加速度DC除去
@@ -66,12 +70,12 @@ function update_view() {
     }
   }
 
-  //各軸&合成 速度の計算
+  //各軸&合成 速度の計算（前後1秒の過渡応答を除いてDC除去）
   if (acc_d) {
     vel_d = {
-      x: DCRemoval(acc2vel(acc_d.x)),
-      y: DCRemoval(acc2vel(acc_d.y)),
-      z: DCRemoval(acc2vel(acc_d.z)),
+      x: DCRemoval(acc2vel(acc_d.x), sampling_freq),
+      y: DCRemoval(acc2vel(acc_d.y), sampling_freq),
+      z: DCRemoval(acc2vel(acc_d.z), sampling_freq),
       r: []
     };
     for (let i = 0; i < vel_d.x.length; i++) {
@@ -153,16 +157,16 @@ var update_representative_value = throttle(function () {
 
   //物理指標計算
   var acc10 = acc_d.r.slice(-sampling_freq * 10);
-  var pga10 = acc10.length ? Math.max(...acc10) : 0;
+  var pga10 = arrayMax(acc10);
   document.getElementById("d_pga10").textContent = pga10.toFixed(1);
   var vel_valid = vel_d.r.slice(sampling_freq, -sampling_freq);
   var vel10 = vel_valid.slice(-sampling_freq * 10);
-  var pgv10 = vel10.length ? Math.max(...vel10) : 0;
+  var pgv10 = arrayMax(vel10);
   document.getElementById("d_pgv10").textContent = pgv10.toFixed(1);
 
-  var pga60 = acc_d.r.length ? Math.max(...acc_d.r) : 0;
+  var pga60 = arrayMax(acc_d.r);
   document.getElementById("d_pga60").textContent = pga60.toFixed(1);
-  var pgv60 = vel_valid.length ? Math.max(...vel_valid) : 0;
+  var pgv60 = arrayMax(vel_valid);
   document.getElementById("d_pgv60").textContent = pgv60.toFixed(1);
 
   update_mmi_card();
@@ -262,7 +266,7 @@ function calcTWInt() {
 
 
   if (acc_tw.r.length <= sampling_freq) return "?";
-  var pga_t = Math.max(...acc_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
+  var pga_t = arrayMax(acc_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
   if (pga_t < 0.8) {
     return "0";
   } else if (pga_t < 2.5) {
@@ -289,7 +293,7 @@ function calcTWInt() {
       vel_tw.r.push(Math.hypot(vel_tw.x[i], vel_tw.y[i], vel_tw.z[i]));
     }
 
-    var pgv_t = Math.max(...vel_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
+    var pgv_t = arrayMax(vel_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
     if (pgv_t < 15) {
       return "4";
     } else if (pgv_t < 30) {
@@ -352,20 +356,23 @@ function hpf_3rd_butterworth(data, fc, fs) {
   }
   return out;
 }
-//SI値を算出
+//SI値を算出（Housner 1959: 1/2.4 ∫[0.1..2.5] Sv(T, h=0.20) dT を台形則で計算）
 function calcSI(aX, aY) {
-  var delta = 0.05;//十分に小さい値ならいいはず
-  var sumSvX = 0;
-  var sumSvY = 0;
-  var damping_constant = 0.20;
-  for (let period = 0.1; period <= 2.5 + 1e-9; period += delta) {
+  const delta = 0.05;
+  const steps = Math.round(2.4 / delta);
+  let sumSvX = 0;
+  let sumSvY = 0;
+  const damping_constant = 0.20;
+  for (let i = 0; i <= steps; i++) {
+    const period = 0.1 + i * delta;
+    const weight = (i === 0 || i === steps) ? 0.5 : 1.0;
     const [, svX] = nigam_jennings(period, aX, (1 / sampling_freq), damping_constant);
     const [, svY] = nigam_jennings(period, aY, (1 / sampling_freq), damping_constant);
-    sumSvX += svX;
-    sumSvY += svY;
+    sumSvX += svX * weight;
+    sumSvY += svY * weight;
   }
-  const siX = sumSvX / (2.4 / delta + 1);//(積分区間÷delta + 1)で割る
-  const siY = sumSvY / (2.4 / delta + 1);
+  const siX = sumSvX / steps;
+  const siY = sumSvY / steps;
   return Math.max(siX, siY);//X,Yの大きいほう
 }
 

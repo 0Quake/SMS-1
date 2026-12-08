@@ -272,7 +272,7 @@ function wsConnect() {
     reconnect_timer = null;
   }
   const prevSocket = socket;
-  const ws = new WebSocket("ws://192.168.4.1:80/ws");
+  const ws = new WebSocket(`ws://${location.host}/ws`);
   ws.binaryType = 'arraybuffer';
   socket = ws;
   if (prevSocket && (prevSocket.readyState === WebSocket.OPEN || prevSocket.readyState === WebSocket.CONNECTING)) {
@@ -1421,8 +1421,8 @@ function jma_lowcut(freq) {
   return (freq ** 3.03 * 137) / Math.sqrt(1 + (freq ** 3.03 * 137) ** 2) * (1 / (Math.sqrt(1 + (freq ** 2.265 * 10 ** -4.82) ** 2))) ** (1 / 0.002);
 }
 
-//非ゼロ区間の平均値を引いてDC成分（重力・オフセット）を除去
-function DCRemoval(data) {
+//非ゼロ区間の平均値を引いてDC成分除去
+function DCRemoval(data, trim = 0) {
   data = Array.from(data);
   if (data.length === 0) return data;
   var start_num = 0;
@@ -1433,11 +1433,15 @@ function DCRemoval(data) {
     }
   }
 
+  const useTrim = trim > 0 && data.length > start_num + trim * 2;
+  const meanStart = useTrim ? start_num + trim : start_num;
+  const meanEnd = useTrim ? data.length - trim : data.length;
+
   var mean = 0;
-  for (var i = start_num; i < data.length; i++) {
+  for (var i = meanStart; i < meanEnd; i++) {
     mean += data[i];
   }
-  mean /= (data.length - start_num);
+  mean /= (meanEnd - meanStart);
   for (var i = start_num; i < data.length; i++) {
     data[i] -= mean;
   }
@@ -1577,6 +1581,14 @@ function throttle(func, limit) {
 }
 function clip(val, min, max) {
   return Math.min(max, Math.max(min, val))
+}
+function arrayMax(arr) {
+  if (!arr || arr.length === 0) return 0;
+  let max = arr[0];
+  for (let i = 1; i < arr.length; i++) {
+    if (arr[i] > max) max = arr[i];
+  }
+  return max;
 }
 function lerp(x0, y0, x1, y1, x) {
   if (x1 == x0) return y0;

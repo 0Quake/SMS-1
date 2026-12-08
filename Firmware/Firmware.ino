@@ -78,6 +78,7 @@ volatile int32_t pending_client_id = -1;
 SemaphoreHandle_t i2cMutex = NULL;
 SemaphoreHandle_t wsMutex = NULL;
 portMUX_TYPE indexMux = portMUX_INITIALIZER_UNLOCKED;
+portMUX_TYPE sleepMux = portMUX_INITIALIZER_UNLOCKED;
 float *x_hist0;
 float *y_hist0;
 const float invFFT = 1.0f / FFT_num;
@@ -848,11 +849,32 @@ void send_ws_history(uint32_t client_id, uint8_t sensorId, float* x, float* y, f
     static WSPacket packet;
     make_ws_header(&packet, sensorId, sequence, WS_FLAG_HISTORY);
 
+    struct tm base_tm = {
+      packet.dt[6], packet.dt[5], packet.dt[4],
+      packet.dt[3], packet.dt[2] - 1,
+      (packet.dt[0] * 100 + packet.dt[1]) - 1900
+    };
+    time_t base_sec = mktime(&base_tm);
+
     int gap = (local_current_index - last_i + buffer_num) % buffer_num;
     int remaining = min(sample_num, buffer_num - gap);
     int idx = (last_i - remaining + 1 + buffer_num) % buffer_num;
 
     while (remaining > 0) {
+      if (base_sec != (time_t)-1) {
+        time_t pkt_sec = base_sec - (remaining / (int)SAMPLING_FREQUENCY);
+        struct tm pkt_tm;
+        localtime_r(&pkt_sec, &pkt_tm);
+        int year = pkt_tm.tm_year + 1900;
+        packet.dt[0] = (uint8_t)(year / 100);
+        packet.dt[1] = (uint8_t)(year % 100);
+        packet.dt[2] = (uint8_t)(pkt_tm.tm_mon + 1);
+        packet.dt[3] = (uint8_t)pkt_tm.tm_mday;
+        packet.dt[4] = (uint8_t)pkt_tm.tm_hour;
+        packet.dt[5] = (uint8_t)pkt_tm.tm_min;
+        packet.dt[6] = (uint8_t)pkt_tm.tm_sec;
+      }
+
       int count = min(remaining, MAX_SEND_SAMPLES);
       for (int i = 0; i < count; i++) {
         packet.data[i] = { x[idx], y[idx], z[idx] };
@@ -1095,10 +1117,14 @@ void sensorTask(void *pvParameters) {
       if (!readADXLBurst(0x11, fifo_buf, bytes_to_read)) break;
 
       int byte_offset = 0;
+      bool reach_empty = false;
       while (byte_offset + 9 <= bytes_to_read) {
         const byte *sample_ptr = &fifo_buf[byte_offset];
         bool isEmpty = (sample_ptr[2] & 0x02) || (sample_ptr[5] & 0x02) || (sample_ptr[8] & 0x02);
-        if (isEmpty) break; // FIFOが空になったら終了
+        if (isEmpty) {
+          reach_empty = true;
+          break; // FIFOが空になったら終了
+        }
 
         bool isX = (sample_ptr[2] & 0x01) != 0; // Bit 0: X軸マーカー
         if (!isX) {
@@ -1138,12 +1164,11 @@ void sensorTask(void *pvParameters) {
         valid_sets++;
       }
 
-      // FIFO側も軸ずれを空読みして先頭をX軸に揃える
+      // FIFO側も軸ずれを空読みして先頭をX軸に揃える（FIFOが空でなければ）
       int align_skip_bytes = byte_offset % 9;
-      if (align_skip_bytes > 0) {
+      if (!reach_empty && align_skip_bytes > 0) {
         byte discard_buf[6];
         readADXLBurst(0x11, discard_buf, align_skip_bytes);
-        break;
       }
 
       remaining_sets -= chunk_sets;
@@ -1175,11 +1200,21 @@ void sensorTask(void *pvParameters) {
       z_dc = z_dc * 0.98f + fz * 0.02f;//DC成分の更新
 
       if (fabsf(fz - z_dc) > 10.0f) {
+        portENTER_CRITICAL(&sleepMux);
         lastInteractionTime = millis();
-        if (sleeping) {
-          sleeping = false;
-        }
+        sleeping = false;
+        portEXIT_CRITICAL(&sleepMux);
       }
+    } else {
+      // 通信エラー等で有効サンプルが取れない場合は0埋め（サンプリング周波数を維持）
+      int next_index = (current_index + 1) % buffer_num;
+      x_hist0[next_index] = 0.0f;
+      y_hist0[next_index] = 0.0f;
+      z_hist0[next_index] = 0.0f;
+
+      portENTER_CRITICAL(&indexMux);
+      current_index = next_index;
+      portEXIT_CRITICAL(&indexMux);
     }
 
     //100hz実行のためのdelay
@@ -1267,16 +1302,20 @@ void TouchTask(void *pvParameters){
     }
 
     if (M5.Touch.getCount() > 0) {
+      portENTER_CRITICAL(&sleepMux);
       if (sleeping) Ignore_touch = true;
       sleeping = false;
       lastInteractionTime = millis();
+      portEXIT_CRITICAL(&sleepMux);
     } else {
       Ignore_touch = false;
     }
 
+    portENTER_CRITICAL(&sleepMux);
     if (!sleeping && sleep_enabled && (long)(millis() - lastInteractionTime) > SLEEP_TIMEOUT_MS) {
       sleeping = true;
     }
+    portEXIT_CRITICAL(&sleepMux);
   }
 }
 
