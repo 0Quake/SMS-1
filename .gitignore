@@ -5,6 +5,8 @@ AGENTS.md
 *.md
 !README.md
 !**/README.md
+!blog/
+!blog/**
 
 # Windows / OS 一時ファイル・ショートカット
 *.lnk
