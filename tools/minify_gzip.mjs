@@ -90,6 +90,9 @@ function inlineAssets(html, baseDir) {
 const targetDir = path.resolve(
   process.argv[2] ?? path.resolve(import.meta.dirname, "../WebUI")
 );
+const outDir = path.resolve(
+  process.argv[3] ?? path.join(targetDir, "dist")
+);
 
 if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
   console.error(`[ERROR] 対象ディレクトリが見つかりません: ${targetDir}`);
@@ -107,7 +110,10 @@ if (htmlFiles.length === 0) {
   process.exit(0);
 }
 
+fs.mkdirSync(outDir, { recursive: true });
+
 console.log(`Target: ${targetDir}`);
+console.log(`Output: ${outDir}`);
 
 let hasError = false;
 
@@ -121,7 +127,7 @@ for (const resolved of htmlFiles) {
     const minBuf = Buffer.from(minified, "utf8");
     const gzBuf = zlib.gzipSync(minBuf, { level: 9 });
 
-    const outPath = `${resolved}.gz`;
+    const outPath = path.join(outDir, `${path.basename(resolved)}.gz`);
     fs.writeFileSync(outPath, gzBuf);
 
     const ratio = ((1 - gzBuf.length / inlinedBytes) * 100).toFixed(1);
