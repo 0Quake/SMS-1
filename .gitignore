@@ -5,6 +5,8 @@ AGENTS.md
 *.md
 !README.md
 !**/README.md
+!HOW_TO_BUILD.md
+!SPECS.md
 !blog/
 !blog/**
 !Hardware/

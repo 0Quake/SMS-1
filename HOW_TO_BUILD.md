@@ -1,8 +1,17 @@
 <!--
 ========================================================================
-【分担メモ：Hardware/HOW_TO_BUILD.md】（再現性の担保：作り方ガイド）
+【分担メモ：HOW_TO_BUILD.md】（再現性の担保：組み立て・書き込み手順に純化）
+========================================================================
 目的：Qiita記事を読んでいなくても、これを見れば誰でも同じハードウェアを再現・ビルドできるようにする。
+（※接続ピン表などの詳細仕様、演算仕様、精度解説は SPECS.md へ分離し、ここには手順と配線図のみ置く）
 
+記載する内容：
+1. 部品表（BOM）と準備物（M3長ネジ・microSD・工具）
+2. Module Bus への実装手順（配線図 SVG・実装見本写真）
+3. スタック・組み立て手順
+4. ファームウェア書き込み手順（Arduino IDE、必須ライブラリ、M5CoreS3選択、WIFI_PWD注意）
+5. WebUI アセット配置（FAT32フォーマット、WebUI/dist/*.html.gz 配置）
+6. 保護・運用・紛失防止のひと工夫
 ========================================================================
 -->
 
@@ -11,7 +20,7 @@
 
 本機の大まかな構造は以下の図に示す通りです。組み立ては、主に4つの市販モジュール・センサーを購入し、40か所程度の簡単なはんだ付けを行うだけです。
 
-![SMS-1の分解図。上から順に、M5StackCoreS3 SE、ADXL355を搭載したM5 Busモジュール、M5GO Bottom2 V1.3がスタックされる。](../blog/images/_DSC8602.webp)
+![SMS-1の分解図。上から順に、M5StackCoreS3 SE、ADXL355を搭載したM5 Busモジュール、M5GO Bottom2 V1.3がスタックされる。](blog/images/_DSC8602.webp)
 
 # 0. 準備
 ## 主要材料
@@ -40,11 +49,11 @@
 M5 Module Busとセンサーモジュール、導線を用意します。灰色のプラスチック枠に基板がねじ止めされていますので、4か所のねじを1.5mmの六角ドライバー（ラジオペンチなどで代用可）で外し、基板を取り外します。
 以下の図のように、取り外した基板の緑色の面（以降裏面と呼ぶ）にセンサーモジュールを実装します。モジュールの向きに気をつけてください。組み上げた際に**センサー面が下を向きます**が、スペースの都合による仕様で、精度に問題はありません。（上向きに実装すると干渉します。）
 
-<img src="../blog/images/wiring_front.svg" alt="Module Bus基板 裏面の実装図" width="200px">
-<img src="../blog/images/wiring_back.svg" alt="Module Bus基板 表面の実装図" width="200px">
+<img src="blog/images/wiring_front.svg" alt="Module Bus基板 裏面の実装図" width="200px">
+<img src="blog/images/wiring_back.svg" alt="Module Bus基板 表面の実装図" width="200px">
 
-<img src="../blog/images/_DSC8693.webp" alt="Module Bus基板 裏面の実装写真" width="200px">
-<img src="../blog/images/_DSC8704.webp" alt="Module Bus基板 表面の実装写真" width="200px">
+<img src="blog/images/_DSC8693.webp" alt="Module Bus基板 裏面の実装写真" width="200px">
+<img src="blog/images/_DSC8704.webp" alt="Module Bus基板 表面の実装写真" width="200px">
 
 この際、**センサーモジュールに付属するピンヘッダをそのまま使うと、下のモジュールと干渉してスタックできません**。黒い樹脂パーツを抜き取って金属線のみにするか、単線の導線などで代用して、基板とセンサーモジュールの裏面がぴったりくっつくように実装してください。このとき、センサーモジュールの裏面にポリイミドテープ等で絶縁を施すことをお勧めします。
 また、**Busモジュールにシルク印刷されているピンアサインはあてになりません**。CoreS3の世代において一部変更されているためです。図の通り実装すれば問題ありません。
@@ -67,7 +76,7 @@ Arduino IDEを用いた書き込み手順を説明します。ネット上に丁
 3. ライブラリーマネージャーからライブラリを追加：M5Unified, ESPAsyncWebServer, AsyncTCP
 ただし、ESPAsyncWebServer, AsyncTCPは同名のライブラリが複数あるが、**ESP32Async発行のもの**を導入する。
 4. ボード「M5CoreS3」を選択する
-5. [Firmware.ino](../Firmware/Firmware.ino)をダウンロードし、IDEで開く
+5. [Firmware.ino](Firmware/Firmware.ino)をダウンロードし、IDEで開く
 6. PCと地震計（CoreS3部分）を通信可能なUSBケーブルで接続し、IDEから該当するシリアルポートを選択
 7. 書き込み
 
@@ -80,15 +89,15 @@ WebUIのhtmlファイルは、本体ROMではなくSDカードから読み込ま
 M5Stackで使うMicroSDカードは適切にフォーマットする必要があります。はじめに、ファイルシステムにFAT32を指定してフォーマットを行ってください。M5側は16GB以内のカードに対応していますが、それを超えるカードでも、1GB程度のFAT32パーティション1個のみを作成したところ、動作を確認できました。
 
 ## ファイルの書き込み
-[index.html.gz](../WebUI/dist/index.html.gz), [logger.html.gz](../WebUI/dist/logger.html.gz)をそれぞれダウンロードし、SDカード直下に配置してください。なお、これらは圧縮済みのファイルです。
+[index.html.gz](WebUI/dist/index.html.gz), [logger.html.gz](WebUI/dist/logger.html.gz)をそれぞれダウンロードし、SDカード直下に配置してください。なお、これらは圧縮済みのファイルです。
 
 # 5. ひと工夫
 
 ## 保護
 M5Stackの各モジュールには、拡張性のために穴が設けられています。そこから金属片などが混入すると、高価なセンサーをショートさせかねません。ポリイミドテープで全面を隙間なく覆ってしまえば安心です。
 
-<img src="../blog/images/_DSC8726.webp" alt="ポリイミドテープで保護された基板裏面の写真" width="200">
-<img src="../blog/images/_DSC8732.webp" alt="ポリイミドテープで保護された基板表面の写真" width="200">
+<img src="blog/images/_DSC8726.webp" alt="ポリイミドテープで保護された基板裏面の写真" width="200">
+<img src="blog/images/_DSC8732.webp" alt="ポリイミドテープで保護された基板表面の写真" width="200">
 
 ハードなフィールドユースが想定される場合、外装のすき間自体をテープ等でふさいでおくとよいでしょう。また、端子部分は市販のゴム製カバーで保護できます。GROVEポートについては、専用品ではないものの[市販のカバー](https://www.yodobashi.com/product/100000001001691853/)をつけることができます。ただし、保持力は弱いためテープなどで補強が必要です。
 画面はフリーカットの保護フィルムで保護できます。
