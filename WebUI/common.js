@@ -405,9 +405,9 @@ function getDecodedPacket(pkt) {
   return decoded;
 }
 
-//バイナリパケット（先頭12Bヘッダ＋3軸Float32波形）をデコード
+//バイナリパケット（32Bヘッダ＋3軸Float32波形）をデコード
 function decode_packet(packet) {
-  if (!packet || packet.byteLength <= 12 || (packet.byteLength - 12) % 12 !== 0) {
+  if (!packet || packet.byteLength <= 32 || (packet.byteLength - 32) % 12 !== 0) {
     return null;
   }
   let view = new DataView(packet);
@@ -420,18 +420,20 @@ function decode_packet(packet) {
   var hour = view.getUint8(5);
   var minute = view.getUint8(6);
   var second = view.getUint8(7);
+  var ms = view.getUint16(8, true);
 
-  if (month >= 0 && month < 12 && day >= 1 && day <= 31 && hour < 24 && minute < 60 && second < 60) {
-    var reportDate = new Date(year, month, day, hour, minute, second);
+  if (month >= 0 && month < 12 && day >= 1 && day <= 31 && hour < 24 && minute < 60 && second < 60 && ms < 1000) {
+    var reportDate = new Date(year, month, day, hour, minute, second, ms);
   } else {
     var reportDate = new Date();
   }
 
-  var sequence = view.getUint8(8);
-  var flags = view.getUint8(9);
+  var sequence = view.getUint8(10);
+  var flags = view.getUint8(11);
+  var timeSource = view.getUint8(12);
 
-  //float32arrayに（先頭12バイト（センサー識別用とデータ長用）をスキップ）
-  const floatArray = new Float32Array(packet, 12);
+  //float32arrayに（先頭32Bヘッダをスキップ）
+  const floatArray = new Float32Array(packet, 32);
 
   //データ数を計算
   const length = floatArray.length / 3;
@@ -451,6 +453,8 @@ function decode_packet(packet) {
     reportDate: reportDate,
     sequence: sequence,
     flags: flags,
+    ms: ms,
+    timeSource: timeSource,
     length: length,
     x: x,
     y: y,

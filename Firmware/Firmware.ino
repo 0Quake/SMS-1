@@ -10,6 +10,7 @@
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include <Preferences.h>
+#include "esp_timer.h"
 
 Preferences prefs;
 
@@ -79,10 +80,13 @@ SemaphoreHandle_t i2cMutex = NULL;
 SemaphoreHandle_t wsMutex = NULL;
 portMUX_TYPE indexMux = portMUX_INITIALIZER_UNLOCKED;
 portMUX_TYPE sleepMux = portMUX_INITIALIZER_UNLOCKED;
+portMUX_TYPE timeMux = portMUX_INITIALIZER_UNLOCKED;
+int64_t sys_time_offset_us = 0;
 float *x_hist0;
 float *y_hist0;
 const float invFFT = 1.0f / FFT_num;
 float *z_hist0;
+int64_t *ts_hist0_us = nullptr;
 
 float *x_highpass;
 float *y_highpass;
@@ -97,15 +101,19 @@ struct AccData {
 };
 
 #define MAX_SEND_SAMPLES 200
+#define WS_HEADER_LEN    32
 #define WS_FLAG_HISTORY  0x01
 struct WSPacket {
-    uint8_t sensorId;    // 0 or 1
-    uint8_t dt[7]; //西暦上2桁、下2桁、月～秒
-    uint8_t sequence; //循環する通し番号
-    uint8_t flags; //ビットフラグ（0x01: 接続時履歴一括送信）
-    uint8_t pad[2]; //余白
-    AccData data[MAX_SEND_SAMPLES];
+    uint8_t  sensorId;     //  0: センサーID (0 or 1)
+    uint8_t  dt[7];        //  1..7: 西暦上2桁、下2桁、月～秒
+    uint16_t ms;           //  8..9: ミリ秒 (0..999)
+    uint8_t  sequence;     // 10: 循環する通し番号
+    uint8_t  flags;        // 11: ビットフラグ（0x01: 接続時履歴一括送信）
+    uint8_t  timeSource;   // 12: 時刻ソース (0: RTC/内部, 1: GPS)
+    uint8_t  reserved[19]; // 13..31: 将来予約
+    AccData  data[MAX_SEND_SAMPLES];
 };
+static_assert(offsetof(WSPacket, data) == WS_HEADER_LEN, "WSPacket header must be 32 bytes");
 
 struct ShindoStruct {
   const char* grade;
@@ -136,6 +144,7 @@ void setup() {
   cfg.internal_spk = false; // スピーカーを初期化しない
   M5.begin(cfg);
   M5.Power.begin();
+  initSystemTimeFromRTC();
 
   prefs.begin("sms1", false);
   wifi_enabled       = prefs.getBool("wifi", true);
@@ -160,6 +169,7 @@ void setup() {
   x_hist0 = (float*) ps_calloc( buffer_num, sizeof(float) );
   y_hist0 = (float*) ps_calloc( buffer_num, sizeof(float) );
   z_hist0 = (float*) ps_calloc( buffer_num, sizeof(float) );
+  ts_hist0_us = (int64_t*) ps_calloc( buffer_num, sizeof(int64_t) );
 
   x_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
   y_highpass = (float*) ps_calloc( sample_num, sizeof(float) );
@@ -172,7 +182,7 @@ void setup() {
 
   result = (float*) calloc( FFT_num, sizeof(float) );
   Filter_const = (float*) calloc( FFT_num, sizeof(float) );
-  if (!x_hist0 || !y_hist0 || !z_hist0 ||
+  if (!x_hist0 || !y_hist0 || !z_hist0 || !ts_hist0_us ||
       !x_highpass || !y_highpass || !z_highpass ||
       !result || !Filter_const) {
     die("Error: Memory Alloc Failed");
@@ -275,7 +285,7 @@ void loop() {
     if (!new_sleeping) {
       BatteryLevel = M5.Power.getBatteryLevel();
       if (new_screen_mode == SCREEN_MENU) {
-        rtc_now = M5.Rtc.getDateTime();
+        rtc_now = getSystemDateTime();
       }
     }
     
@@ -796,24 +806,27 @@ void switch_axis() {
 //
 
 //WebSocketパケットのヘッダ作成
-void make_ws_header(WSPacket* packet, uint8_t sensorId, uint8_t sequence, uint8_t flags) {
-    static m5::rtc_datetime_t rt = {};
-    if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-      rt = M5.Rtc.getDateTime();
-      xSemaphoreGive(i2cMutex);
-    }
-    packet->sensorId = sensorId;
-    packet->dt[0] = (uint8_t)(rt.date.year / 100);//西暦上2桁
-    packet->dt[1] = (uint8_t)(rt.date.year % 100);//西暦下2桁
-    packet->dt[2] = rt.date.month;
-    packet->dt[3] = rt.date.date;
-    packet->dt[4] = rt.time.hours;
-    packet->dt[5] = rt.time.minutes;
-    packet->dt[6] = rt.time.seconds;
-    packet->sequence = sequence;
-    packet->flags = flags;
-    packet->pad[0] = 0;
-    packet->pad[1] = 0;
+void make_ws_header(WSPacket* packet, uint8_t sensorId, uint8_t sequence, uint8_t flags, int64_t sample_us) {
+    if (sample_us < 0) sample_us = 0;
+    time_t sec = (time_t)(sample_us / 1000000LL);
+    uint16_t ms = (uint16_t)((sample_us % 1000000LL) / 1000LL);
+    struct tm t;
+    localtime_r(&sec, &t);
+    int year = t.tm_year + 1900;
+
+    packet->sensorId   = sensorId;
+    packet->dt[0]      = (uint8_t)(year / 100);//西暦上2桁
+    packet->dt[1]      = (uint8_t)(year % 100);//西暦下2桁
+    packet->dt[2]      = (uint8_t)(t.tm_mon + 1);
+    packet->dt[3]      = (uint8_t)t.tm_mday;
+    packet->dt[4]      = (uint8_t)t.tm_hour;
+    packet->dt[5]      = (uint8_t)t.tm_min;
+    packet->dt[6]      = (uint8_t)t.tm_sec;
+    packet->ms         = ms;
+    packet->sequence   = sequence;
+    packet->flags      = flags;
+    packet->timeSource = 0;
+    memset(packet->reserved, 0, sizeof(packet->reserved));
 }
 
 //WebSocketパケットの送信
@@ -825,9 +838,11 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
     }
 
     int count = 0;
+    int first_idx = -1;
     //前回送信位置から数え上げ、最新データまで
     while(last_i != local_current_index && count < MAX_SEND_SAMPLES){
       last_i = (last_i + 1) % buffer_num;//インクリメント＆buffer_numで折り返す
+      if (first_idx < 0) first_idx = last_i;
       packet->data[count] = { x[last_i], y[last_i], z[last_i] };
       count++;
     }
@@ -835,10 +850,10 @@ void send_ws_packet(uint8_t sensorId, float* x, float* y, float* z, int& last_i,
     if (count == 0) return;
 
     sequence++;
-    make_ws_header(packet, sensorId, sequence, 0);
+    make_ws_header(packet, sensorId, sequence, 0, ts_hist0_us[first_idx]);
 
     //送信バイト数計算、バイナリ送信
-    size_t packetSize = 12 + (count * sizeof(AccData));
+    size_t packetSize = WS_HEADER_LEN + (count * sizeof(AccData));
     ws.binaryAll((uint8_t*)packet, packetSize);
 }
 
@@ -847,40 +862,19 @@ void send_ws_history(uint32_t client_id, uint8_t sensorId, float* x, float* y, f
     if (last_i < 0) return;
 
     static WSPacket packet;
-    make_ws_header(&packet, sensorId, sequence, WS_FLAG_HISTORY);
-
-    struct tm base_tm = {
-      packet.dt[6], packet.dt[5], packet.dt[4],
-      packet.dt[3], packet.dt[2] - 1,
-      (packet.dt[0] * 100 + packet.dt[1]) - 1900
-    };
-    time_t base_sec = mktime(&base_tm);
-
     int gap = (local_current_index - last_i + buffer_num) % buffer_num;
     int remaining = min(sample_num, buffer_num - gap);
     int idx = (last_i - remaining + 1 + buffer_num) % buffer_num;
 
     while (remaining > 0) {
-      if (base_sec != (time_t)-1) {
-        time_t pkt_sec = base_sec - (remaining / (int)SAMPLING_FREQUENCY);
-        struct tm pkt_tm;
-        localtime_r(&pkt_sec, &pkt_tm);
-        int year = pkt_tm.tm_year + 1900;
-        packet.dt[0] = (uint8_t)(year / 100);
-        packet.dt[1] = (uint8_t)(year % 100);
-        packet.dt[2] = (uint8_t)(pkt_tm.tm_mon + 1);
-        packet.dt[3] = (uint8_t)pkt_tm.tm_mday;
-        packet.dt[4] = (uint8_t)pkt_tm.tm_hour;
-        packet.dt[5] = (uint8_t)pkt_tm.tm_min;
-        packet.dt[6] = (uint8_t)pkt_tm.tm_sec;
-      }
+      make_ws_header(&packet, sensorId, sequence, WS_FLAG_HISTORY, ts_hist0_us[idx]);
 
       int count = min(remaining, MAX_SEND_SAMPLES);
       for (int i = 0; i < count; i++) {
         packet.data[i] = { x[idx], y[idx], z[idx] };
         idx = (idx + 1) % buffer_num;
       }
-      ws.binary(client_id, (uint8_t*)&packet, 12 + (count * sizeof(AccData)));
+      ws.binary(client_id, (uint8_t*)&packet, WS_HEADER_LEN + (count * sizeof(AccData)));
       remaining -= count;
     }
 }
@@ -1186,10 +1180,12 @@ void sensorTask(void *pvParameters) {
       }
 
       //100HZにダウンサンプルされた値を加速度値として採用
+      constexpr int64_t FIR_GROUP_DELAY_US = 70000LL; // 141タップFIR @1000Hz の群遅延 70ms
       int next_index = (current_index + 1) % buffer_num;//インクリメント＆buffer_numで折り返す
       x_hist0[next_index] = fx;
       y_hist0[next_index] = fy;
       z_hist0[next_index] = fz;
+      ts_hist0_us[next_index] = getSystemTimeUs() - FIR_GROUP_DELAY_US;
 
       portENTER_CRITICAL(&indexMux);
       current_index = next_index;
@@ -1207,10 +1203,12 @@ void sensorTask(void *pvParameters) {
       }
     } else {
       // 通信エラー等で有効サンプルが取れない場合は0埋め（サンプリング周波数を維持）
+      constexpr int64_t FIR_GROUP_DELAY_US = 70000LL;
       int next_index = (current_index + 1) % buffer_num;
       x_hist0[next_index] = 0.0f;
       y_hist0[next_index] = 0.0f;
       z_hist0[next_index] = 0.0f;
+      ts_hist0_us[next_index] = getSystemTimeUs() - FIR_GROUP_DELAY_US;
 
       portENTER_CRITICAL(&indexMux);
       current_index = next_index;
@@ -1222,6 +1220,35 @@ void sensorTask(void *pvParameters) {
   }
 }
 
+void setSystemTimeSec(time_t sec) {
+  portENTER_CRITICAL(&timeMux);
+  sys_time_offset_us = (int64_t)sec * 1000000LL - esp_timer_get_time();
+  portEXIT_CRITICAL(&timeMux);
+}
+
+void initSystemTimeFromRTC() {
+  auto r = M5.Rtc.getDateTime();
+  struct tm t = { r.time.seconds, r.time.minutes, r.time.hours,
+                  r.date.date, r.date.month - 1, r.date.year - 1900 };
+  time_t sec = mktime(&t);
+  if (sec != (time_t)-1) setSystemTimeSec(sec);
+}
+
+int64_t getSystemTimeUs() {
+  portENTER_CRITICAL(&timeMux);
+  int64_t now_us = max<int64_t>(0, esp_timer_get_time() + sys_time_offset_us);
+  portEXIT_CRITICAL(&timeMux);
+  return now_us;
+}
+
+m5::rtc_datetime_t getSystemDateTime() {
+  time_t sec = (time_t)(getSystemTimeUs() / 1000000LL);
+  struct tm t;
+  localtime_r(&sec, &t);
+  return { { (int16_t)(t.tm_year + 1900), (int8_t)(t.tm_mon + 1), (int8_t)t.tm_mday, (int8_t)t.tm_wday },
+           { (int8_t)t.tm_hour, (int8_t)t.tm_min, (int8_t)t.tm_sec } };
+}
+
 //RTCへの時刻の設定（曜日算出、Validation）
 void setRTC(int year, int month, int day, int hour, int minute, int second) {
   //validationする
@@ -1231,10 +1258,13 @@ void setRTC(int year, int month, int day, int hour, int minute, int second) {
     if (i2cMutex != NULL && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
       //曜日を取得（t.tm_wdayが曜日インデックスになる）
       struct tm t = { second, minute, hour, day, month - 1, year - 1900 };
-      mktime(&t);
+      time_t sec = mktime(&t);
 
       //RTCに設定
       M5.Rtc.setDateTime({ { year, month, day, t.tm_wday }, { hour, minute, second } });
+      if (sec != (time_t)-1) {
+        setSystemTimeSec(sec);
+      }
         
       xSemaphoreGive(i2cMutex);
     }
