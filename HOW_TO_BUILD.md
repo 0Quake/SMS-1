@@ -73,7 +73,7 @@ M3 Screw Kitから「22mm」と表示のあるもの、「25mm」のものを2�
 Arduino IDEを用いた書き込み手順を説明します。ネット上に丁寧な解説記事がありますので、詳細は割愛します。
 1. Arduino IDEをインストール・起動
 2. [M5Stack社の解説記事](https://docs.m5stack.com/ja/arduino/arduino_ide)に従ってボードマネージャーを追加
-3. ライブラリーマネージャーからライブラリを追加：M5Unified, ESPAsyncWebServer, AsyncTCP
+3. ライブラリーマネージャーからライブラリを追加：M5Unified, ESPAsyncWebServer, AsyncTCP, TinyGPSPlus
 ただし、ESPAsyncWebServer, AsyncTCPは同名のライブラリが複数あるが、**ESP32Async発行のもの**を導入する。
 4. ボード「M5CoreS3」を選択する
 5. [Firmware.ino](Firmware/Firmware.ino)をダウンロードし、IDEで開く

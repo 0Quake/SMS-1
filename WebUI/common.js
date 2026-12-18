@@ -57,6 +57,11 @@ var last_seq = null;
 var uidCounter = 0;
 var total_samples = 0;
 var current_int = -999;
+var wsConnectedAt = null;
+var rxPackets = 0;
+var rxBytes = 0;
+var droppedPackets = 0;
+var rateWindow = [];
 
 var vertical_max = 1;
 var xzoomfactor = 1;
@@ -124,10 +129,29 @@ function initCommon() {
   });
 
   setInterval(function () {
+    const connTimeEl = document.getElementById("d_conn_time");
+    if (connTimeEl) {
+      if (wsConnected && wsConnectedAt) {
+        const sec = Math.max(0, Math.floor((Date.now() - wsConnectedAt) / 1000));
+        const hh = String(Math.floor(sec / 3600)).padStart(2, "0");
+        const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+        const ss = String(sec % 60).padStart(2, "0");
+        connTimeEl.textContent = `${hh}:${mm}:${ss}`;
+      } else {
+        connTimeEl.textContent = "-";
+      }
+    }
     if (last_repDate) var dt = last_repDate;
     else if (last_recDate) var dt = last_recDate;
     else return;
-    document.getElementById("d_latency").textContent = ((Date.now() - dt) / 1000).toFixed(1) + "秒";
+    const latEl = document.getElementById("d_latency");
+    if (latEl) {
+      if (document.getElementById("d_last_time")) {
+        latEl.textContent = ((dt - Date.now()) / 1000).toFixed(1) + " s";
+      } else {
+        latEl.textContent = ((Date.now() - dt) / 1000).toFixed(1) + "秒";
+      }
+    }
   }, 100);
 
   document.getElementById("connect").addEventListener("click", function () {
@@ -287,6 +311,11 @@ function wsConnect() {
     total_samples = 0;
     last_seq = null;
     last_recDate = null;
+    wsConnectedAt = Date.now();
+    rxPackets = 0;
+    rxBytes = 0;
+    droppedPackets = 0;
+    rateWindow = [];
     connection_status("接続済");
     updateLoadingStatus("地震計との接続が確立");
     const splashProgress = document.getElementById("splash_progress");
@@ -294,6 +323,7 @@ function wsConnect() {
   });
   ws.addEventListener("close", (event) => {
     if (ws !== socket) return;
+    wsConnectedAt = null;
     if (reconnect_timer) {
       clearTimeout(reconnect_timer);
     }
@@ -309,6 +339,7 @@ function wsConnect() {
   });
   ws.addEventListener("error", (event) => {
     if (ws !== socket) return;
+    wsConnectedAt = null;
     connection_status("エラー");
     if (reconnect_timer) {
       clearTimeout(reconnect_timer);
@@ -343,11 +374,21 @@ function handleData(data) {
 
   if (!is_history && sequence !== (last_seq + 1) % 256 && last_recDate) {//%256でuint8のオーバーフローを再現
     //データ欠損の際はデータクリア
+    droppedPackets += (sequence - last_seq - 1 + 256) % 256;
     packBuff = [];
     total_samples = 0;
   }
 
   last_recDate = new Date();
+  rxPackets++;
+  rxBytes += data.byteLength;
+  if (!is_history) {
+    const nowMs = last_recDate.getTime();
+    rateWindow.push({ t: nowMs, n: length });
+    while (rateWindow.length > 0 && nowMs - rateWindow[0].t > 10000) {
+      rateWindow.shift();
+    }
+  }
   smoothScroll_offset = 0;
   total_samples += length;
   last_seq = sequence;
@@ -379,6 +420,7 @@ function handleData(data) {
   packBuff = newBuff;
 
   sensor_status(`最終記録 ${last_repDate.toLocaleTimeString("ja-JP")} (データ長:${length})`);
+  updateConnectionStats(decoded_p, is_history);
 
   const splashProgress = document.getElementById("splash_progress");
   if (splashProgress && !initialDataReady) {
@@ -431,6 +473,12 @@ function decode_packet(packet) {
   var sequence = view.getUint8(10);
   var flags = view.getUint8(11);
   var timeSource = view.getUint8(12);
+  var gpsSats = view.getUint8(13);
+  var hdop = view.getUint16(14, true) / 100;
+  var gpsFix = (flags & 0x02) !== 0;
+  var lat = gpsFix ? view.getInt32(16, true) / 1e7 : 0;
+  var lon = gpsFix ? view.getInt32(20, true) / 1e7 : 0;
+  var alt = gpsFix ? view.getInt32(24, true) / 1000 : 0;
 
   //float32arrayに（先頭32Bヘッダをスキップ）
   const floatArray = new Float32Array(packet, 32);
@@ -455,6 +503,12 @@ function decode_packet(packet) {
     flags: flags,
     ms: ms,
     timeSource: timeSource,
+    gpsFix: gpsFix,
+    gpsSats: gpsSats,
+    hdop: hdop,
+    lat: lat,
+    lon: lon,
+    alt: alt,
     length: length,
     x: x,
     y: y,
@@ -498,6 +552,88 @@ function connection_status(str) {
 function sensor_status(status) {
   var el = document.getElementById("sensor_status");
   if (el) el.textContent = status;
+}
+
+//受信統計・GNSS表示の更新（index.html向け）
+function updateConnectionStats(decoded_p, is_history) {
+  const lastTimeEl = document.getElementById("d_last_time");
+  if (!lastTimeEl) return;
+
+  const r = decoded_p.reportDate;
+  const hh = String(r.getHours()).padStart(2, "0");
+  const mm = String(r.getMinutes()).padStart(2, "0");
+  const ss = String(r.getSeconds()).padStart(2, "0");
+  const ms = String(r.getMilliseconds()).padStart(3, "0");
+  lastTimeEl.textContent = `${hh}:${mm}:${ss}.${ms}`;
+
+  if (!is_history) {
+    const diffEl = document.getElementById("d_time_diff");
+    if (diffEl && last_recDate) {
+      const diffSec = (r.getTime() - last_recDate.getTime()) / 1000;
+      const sign = diffSec >= 0 ? "+" : "";
+      diffEl.textContent = `${sign}${diffSec.toFixed(1)} s`;
+    }
+
+    const rateEl = document.getElementById("d_rate");
+    if (rateEl) {
+      if (rateWindow.length >= 2) {
+        const dtSec = (rateWindow[rateWindow.length - 1].t - rateWindow[0].t) / 1000;
+        if (dtSec > 0.2) {
+          let sumN = 0;
+          for (let k = 1; k < rateWindow.length; k++) sumN += rateWindow[k].n;
+          rateEl.textContent = `${(sumN / dtSec).toFixed(1)} Hz`;
+        }
+      } else {
+        rateEl.textContent = "-";
+      }
+    }
+  }
+
+  const srcEl = document.getElementById("d_time_src");
+  if (srcEl) {
+    srcEl.textContent = decoded_p.timeSource === 1 ? "GNSS同期" : "RTC";
+  }
+
+  const pktEl = document.getElementById("d_pkt");
+  if (pktEl) {
+    const sizeStr = rxBytes >= 1048576
+      ? `${(rxBytes / 1048576).toFixed(2)} MB`
+      : `${(rxBytes / 1024).toFixed(1)} KB`;
+    pktEl.textContent = `${rxPackets} pkt / ${sizeStr} (欠損 ${droppedPackets} pkt)`;
+  }
+
+  const gpsEl = document.getElementById("d_gps_status");
+  if (gpsEl) {
+    if (decoded_p.gpsFix) {
+      gpsEl.textContent = `3D Fix (${decoded_p.gpsSats}機 / HDOP ${decoded_p.hdop.toFixed(2)})`;
+    } else if (decoded_p.gpsSats > 0) {
+      gpsEl.textContent = `未測位 (${decoded_p.gpsSats}機)`;
+    } else {
+      gpsEl.textContent = "未測位";
+    }
+  }
+
+  const latlonEl = document.getElementById("d_latlon");
+  if (latlonEl) {
+    if (decoded_p.gpsFix) {
+      const sLat = decoded_p.lat >= 0 ? "+" : "-";
+      const sLon = decoded_p.lon >= 0 ? "+" : "-";
+      const latAbs = Math.abs(decoded_p.lat).toFixed(5);
+      const lonAbs = Math.abs(decoded_p.lon).toFixed(5);
+      const latFix = decoded_p.lat.toFixed(5);
+      const lonFix = decoded_p.lon.toFixed(5);
+      latlonEl.textContent = `${sLat}${latAbs}${sLon}${lonAbs}/`;
+      latlonEl.href = `https://www.openstreetmap.org/?mlat=${latFix}&mlon=${lonFix}#map=17/${latFix}/${lonFix}`;
+    } else {
+      latlonEl.textContent = "-";
+      latlonEl.removeAttribute("href");
+    }
+  }
+
+  const altEl = document.getElementById("d_alt");
+  if (altEl) {
+    altEl.textContent = decoded_p.gpsFix ? `${decoded_p.alt.toFixed(1)} m` : "-";
+  }
 }
 
 //

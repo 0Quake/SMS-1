@@ -147,6 +147,33 @@ label:has(:disabled){
   text-decoration: line-through;
   color: #CCC;
 }
+.inline_button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  background: none;
+  border: none;
+  font-size: inherit;
+  text-decoration: none;
+  color: #87a2ce;
+  box-shadow: none;
+  padding: 2px 6px;
+  vertical-align: middle;
+  margin: 0 2px;
+}
+
+@media (pointer: coarse) {
+  .inline_button {
+    min-height: 36px;
+    padding: 4px 8px;
+    margin: -8px 2px;
+  }
+}
+
+.inline_button:hover {
+  color: rgb(139, 174, 229);
+  background: #92a6c726;
+}
 
 /* ==========================================
    ヘッダー・フッター共通
@@ -499,5 +526,8 @@ progress::-moz-progress-bar {
 
   progress::-moz-progress-bar {
     background-color: CanvasText;
+  }
+  .inline_button{
+    border: solid 1px;
   }
 }

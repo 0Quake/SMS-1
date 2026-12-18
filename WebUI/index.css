@@ -167,6 +167,21 @@ header {
 /* ==========================================
    調整タブ・水平器
    ========================================== */
+#status_table {
+  border-collapse: collapse;
+  margin: 7px 0;
+}
+#status_table th {
+  text-align: left;
+  padding-right: 13px;
+  font-weight: normal;
+}
+#status_table td {
+  font-family: ui-monospace, monospace;
+}
+#status_table td *{
+  font-family: unset;
+}
 #pref_wrap {
   display: none;
   padding: 4px 10px;

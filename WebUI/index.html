@@ -159,10 +159,51 @@
             <div id="pref_wrap">
                 <section>
                     <h2>接続状態</h2>
-                    <div id="connection_status">未接続</div>
-                    <div id="sensor_status"></div>
-                    <div>遅延：<span id="d_latency">-</span></div>
-                    <button type="button" id="connect">再接続</button><button type="button" id="disconnect">切断</button>
+                    <div>
+                        <span id="connection_status">未接続</span>
+                        <button type="button" id="connect" class="inline_button">再接続</button>
+                        <button type="button" id="disconnect" class="inline_button">切断</button>
+                    </div>
+                    <table id="status_table">
+                        <tbody>
+                            <tr>
+                                <th>最終受信</th>
+                                <td><span id="d_last_time">-</span> (<span id="d_latency">-</span>)</td>
+                            </tr>
+                            <tr>
+                                <th>端末との時刻差</th>
+                                <td><span id="d_time_diff">-</span> <button type="button" id="rtc_sync" class="inline_button" aria-label="地震計の時刻を端末と同期">端末と同期</button></td>
+                            </tr>
+                            <tr>
+                                <th>時刻ソース</th>
+                                <td id="d_time_src">-</td>
+                            </tr>
+                            <tr>
+                                <th>実効レート</th>
+                                <td id="d_rate">-</td>
+                            </tr>
+                            <tr>
+                                <th>パケット</th>
+                                <td id="d_pkt">-</td>
+                            </tr>
+                            <tr>
+                                <th>接続時間</th>
+                                <td id="d_conn_time">-</td>
+                            </tr>
+                            <tr>
+                                <th>測位状態</th>
+                                <td id="d_gps_status">-</td>
+                            </tr>
+                            <tr>
+                                <th>緯度・経度</th>
+                                <td><a id="d_latlon" target="_blank" rel="noopener noreferrer">-</a></td>
+                            </tr>
+                            <tr>
+                                <th>高度</th>
+                                <td id="d_alt">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </section>
                 <section>
                     <h2>校正</h2>
@@ -185,7 +226,6 @@
                         </div>
                         <div id="calib_desc">目盛1本 = 0.5°<br>現在の傾き : <span id="show_katamuki">-</span>°</div>
                     </div>
-                    <button type="button" id="rtc_sync">内部時計の同期</button>
                 </section>
             </div>
         </div>

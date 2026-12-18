@@ -754,8 +754,31 @@ function create_csv(g) {
       metaCol = `"${metaCol.replace(/"/g, '""')}"`;
     }
 
+    // GPS 集計（有効パケットのみ対象、未測位時は 0,0,0）
+    var totalPkts = g.packets.length;
+    var fixPkts = g.packets.filter(function (p) { return p.decoded && p.decoded.gpsFix; });
+    var hasGpsTime = g.packets.some(function (p) { return p.decoded && p.decoded.timeSource === 1; });
+    var timeSrcStr = hasGpsTime ? "GPS" : "RTC";
+    var fmtGps = function (lat, lon, alt) { return `${lat.toFixed(7)},${lon.toFixed(7)},${alt.toFixed(3)}`; };
+    var gpsStartStr = "0,0,0";
+    var gpsEndStr = "0,0,0";
+    var gpsAvgStr = "0,0,0";
+    if (fixPkts.length > 0) {
+      var fp = fixPkts[0].decoded;
+      var lp = fixPkts.at(-1).decoded;
+      var sumLat = 0, sumLon = 0, sumAlt = 0;
+      fixPkts.forEach(function (p) {
+        sumLat += p.decoded.lat;
+        sumLon += p.decoded.lon;
+        sumAlt += p.decoded.alt;
+      });
+      gpsStartStr = fmtGps(fp.lat, fp.lon, fp.alt);
+      gpsEndStr = fmtGps(lp.lat, lp.lon, lp.alt);
+      gpsAvgStr = fmtGps(sumLat / fixPkts.length, sumLon / fixPkts.length, sumAlt / fixPkts.length);
+    }
+
     var csv = [];
-    csv.push(`sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt};,${metaCol},`);
+    csv.push(`sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt}; time_source:${timeSrcStr}; gps_fix:${fixPkts.length}/${totalPkts}; gps_start:${gpsStartStr}; gps_end:${gpsEndStr}; gps_avg:${gpsAvgStr};,${metaCol},`);
     csv.push("x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]");
 
     for (let i = 0; i < g.decoded.x.length; i++) {

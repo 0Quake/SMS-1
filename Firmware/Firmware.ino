@@ -11,6 +11,7 @@
 #include <ESPAsyncWebServer.h>
 #include <Preferences.h>
 #include "esp_timer.h"
+#include <TinyGPSPlus.h>
 
 Preferences prefs;
 
@@ -82,6 +83,34 @@ portMUX_TYPE indexMux = portMUX_INITIALIZER_UNLOCKED;
 portMUX_TYPE sleepMux = portMUX_INITIALIZER_UNLOCKED;
 portMUX_TYPE timeMux = portMUX_INITIALIZER_UNLOCKED;
 int64_t sys_time_offset_us = 0;
+portMUX_TYPE gpsMux = portMUX_INITIALIZER_UNLOCKED;
+
+//GPS関係定義
+constexpr int      GPS_RX_PIN            = 18;        // Port C 白
+constexpr int      GPS_TX_PIN            = 17;        // Port C 黄
+constexpr uint32_t GPS_BAUD              = 115200;
+constexpr int64_t  GPS_NMEA_DELAY_US     = 24000LL;   // NMEA出力遅延補正（実験地24ms）
+constexpr int64_t  GPS_FIX_TIMEOUT_US    = 5000000LL; // 位置破棄タイムアウト
+constexpr int64_t  GPS_RESYNC_INTERVAL_US= 600000000LL; // 10分
+constexpr int      GPS_SYNC_MEDIAN_N     = 5;
+
+HardwareSerial gpsSerial(2);
+TinyGPSPlus gps;
+
+struct GpsFixData {
+  bool     timeSynced;
+  bool     hasFix;
+  int64_t  lastFixRawUs;
+  int64_t  lastSyncRawUs;
+  int64_t  lastRxRawUs;
+  int32_t  lat_e7;
+  int32_t  lon_e7;
+  int32_t  alt_mm;
+  uint8_t  sats;
+  uint16_t hdop_e2;
+};
+GpsFixData gps_state = {};
+bool sd_mounted = false;
 float *x_hist0;
 float *y_hist0;
 const float invFFT = 1.0f / FFT_num;
@@ -103,14 +132,20 @@ struct AccData {
 #define MAX_SEND_SAMPLES 200
 #define WS_HEADER_LEN    32
 #define WS_FLAG_HISTORY  0x01
+#define WS_FLAG_GPS_FIX  0x02
 struct WSPacket {
-    uint8_t  sensorId;     //  0: センサーID (0 or 1)
-    uint8_t  dt[7];        //  1..7: 西暦上2桁、下2桁、月～秒
-    uint16_t ms;           //  8..9: ミリ秒 (0..999)
-    uint8_t  sequence;     // 10: 循環する通し番号
-    uint8_t  flags;        // 11: ビットフラグ（0x01: 接続時履歴一括送信）
-    uint8_t  timeSource;   // 12: 時刻ソース (0: RTC/内部, 1: GPS)
-    uint8_t  reserved[19]; // 13..31: 将来予約
+    uint8_t  sensorId;    //  0: センサーID (0 or 1)
+    uint8_t  dt[7];       //  1..7: 西暦上2桁、下2桁、月～秒
+    uint16_t ms;          //  8..9: ミリ秒 (0..999)
+    uint8_t  sequence;    // 10: 循環する通し番号
+    uint8_t  flags;       // 11: 0x01:HISTORY, 0x02:GPS_FIX
+    uint8_t  timeSource;  // 12: 時刻ソース (0: RTC/内部, 1: GPS)
+    uint8_t  gpsSats;     // 13: 測位衛星数 (0=未測位/なし)
+    uint16_t hdop_e2;     // 14..15: HDOP × 100
+    int32_t  lat_e7;      // 16..19: 緯度 × 1e7 (未測位時 0)
+    int32_t  lon_e7;      // 20..23: 経度 × 1e7 (未測位時 0)
+    int32_t  alt_mm;      // 24..27: 高度 mm (未測位時 0)
+    uint8_t  reserved[4]; // 28..31: 将来予約
     AccData  data[MAX_SEND_SAMPLES];
 };
 static_assert(offsetof(WSPacket, data) == WS_HEADER_LEN, "WSPacket header must be 32 bytes");
@@ -145,6 +180,8 @@ void setup() {
   M5.begin(cfg);
   M5.Power.begin();
   initSystemTimeFromRTC();
+  gpsSerial.setRxBufferSize(1024);
+  gpsSerial.begin(GPS_BAUD, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
 
   prefs.begin("sms1", false);
   wifi_enabled       = prefs.getBool("wifi", true);
@@ -211,7 +248,7 @@ void setup() {
 
   //SDとの通信初期化
   SPI.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
-  SD.begin(SD_SPI_CS_PIN, SPI, 16000000);
+  sd_mounted = SD.begin(SD_SPI_CS_PIN, SPI, 16000000);
 
   calc_Filter_const();
 
@@ -249,6 +286,7 @@ void setup() {
 }
 
 void loop() {
+  pollGps();
   static bool curr_sleeping = false;
   static uint8_t curr_brightness = current_brightness;
   static ScreenMode curr_screen_mode = SCREEN_SUMMARY;
@@ -573,7 +611,7 @@ uint32_t drawSummary(bool force_shindo) {
   canvas.fillRect(0, 25, 320, 215, COLOR_LightBG);
   canvas.setTextColor(COLOR_GrayText);
   canvas.setCursor(10, 130);
-  canvas.printf("PGA_10s: %.2fgal / %zu devices", PGA, ws.count());
+  canvas.printf("PGA_10s: %.2fgal", PGA);
 
   //震度の計算（間引く）
   static float shindo_n = -99.0f;
@@ -666,19 +704,47 @@ void drawMenuBtn(LGFX_Button& btn, int32_t x, int32_t y,
   canvas.setTextDatum(0);
 }
 
-//メニュー画面下部のRTC時刻描画
+//メニュー画面下部のRTC/GPS時刻＋ステータス2行描画（Prevボタンと上下中央揃え）
 void drawMenuClock(const m5::rtc_datetime_t& rt) {
-  char buf[24];
-  snprintf(buf, sizeof(buf), "%04d/%02d/%02d  %02d:%02d:%02d",
+  GpsFixData g;
+  portENTER_CRITICAL(&gpsMux);
+  g = gps_state;
+  portEXIT_CRITICAL(&gpsMux);
+
+  int64_t now_us = esp_timer_get_time();
+  bool fix_alive = g.hasFix && (now_us - g.lastFixRawUs <= GPS_FIX_TIMEOUT_US);
+  bool rx_alive  = (g.lastRxRawUs > 0) && (now_us - g.lastRxRawUs <= GPS_FIX_TIMEOUT_US);
+  const char* srcTag = !g.timeSynced ? "RTC" : (fix_alive ? "GNSS" : "GNSS*");
+
+  char line1[32];
+  snprintf(line1, sizeof(line1), "%04d/%02d/%02d %02d:%02d:%02d (%s)",
            rt.date.year, rt.date.month, rt.date.date,
-           rt.time.hours, rt.time.minutes, rt.time.seconds);
+           rt.time.hours, rt.time.minutes, rt.time.seconds, srcTag);
+
+  char gnssStr[16];
+  if (fix_alive)     snprintf(gnssStr, sizeof(gnssStr), "%u sat", g.sats);
+  else if (rx_alive) snprintf(gnssStr, sizeof(gnssStr), "NoFix");
+  else               snprintf(gnssStr, sizeof(gnssStr), "-");
+
+  char line2[40];
+  if (wifi_enabled) snprintf(line2, sizeof(line2), "GNSS: %s  WebUI: %zu", gnssStr, ws.count());
+  else              snprintf(line2, sizeof(line2), "GNSS: %s  WebUI: -", gnssStr);
+
+  canvas.fillRect(MENU_BTN_X1, 170, 238, 49, COLOR_LightBG);
+  canvas.setTextDatum(ML_DATUM);
+  canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
 
   canvas.setTextFont(&fonts::lgfxJapanGothicP_16);
-  canvas.setTextColor(COLOR_GrayText, COLOR_LightBG);
-  canvas.setTextDatum(ML_DATUM);
-  canvas.setTextPadding(236);
-  canvas.drawString(buf, MENU_BTN_X1, 170 + 49 / 2);
-  canvas.setTextPadding(0);
+  canvas.drawString(line1, MENU_BTN_X1, 184);
+
+  canvas.setTextFont(&fonts::lgfxJapanGothicP_12);
+  canvas.drawString(line2, MENU_BTN_X1, 205);
+
+  if (!sd_mounted) {
+    canvas.setTextDatum(MR_DATUM);
+    canvas.setTextColor(0xEF4444U, COLOR_LightBG);
+    canvas.drawString("NO SD!", MENU_BTN_X1 + 236, 205);
+  }
   canvas.setTextDatum(0);
 }
 
@@ -822,10 +888,21 @@ void make_ws_header(WSPacket* packet, uint8_t sensorId, uint8_t sequence, uint8_
     packet->dt[4]      = (uint8_t)t.tm_hour;
     packet->dt[5]      = (uint8_t)t.tm_min;
     packet->dt[6]      = (uint8_t)t.tm_sec;
+    GpsFixData g;
+    portENTER_CRITICAL(&gpsMux);
+    g = gps_state;
+    portEXIT_CRITICAL(&gpsMux);
+    bool fix_alive = g.hasFix && (esp_timer_get_time() - g.lastFixRawUs <= GPS_FIX_TIMEOUT_US);
+
     packet->ms         = ms;
     packet->sequence   = sequence;
-    packet->flags      = flags;
-    packet->timeSource = 0;
+    packet->flags      = flags | (fix_alive ? WS_FLAG_GPS_FIX : 0);
+    packet->timeSource = g.timeSynced ? 1 : 0;
+    packet->gpsSats    = fix_alive ? g.sats : 0;
+    packet->hdop_e2    = fix_alive ? g.hdop_e2 : 0;
+    packet->lat_e7     = fix_alive ? g.lat_e7 : 0;
+    packet->lon_e7     = fix_alive ? g.lon_e7 : 0;
+    packet->alt_mm     = fix_alive ? g.alt_mm : 0;
     memset(packet->reserved, 0, sizeof(packet->reserved));
 }
 
@@ -1226,6 +1303,77 @@ void setSystemTimeSec(time_t sec) {
   portEXIT_CRITICAL(&timeMux);
 }
 
+void setSystemTimeUs(int64_t target_epoch_us, int64_t captured_raw_us) {
+  portENTER_CRITICAL(&timeMux);
+  sys_time_offset_us = target_epoch_us - captured_raw_us;
+  portEXIT_CRITICAL(&timeMux);
+}
+
+void processGpsFix(int64_t start_raw_us) {
+  static int64_t offs[GPS_SYNC_MEDIAN_N];
+  static int cnt = 0;
+
+  portENTER_CRITICAL(&gpsMux);
+  gps_state = {
+    gps_state.timeSynced, true, start_raw_us, gps_state.lastSyncRawUs, gps_state.lastRxRawUs,
+    (int32_t)llround(gps.location.lat() * 1e7),
+    (int32_t)llround(gps.location.lng() * 1e7),
+    gps.altitude.isValid()   ? (int32_t)llround(gps.altitude.meters() * 1000.0) : 0,
+    gps.satellites.isValid() ? (uint8_t)min<uint32_t>(gps.satellites.value(), 255) : 0,
+    gps.hdop.isValid()       ? (uint16_t)constrain((int)lround(gps.hdop.hdop() * 100.0), 0, 65535) : 0
+  };
+  bool need_sync = !gps_state.timeSynced || (start_raw_us - gps_state.lastSyncRawUs >= GPS_RESYNC_INTERVAL_US);
+  portEXIT_CRITICAL(&gpsMux);
+
+  if (!need_sync || !gps.date.isValid() || !gps.time.isValid() || gps.date.year() < 2020) return;
+
+  struct tm t = { gps.time.second(), gps.time.minute(), gps.time.hour(),
+                  gps.date.day(), gps.date.month() - 1, gps.date.year() - 1900 };
+  time_t utc_sec = mktime(&t);
+  if (utc_sec == (time_t)-1) return;
+
+  offs[cnt++] = (int64_t)(utc_sec + 9 * 3600) * 1000000LL
+              + (int64_t)gps.time.centisecond() * 10000LL + GPS_NMEA_DELAY_US - start_raw_us;
+  if (cnt < GPS_SYNC_MEDIAN_N) return;
+
+  std::nth_element(offs, offs + GPS_SYNC_MEDIAN_N / 2, offs + GPS_SYNC_MEDIAN_N);
+  int64_t synced_us = start_raw_us + offs[GPS_SYNC_MEDIAN_N / 2];
+  setSystemTimeUs(synced_us, start_raw_us);
+  cnt = 0;
+
+  time_t sec = (time_t)(synced_us / 1000000LL);
+  struct tm rt;
+  localtime_r(&sec, &rt);
+  if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+    M5.Rtc.setDateTime({ { rt.tm_year + 1900, rt.tm_mon + 1, rt.tm_mday, rt.tm_wday },
+                         { rt.tm_hour, rt.tm_min, rt.tm_sec } });
+    xSemaphoreGive(i2cMutex);
+  }
+  portENTER_CRITICAL(&gpsMux);
+  gps_state.timeSynced = true;
+  gps_state.lastSyncRawUs = start_raw_us;
+  portEXIT_CRITICAL(&gpsMux);
+}
+
+void pollGps() {
+  static int64_t line_us = 0, rmc_us = 0;
+  static char pfx[6];
+  static uint8_t pfx_len = 0;
+  bool got_byte = false;
+  while (gpsSerial.available() > 0) {
+    int ch = gpsSerial.read();
+    got_byte = true;
+    if (ch == '$') { line_us = esp_timer_get_time(); pfx_len = 0; }
+    if (pfx_len < 6 && (pfx[pfx_len++] = (char)ch, pfx_len == 6) && !strncmp(pfx + 3, "RMC", 3)) rmc_us = line_us;
+    if (gps.encode((char)ch) && gps.date.isUpdated() && gps.location.isValid()) processGpsFix(rmc_us);
+  }
+  if (got_byte) {
+    portENTER_CRITICAL(&gpsMux);
+    gps_state.lastRxRawUs = esp_timer_get_time();
+    portEXIT_CRITICAL(&gpsMux);
+  }
+}
+
 void initSystemTimeFromRTC() {
   auto r = M5.Rtc.getDateTime();
   struct tm t = { r.time.seconds, r.time.minutes, r.time.hours,
@@ -1264,6 +1412,10 @@ void setRTC(int year, int month, int day, int hour, int minute, int second) {
       M5.Rtc.setDateTime({ { year, month, day, t.tm_wday }, { hour, minute, second } });
       if (sec != (time_t)-1) {
         setSystemTimeSec(sec);
+        portENTER_CRITICAL(&gpsMux);
+        gps_state.timeSynced = false;
+        gps_state.lastSyncRawUs = 0;
+        portEXIT_CRITICAL(&gpsMux);
       }
         
       xSemaphoreGive(i2cMutex);
