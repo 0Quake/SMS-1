@@ -547,8 +547,9 @@ function process_groups(group) {
 
   groupData.length = groupData.x.length;
   var firstPkt = group.packets[0].decoded;
-  groupData.startDate = new Date(Number(firstPkt.reportDate) - (firstPkt.length / sampling_freq) * 1000);
-  groupData.endDate = group.packets.at(-1).decoded.reportDate;
+  var lastPkt = group.packets.at(-1).decoded;
+  groupData.startDate = new Date(Number(firstPkt.reportDate));
+  groupData.endDate = new Date(Number(lastPkt.reportDate) + (lastPkt.length / sampling_freq) * 1000);
 
   return groupData;
 }

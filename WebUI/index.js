@@ -87,11 +87,12 @@ function update_view() {
 
 
   //各種グラフ描画
+  var lastPktLen = packBuff.at(-1)?.length ?? 0;
   graph_source = (acc && last_repDate) ? {
     acc,
     acc_d,
     vel_d,
-    startDate: last_repDate - (sample_num / sampling_freq * 1000),
+    startDate: Number(last_repDate) + ((lastPktLen - sample_num) / sampling_freq * 1000),
     len: sample_num,
     cacheKey: uidCounter,
     isRealtime: true

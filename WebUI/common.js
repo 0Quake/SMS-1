@@ -595,6 +595,13 @@ function getMetaData() {
   };
 }
 
+//時刻を HH:MM:SS.ccに整形
+function formatTimeCs(ts) {
+  const d = new Date(ts);
+  const cs = String(Math.floor(d.getMilliseconds() / 10)).padStart(2, "0");
+  return `${d.toLocaleTimeString("ja-JP", { hour12: false })}.${cs}`;
+}
+
 //選択中モードの波形・スペクトログラム・時間軸・単位を更新し4軸Canvasを描画
 var waveform_showing;
 function draw_graphs() {
@@ -615,9 +622,9 @@ function draw_graphs() {
   var { start_index, end_index, start_date, end_date } = getMetaData();
 
   var dt = (end_index - start_index) / sampling_freq;
-  document.getElementById("date_start").textContent = new Date(start_date).toLocaleTimeString("ja-jp");
+  document.getElementById("date_start").textContent = formatTimeCs(start_date);
   document.getElementById("date_range").textContent = `Δt=${dt < 10 ? dt.toFixed(2) : dt.toFixed(1)}s`;
-  document.getElementById("date_end").textContent = new Date(end_date).toLocaleTimeString("ja-JP");
+  document.getElementById("date_end").textContent = formatTimeCs(end_date);
 
   const vZoomWrap = document.getElementById("v_zoom_wrap");
   const specZoomWrap = document.getElementById("spec_zoom_wrap");
