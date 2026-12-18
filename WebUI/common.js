@@ -618,21 +618,18 @@ function updateConnectionStats(decoded_p, is_history) {
     if (decoded_p.gpsFix) {
       const sLat = decoded_p.lat >= 0 ? "+" : "-";
       const sLon = decoded_p.lon >= 0 ? "+" : "-";
+      const sAlt = decoded_p.alt >= 0 ? "+" : "-";
       const latAbs = Math.abs(decoded_p.lat).toFixed(5);
       const lonAbs = Math.abs(decoded_p.lon).toFixed(5);
+      const altAbs = Math.abs(decoded_p.alt).toFixed(1);
       const latFix = decoded_p.lat.toFixed(5);
       const lonFix = decoded_p.lon.toFixed(5);
-      latlonEl.textContent = `${sLat}${latAbs}${sLon}${lonAbs}/`;
+      latlonEl.textContent = `${sLat}${latAbs}${sLon}${lonAbs}${sAlt}${altAbs}/`;
       latlonEl.href = `https://www.openstreetmap.org/?mlat=${latFix}&mlon=${lonFix}#map=17/${latFix}/${lonFix}`;
     } else {
       latlonEl.textContent = "-";
       latlonEl.removeAttribute("href");
     }
-  }
-
-  const altEl = document.getElementById("d_alt");
-  if (altEl) {
-    altEl.textContent = decoded_p.gpsFix ? `${decoded_p.alt.toFixed(1)} m` : "-";
   }
 }
 
@@ -736,6 +733,13 @@ function formatTimeCs(ts) {
   const d = new Date(ts);
   const cs = String(Math.floor(d.getMilliseconds() / 10)).padStart(2, "0");
   return `${d.toLocaleTimeString("ja-JP", { hour12: false })}.${cs}`;
+}
+
+//日時を YYYY/MM/DD HH:MM:SS.ccに整形
+function formatDateTimeCs(ts) {
+  const d = new Date(ts);
+  const cs = String(Math.floor(d.getMilliseconds() / 10)).padStart(2, "0");
+  return `${d.toLocaleDateString("ja-JP")} ${d.toLocaleTimeString("ja-JP", { hour12: false })}.${cs}`;
 }
 
 //選択中モードの波形・スペクトログラム・時間軸・単位を更新し4軸Canvasを描画

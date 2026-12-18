@@ -159,13 +159,16 @@
             <div id="pref_wrap">
                 <section>
                     <h2>接続状態</h2>
-                    <div>
-                        <span id="connection_status">未接続</span>
-                        <button type="button" id="connect" class="inline_button">再接続</button>
-                        <button type="button" id="disconnect" class="inline_button">切断</button>
-                    </div>
                     <table id="status_table">
                         <tbody>
+                            <tr>
+                                <th>状態</th>
+                                <td>
+                                    <span id="connection_status">未接続</span>
+                                    <button type="button" id="connect" class="inline_button">再接続
+                                    </button><button type="button" id="disconnect" class="inline_button">切断</button>
+                                </td>
+                            </tr>
                             <tr>
                                 <th>最終受信</th>
                                 <td><span id="d_last_time">-</span> (<span id="d_latency">-</span>)</td>
@@ -195,12 +198,8 @@
                                 <td id="d_gps_status">-</td>
                             </tr>
                             <tr>
-                                <th>緯度・経度</th>
+                                <th>位置情報</th>
                                 <td><a id="d_latlon" target="_blank" rel="noopener noreferrer">-</a></td>
-                            </tr>
-                            <tr>
-                                <th>高度</th>
-                                <td id="d_alt">-</td>
                             </tr>
                         </tbody>
                     </table>

@@ -636,8 +636,8 @@ function createRecordElement(group) {
 
   var totalSec = Math.round(group.decoded.length / sampling_freq);
   var lenStr = `Len ${Math.floor(totalSec / 60)}m${String(totalSec % 60).padStart(2, '0')}s`;
-  var stTimeStr = group.decoded.startDate.toLocaleTimeString("ja-jp");
-  var edTimeStr = group.decoded.endDate.toLocaleTimeString("ja-jp");
+  var stTimeStr = formatTimeCs(group.decoded.startDate);
+  var edTimeStr = formatTimeCs(group.decoded.endDate);
 
   var name = group.name || "名称未設定";
 
@@ -708,7 +708,33 @@ function openRecordView(group) {
   document.getElementById("view_ttl").textContent = `波形ビュー：${group.name || "名称未設定"}`;
 
   var maxIntStr = group.decoded.maxInt > -10 ? `${shindo_kaikyu(group.decoded.maxInt)} (${group.decoded.maxInt.toFixed(1)})` : "? (-)";
-  document.getElementById("detail_content").innerText = `記録時間：${group.decoded.startDate.toLocaleString("ja-jp")}～${group.decoded.endDate.toLocaleString("ja-jp")}\nサンプル数：${group.decoded.length}\n震度：${maxIntStr}`;
+  var meta = buildGroupMeta(group);
+  var detailEl = document.getElementById("detail_content");
+  detailEl.textContent = "";
+  var appendLine = function (label, text, point) {
+    detailEl.appendChild(document.createTextNode(label));
+    if (point) {
+      var a = document.createElement("a");
+      var lat = point.lat.toFixed(7);
+      var lon = point.lon.toFixed(7);
+      a.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = text;
+      detailEl.appendChild(a);
+    } else {
+      detailEl.appendChild(document.createTextNode(text));
+    }
+    detailEl.appendChild(document.createElement("br"));
+  };
+  appendLine("記録時間：", `${formatDateTimeCs(group.decoded.startDate)}～${formatDateTimeCs(group.decoded.endDate)}`);
+  appendLine("サンプル数：", `${group.decoded.length}`);
+  appendLine("震度：", maxIntStr);
+  appendLine("時刻ソース：", meta.timeSrcStr);
+  appendLine("GPS測位：", `${meta.fixCount}/${meta.totalPkts}`);
+  appendLine("GPS開始：", meta.gpsStartStr, meta.gpsStart);
+  appendLine("GPS終了：", meta.gpsEndStr, meta.gpsEnd);
+  appendLine("GPS平均：", meta.gpsAvgStr, meta.gpsAvg);
   document.getElementById("record_memo").value = group.memo || "";
   document.getElementById("memo_status").textContent = "";
 
@@ -739,13 +765,64 @@ function saveGroup(group) {
   }
 }
 
+//グループのメタデータ・GPS集計を生成（詳細表示・CSV出力共通）
+function buildGroupMeta(g) {
+  var stDate = g.decoded.startDate;
+  var endDate = g.decoded.endDate;
+  var sid = g.packets[0].decoded.sid;
+  var maxInt = g.decoded.maxInt > -10 ? g.decoded.maxInt : "-";
+
+  // GPS 集計（有効パケットのみ対象、未測位時は 0/0/0）
+  var totalPkts = g.packets.length;
+  var fixPkts = g.packets.filter(function (p) { return p.decoded && p.decoded.gpsFix; });
+  var hasGpsTime = g.packets.some(function (p) { return p.decoded && p.decoded.timeSource === 1; });
+  var timeSrcStr = hasGpsTime ? "GPS" : "RTC";
+  var fmtGps = function (lat, lon, alt) { return `${lat.toFixed(7)}/${lon.toFixed(7)}/${alt.toFixed(3)}`; };
+  var gpsStartStr = "0/0/0";
+  var gpsEndStr = "0/0/0";
+  var gpsAvgStr = "0/0/0";
+  var gpsStart = null;
+  var gpsEnd = null;
+  var gpsAvg = null;
+  if (fixPkts.length > 0) {
+    var fp = fixPkts[0].decoded;
+    var lp = fixPkts.at(-1).decoded;
+    var sumLat = 0, sumLon = 0, sumAlt = 0;
+    fixPkts.forEach(function (p) {
+      sumLat += p.decoded.lat;
+      sumLon += p.decoded.lon;
+      sumAlt += p.decoded.alt;
+    });
+    gpsStart = { lat: fp.lat, lon: fp.lon, alt: fp.alt };
+    gpsEnd = { lat: lp.lat, lon: lp.lon, alt: lp.alt };
+    gpsAvg = { lat: sumLat / fixPkts.length, lon: sumLon / fixPkts.length, alt: sumAlt / fixPkts.length };
+    gpsStartStr = fmtGps(gpsStart.lat, gpsStart.lon, gpsStart.alt);
+    gpsEndStr = fmtGps(gpsEnd.lat, gpsEnd.lon, gpsEnd.alt);
+    gpsAvgStr = fmtGps(gpsAvg.lat, gpsAvg.lon, gpsAvg.alt);
+  }
+
+  return {
+    timeSrcStr: timeSrcStr,
+    fixCount: fixPkts.length,
+    totalPkts: totalPkts,
+    gpsStartStr: gpsStartStr,
+    gpsEndStr: gpsEndStr,
+    gpsAvgStr: gpsAvgStr,
+    gpsStart: gpsStart,
+    gpsEnd: gpsEnd,
+    gpsAvg: gpsAvg,
+    csvCol1: `sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${formatDateTimeCs(stDate)}; data_end:${formatDateTimeCs(endDate)}; Intensity:-; MaxIntensity:${maxInt}; time_source:${timeSrcStr}; gps_fix:${fixPkts.length}/${totalPkts}; gps_start:${gpsStartStr}; gps_end:${gpsEndStr}; gps_avg:${gpsAvgStr};`
+  };
+}
+
 //グループ波形データからヘッダ付きCSV文字列を生成
 function create_csv(g) {
   try {
-    var stDate = g.decoded.startDate;
-    var endDate = g.decoded.endDate;
-    var sid = g.packets[0].decoded.sid;
-    var maxInt = g.decoded.maxInt > -10 ? g.decoded.maxInt : "-";
+    var meta = buildGroupMeta(g);
+    var col1 = meta.csvCol1;
+    if (/[",\r\n]/.test(col1)) {
+      col1 = `"${col1.replace(/"/g, '""')}"`;
+    }
 
     var name = (g.name || "").trim() || "名称未設定";
     var memo = g.memo || "";
@@ -754,31 +831,8 @@ function create_csv(g) {
       metaCol = `"${metaCol.replace(/"/g, '""')}"`;
     }
 
-    // GPS 集計（有効パケットのみ対象、未測位時は 0,0,0）
-    var totalPkts = g.packets.length;
-    var fixPkts = g.packets.filter(function (p) { return p.decoded && p.decoded.gpsFix; });
-    var hasGpsTime = g.packets.some(function (p) { return p.decoded && p.decoded.timeSource === 1; });
-    var timeSrcStr = hasGpsTime ? "GPS" : "RTC";
-    var fmtGps = function (lat, lon, alt) { return `${lat.toFixed(7)},${lon.toFixed(7)},${alt.toFixed(3)}`; };
-    var gpsStartStr = "0,0,0";
-    var gpsEndStr = "0,0,0";
-    var gpsAvgStr = "0,0,0";
-    if (fixPkts.length > 0) {
-      var fp = fixPkts[0].decoded;
-      var lp = fixPkts.at(-1).decoded;
-      var sumLat = 0, sumLon = 0, sumAlt = 0;
-      fixPkts.forEach(function (p) {
-        sumLat += p.decoded.lat;
-        sumLon += p.decoded.lon;
-        sumAlt += p.decoded.alt;
-      });
-      gpsStartStr = fmtGps(fp.lat, fp.lon, fp.alt);
-      gpsEndStr = fmtGps(lp.lat, lp.lon, lp.alt);
-      gpsAvgStr = fmtGps(sumLat / fixPkts.length, sumLon / fixPkts.length, sumAlt / fixPkts.length);
-    }
-
     var csv = [];
-    csv.push(`sensor_id:#${sid}; sampling_frequency:${sampling_freq}Hz; data_length:${g.decoded.length}; data_start:${stDate.toLocaleString("ja-jp")}; data_end:${endDate.toLocaleString("ja-jp")}; Intensity:-; MaxIntensity:${maxInt}; time_source:${timeSrcStr}; gps_fix:${fixPkts.length}/${totalPkts}; gps_start:${gpsStartStr}; gps_end:${gpsEndStr}; gps_avg:${gpsAvgStr};,${metaCol},`);
+    csv.push(`${col1},${metaCol}`);
     csv.push("x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]");
 
     for (let i = 0; i < g.decoded.x.length; i++) {

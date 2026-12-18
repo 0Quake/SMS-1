@@ -171,12 +171,17 @@ header {
   border-collapse: collapse;
   margin: 7px 0;
 }
-#status_table th {
+#status_table tr:nth-child(odd) {
+  background: var(--bg-hover);
+}
+#status_table th,
+#status_table td {
   text-align: left;
-  padding-right: 13px;
   font-weight: normal;
+  padding: 2px 8px;
 }
 #status_table td {
+  font-size: 14px;
   font-family: ui-monospace, monospace;
 }
 #status_table td *{

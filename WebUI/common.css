@@ -155,11 +155,14 @@ label:has(:disabled){
   border: none;
   font-size: inherit;
   text-decoration: none;
-  color: #87a2ce;
+  color: #9bb5e1;
   box-shadow: none;
   padding: 2px 6px;
   vertical-align: middle;
   margin: 0 2px;
+}
+a:link {
+  color: #9bb5e1; /* 未訪問 */
 }
 
 @media (pointer: coarse) {
