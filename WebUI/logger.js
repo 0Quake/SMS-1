@@ -15,6 +15,7 @@ let needsReload = false;
 let pendingIdbWrites = 0;
 
 var dialog_dataControl = document.getElementById("dialog_dataControl");
+var dialog_headerMenu = document.getElementById("dialog_headerMenu");
 
 
 //
@@ -61,8 +62,21 @@ function initLogger() {
     }
   });
 
-  document.getElementById("removeAll").addEventListener("click", function () {
-    if (confirm("すべて削除しますか？")) {
+  document.getElementById("header_menu_btn").addEventListener("click", function (e) {
+    e.stopPropagation();
+    openMenuDialog(dialog_headerMenu, this);
+  });
+
+  ["connect", "disconnect"].forEach(function (id) {
+    document.getElementById(id).addEventListener("click", function () {
+      dialog_headerMenu.close();
+    });
+  });
+
+  document.getElementById("removeAll").addEventListener("click", function (e) {
+    e.stopPropagation();
+    dialog_headerMenu.close();
+    if (prompt("すべての記録データを削除しますか？\n削除する場合「Remove」と入力してください。") == "Remove") {
       const DBDeleteRequest = window.indexedDB.deleteDatabase("WaveformDatabase");
 
       DBDeleteRequest.onerror = (event) => {
@@ -121,7 +135,7 @@ function initLogger() {
   });
 
   if (!('closedBy' in HTMLDialogElement.prototype)) {
-    ["dialog_dataControl", "waveform_view"].forEach(function (id) {
+    ["dialog_dataControl", "dialog_headerMenu", "waveform_view"].forEach(function (id) {
       const dlg = document.getElementById(id);
       let pressedOutside = false;
       const isOutside = (e) => {
@@ -172,6 +186,9 @@ function initLogger() {
   window.addEventListener("scroll", function () {
     if (dialog_dataControl.open) {
       dialog_dataControl.close();
+    }
+    if (dialog_headerMenu.open) {
+      dialog_headerMenu.close();
     }
   });
 }
@@ -615,18 +632,23 @@ function drawItem(_resArr, metaMap) {
   });
 }
 
-//操作メニューダイアログをボタン位置基準で開く
-function openDataControlMenu(btn, group) {
-  ctrlGroup = group;
-  dialog_dataControl.showModal();
+//コンテキストメニューダイアログをボタン位置基準で開く
+function openMenuDialog(dlg, btn) {
+  dlg.showModal();
   const rect = btn.getBoundingClientRect();
-  const dlgRect = dialog_dataControl.getBoundingClientRect();
+  const dlgRect = dlg.getBoundingClientRect();
   let top = rect.top;
   let left = rect.left - dlgRect.width;
   if (left < 5) left = rect.right; // 画面左端からはみ出る場合は右側に表示
   if (top + dlgRect.height > window.innerHeight - 5) top = window.innerHeight - dlgRect.height - 5; // 画面下端はみ出し防止
-  dialog_dataControl.style.top = `${top}px`;
-  dialog_dataControl.style.left = `${left}px`;
+  dlg.style.top = `${top}px`;
+  dlg.style.left = `${left}px`;
+}
+
+//操作メニューダイアログをボタン位置基準で開く
+function openDataControlMenu(btn, group) {
+  ctrlGroup = group;
+  openMenuDialog(dialog_dataControl, btn);
 }
 
 //1イベント分のリスト行DOMをテンプレートから生成しメニュー・モーダルイベントを登録
@@ -731,14 +753,16 @@ function openRecordView(group) {
   appendLine("サンプル数：", `${group.decoded.length}`);
   appendLine("震度：", maxIntStr);
   appendLine("時刻ソース：", meta.timeSrcStr);
-  appendLine("GPS測位：", `${meta.fixCount}/${meta.totalPkts}`);
-  appendLine("GPS開始：", meta.gpsStartStr, meta.gpsStart);
-  appendLine("GPS終了：", meta.gpsEndStr, meta.gpsEnd);
-  appendLine("GPS平均：", meta.gpsAvgStr, meta.gpsAvg);
+  appendLine("GNSS測位：", `${meta.fixCount}/${meta.totalPkts}`);
+  appendLine("GNSS開始：", meta.gpsStartStr, meta.gpsStart);
+  appendLine("GNSS終了：", meta.gpsEndStr, meta.gpsEnd);
+  appendLine("GNSS平均：", meta.gpsAvgStr, meta.gpsAvg);
   document.getElementById("record_memo").value = group.memo || "";
   document.getElementById("memo_status").textContent = "";
 
-  document.getElementById("waveform_view").showModal();
+  const dlg = document.getElementById("waveform_view");
+  dlg.showModal();
+  dlg.scrollTop = 0;
   draw_graphs();
 }
 
@@ -776,7 +800,7 @@ function buildGroupMeta(g) {
   var totalPkts = g.packets.length;
   var fixPkts = g.packets.filter(function (p) { return p.decoded && p.decoded.gpsFix; });
   var hasGpsTime = g.packets.some(function (p) { return p.decoded && p.decoded.timeSource === 1; });
-  var timeSrcStr = hasGpsTime ? "GPS" : "RTC";
+  var timeSrcStr = hasGpsTime ? "GNSS" : "RTC";
   var fmtGps = function (lat, lon, alt) { return `${lat.toFixed(7)}/${lon.toFixed(7)}/${alt.toFixed(3)}`; };
   var gpsStartStr = "0/0/0";
   var gpsEndStr = "0/0/0";

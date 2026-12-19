@@ -21,12 +21,16 @@ header {
 }
 
 #title_container {
-  display: inline-block;
-  text-align: left;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  text-align: center;
 }
 
-h1 {
+#title_container h1 {
   width: fit-content;
+  margin: 0 auto;
+  text-align: center;
 }
 
 h2{
@@ -36,6 +40,8 @@ h2{
 #connection_control {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   font-size: 14px;
   color: var(--text-sub);
 }
@@ -163,7 +169,8 @@ h2{
 /* ==========================================
    操作メニューダイアログ
    ========================================== */
-#dialog_dataControl {
+#dialog_dataControl,
+#dialog_headerMenu {
   margin: 0;
   padding: 2px;
   position: fixed;
@@ -172,17 +179,24 @@ h2{
   box-shadow: 2px 1px 5px rgba(0, 0, 0, .3);
   font-size: 0;
   border-radius: 5px;
+  overflow: hidden;
+  width: max-content;
 }
 
-#dialog_dataControl::backdrop {
+#dialog_dataControl::backdrop,
+#dialog_headerMenu::backdrop {
   background: none;
 }
 
-#dialog_dataControl button {
+#dialog_dataControl button,
+#dialog_headerMenu button {
   display: block;
   margin: 0;
-  width: 120px;
+  min-width: 120px;
+  width: 100%;
   height: 33px;
+  padding: 0 12px;
+  white-space: nowrap;
   text-align: left;
   font-size: 16px;
   color: var(--text-sub);
@@ -194,7 +208,10 @@ h2{
 
 #dialog_dataControl button:hover,
 #dialog_dataControl button:active,
-#dialog_dataControl button:focus {
+#dialog_dataControl button:focus,
+#dialog_headerMenu button:hover,
+#dialog_headerMenu button:active,
+#dialog_headerMenu button:focus {
   color: #FFF;
   background: var(--bg-main);
 }
@@ -433,7 +450,8 @@ footer .footer_inner > div {
   .btn_menu{
     border: solid 1px;
   }
-  #dialog_dataControl button{
+  #dialog_dataControl button,
+  #dialog_headerMenu button{
     border: solid 1px;
   }
   .maxInt,

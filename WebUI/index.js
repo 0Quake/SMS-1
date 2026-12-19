@@ -24,7 +24,7 @@ function initIndex() {
   document.getElementsByName("tab").forEach(function (el) {
     el.addEventListener("change", function () {
       document.getElementById("graph_wrap").style.display = this.value === "pref" ? "none" : "block";
-      document.getElementById("pref_wrap").style.display = this.value === "pref" ? "block" : "none";
+      document.getElementById("pref_wrap").style.display = this.value === "pref" ? "grid" : "none";
     });
   });
 }

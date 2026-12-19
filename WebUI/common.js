@@ -384,7 +384,8 @@ function handleData(data) {
   rxBytes += data.byteLength;
   if (!is_history) {
     const nowMs = last_recDate.getTime();
-    rateWindow.push({ t: nowMs, n: length });
+    const recMs = decoded_p.reportDate.getTime();
+    rateWindow.push({ t: nowMs, rt: recMs, n: length });
     while (rateWindow.length > 0 && nowMs - rateWindow[0].t > 10000) {
       rateWindow.shift();
     }
@@ -556,14 +557,20 @@ function sensor_status(status) {
 
 //受信統計・GNSS表示の更新（index.html向け）
 function updateConnectionStats(decoded_p, is_history) {
-  const lastTimeEl = document.getElementById("d_last_time");
-  if (!lastTimeEl) return;
-
   const r = decoded_p.reportDate;
   const hh = String(r.getHours()).padStart(2, "0");
   const mm = String(r.getMinutes()).padStart(2, "0");
   const ss = String(r.getSeconds()).padStart(2, "0");
   const ms = String(r.getMilliseconds()).padStart(3, "0");
+
+  const lastTimeHmsEl = document.getElementById("d_last_time_hms");
+  if (lastTimeHmsEl) {
+    lastTimeHmsEl.textContent = `${hh}:${mm}:${ss}`;
+  }
+
+  const lastTimeEl = document.getElementById("d_last_time");
+  if (!lastTimeEl) return;
+
   lastTimeEl.textContent = `${hh}:${mm}:${ss}.${ms}`;
 
   if (!is_history) {
@@ -577,12 +584,18 @@ function updateConnectionStats(decoded_p, is_history) {
     const rateEl = document.getElementById("d_rate");
     if (rateEl) {
       if (rateWindow.length >= 2) {
-        const dtSec = (rateWindow[rateWindow.length - 1].t - rateWindow[0].t) / 1000;
-        if (dtSec > 0.2) {
-          let sumN = 0;
-          for (let k = 1; k < rateWindow.length; k++) sumN += rateWindow[k].n;
-          rateEl.textContent = `${(sumN / dtSec).toFixed(1)} Hz`;
-        }
+        const first = rateWindow[0];
+        const last = rateWindow[rateWindow.length - 1];
+        const dtRxSec = (last.t - first.t) / 1000;
+        const dtRecSec = (last.rt - first.rt) / 1000;
+        let sumRxN = 0;
+        for (let k = 1; k < rateWindow.length; k++) sumRxN += rateWindow[k].n;
+        let sumRecN = 0;
+        for (let k = 0; k < rateWindow.length - 1; k++) sumRecN += rateWindow[k].n;
+
+        const rxStr = dtRxSec > 0.2 ? `${(sumRxN / dtRxSec).toFixed(2).padStart(6, "0")}Hz` : "-";
+        const recStr = (dtRecSec > 0.2 && dtRecSec < 60) ? `${(sumRecN / dtRecSec).toFixed(2).padStart(6, "0")}Hz` : "-";
+        rateEl.textContent = `記録：${recStr} / 受信：${rxStr}`;
       } else {
         rateEl.textContent = "-";
       }
@@ -591,7 +604,7 @@ function updateConnectionStats(decoded_p, is_history) {
 
   const srcEl = document.getElementById("d_time_src");
   if (srcEl) {
-    srcEl.textContent = decoded_p.timeSource === 1 ? "GNSS同期" : "RTC";
+    srcEl.textContent = decoded_p.timeSource === 1 ? "GNSS" : "RTC";
   }
 
   const pktEl = document.getElementById("d_pkt");

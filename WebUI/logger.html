@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta content="width=device-width,initial-scale=1" name="viewport">
+    <meta content="width=device-width,initial-scale=1,interactive-widget=resizes-content" name="viewport">
     <meta content="dark" name="color-scheme">
     <title>SMS-1地震計 データロガー</title>
     <link rel="stylesheet" href="common.css">
@@ -21,13 +21,15 @@
     <header>
         <div id="title_container">
             <h1><span>SMS-1地震計</span> <span>データロガー</span></h1>
-            <button type="button" id="removeAll">データ全削除</button>
             <div id="connection_control" role="group" aria-label="接続操作">
                 <span>
-                    <span id="connection_status">未接続</span> (遅延<span id="d_latency">-</span>)：
+                    <span id="connection_status">未接続</span> (最終受信：<span id="d_last_time_hms">-</span>)
                 </span>
-                <button type="button" id="connect" class="inline_button">再接続</button>
-                <button type="button" id="disconnect" class="inline_button">切断</button>
+                <button type="button" id="header_menu_btn" class="btn_menu" aria-haspopup="dialog" aria-label="全体操作メニューを開く">
+                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                        <path d="M12,20q-0.82,0-1.41-0.59T10,18t0.59-1.41T12,16t1.41,0.59Q14,17.18 14,18t-0.59,1.41T12,20Zm0-6q-0.82,0-1.41-0.59T10,12t0.59-1.41T12,10t1.41,0.59Q14,11.18 14,12t-0.59,1.41T12,14Zm0-6q-0.82,0-1.41-0.59T10,6t0.59-1.41T12,4t1.41,0.59Q14,5.18 14,6T13.41,7.41T12,8Z" />
+                    </svg>
+                </button>
             </div>
         </div>
     </header>
@@ -61,6 +63,13 @@
                 <button type="button" class="d_rename">名前を変更</button>
                 <button type="button" class="d_dl">保存</button>
                 <button type="button" class="d_del">削除</button>
+            </div>
+        </dialog>
+        <dialog id="dialog_headerMenu" closedby="any" aria-label="全体操作メニュー">
+            <div class="dialog_menu">
+                <button type="button" id="connect">再接続</button>
+                <button type="button" id="disconnect">切断</button>
+                <button type="button" id="removeAll">データ全削除</button>
             </div>
         </dialog>
 
@@ -172,7 +181,7 @@
                     <small>負荷軽減のために間引いて表示しています。震度はデータ長全体をウィンドウとした値です。</small>
 
                     <h2 id="memo_heading">メモ（自由入力）<span id="memo_status" role="status" aria-live="polite"></span></h2>
-                    <textarea id="record_memo" rows="2" aria-label="メモ欄"></textarea>
+                    <textarea id="record_memo" rows="4" aria-label="メモ欄"></textarea>
                 </section>
             </div>
         </dialog>

@@ -147,6 +147,7 @@ header {
    ========================================== */
 #waveform_sect {
   width: 100%;
+  min-width: 0;
   padding: 0;
 }
 
@@ -170,6 +171,7 @@ header {
 #status_table {
   border-collapse: collapse;
   margin: 7px 0;
+  width: 100%;
 }
 #status_table tr:nth-child(odd) {
   background: var(--bg-hover);
@@ -180,9 +182,13 @@ header {
   font-weight: normal;
   padding: 2px 8px;
 }
+#status_table th {
+  white-space: nowrap;
+}
 #status_table td {
   font-size: 14px;
   font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
 }
 #status_table td *{
   font-family: unset;
@@ -190,25 +196,30 @@ header {
 #pref_wrap {
   display: none;
   padding: 4px 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  justify-items: center;
 }
 
-#pref_wrap button {
-  margin-right: 7px;
+@media (min-width: 640px) {
+  #pref_wrap {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#pref_wrap section {
+  min-width: 0;
+  max-width: 450px;
+  width: 100%;
 }
 
 #calib_wrap {
-  width: 300px;
+  width: 100%;
   padding: 20px;
   text-align: center;
   border: solid 1px var(--border-ui);
   margin: 13px 0;
   border-radius: 5px;
-}
-
-@media screen and (max-width:768px) {
-  #calib_wrap {
-    width: 100%;
-  }
 }
 
 #calib_wrap h3 {
