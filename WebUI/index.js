@@ -267,7 +267,7 @@ function calcTWInt() {
 
 
   if (acc_tw.r.length <= sampling_freq) return "?";
-  var pga_t = arrayMax(acc_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
+  var pga_t = arrayMax(acc_tw.r);
   if (pga_t < 0.8) {
     return "0";
   } else if (pga_t < 2.5) {
