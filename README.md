@@ -36,6 +36,13 @@ M5Stack CoreS3 SE + ADXL355 による自作地震計ファームウェアおよ�
 - `tools/` : WebUI の CSS/JS インライン化・minify・gzip 圧縮スクリプト（`minify_gzip.mjs`）
 - `LLM/` : 開発ドキュメント・進捗メモ・実測データ解析スクリプト
 
+
+
+## 使い方
+初回は時刻合わせをしてね
+
+
+
 ## 参考文献
 
 ### 地震指標・信号処理
@@ -43,8 +50,8 @@ M5Stack CoreS3 SE + ADXL355 による自作地震計ファームウェアおよ�
 - **速度波形フィルタ**: 気象庁. 「強震波形（加速度波形）から速度・変位波形を計算する方法」. https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
 - **長周期地震動階級**: 気象庁. 「長周期地震動について」. https://www.jma.go.jp/jma/kishou/know/jishin/choshuki/
 - **推定 MMI**: Worden, C. B., Gerstenberger, M. C., Rhoades, D. A., & Wald, D. J. (2012). *Probabilistic Relationships between Ground-Motion Parameters and Modified Mercalli Intensity in California.* Bulletin of the Seismological Society of America, 102(1), 204–221. DOI: `10.1785/0120110156`
-- **台湾 CWA 震度階級**: 交通部中央氣象署 (2020). 「交通部中央氣象署地震震度分級表」.
-- **SI 値**: Housner, G. W. (1959). *Behavior of structures during earthquakes.* Journal of the Engineering Mechanics Division, ASCE, 85(EM4), 109–129.
+- **台湾 CWA 震度階級**: 交通部中央氣象署 (2020). 「台湾・中央氣象署「震度新分級 應變更實用」」.　https://www.cwa.gov.tw/Data/service/Newsbb/CH/1081218earthquakepress.pdf
+- **SI 値**: Housner, G. W. (1959). *Behavior of structures during earthquakes.* Journal of the Engineering Mechanics Division, ASCE, 85(EM4), 109–129.＊＊＊これはOAでなく読んだことないので正しいのに置き換え＊＊＊
 - **応答スペクトル（Nigam-Jennings 法）**: Nigam, N. C., & Jennings, P. C. (1969). *Calculation of response spectra from strong-motion earthquake records.* Bulletin of the Seismological Society of America, 59(2), 909–922. DOI: `10.1785/BSSA0590020909`
 - **応答スペクトル実装参考**: 構造計画研究所 (2020). 「Pythonで応答スペクトルを計算してみよう」. https://resp-blog.kke.co.jp/2020/04/06/program_tips_python_spectrum/
 
