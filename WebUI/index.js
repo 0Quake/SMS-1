@@ -266,7 +266,7 @@ function calcTWInt() {
   }
 
 
-  if (acc_tw.r.length <= sampling_freq) return "?";
+  if (acc_tw.r.length <= sampling_freq * 2) return "?";
   var pga_t = arrayMax(acc_tw.r);
   if (pga_t < 0.8) {
     return "0";
@@ -294,7 +294,7 @@ function calcTWInt() {
       vel_tw.r.push(Math.hypot(vel_tw.x[i], vel_tw.y[i], vel_tw.z[i]));
     }
 
-    var pgv_t = arrayMax(vel_tw.r.slice(sampling_freq));//データはじめのスパイクを除外する為１秒分捨てる
+    var pgv_t = arrayMax(vel_tw.r.slice(sampling_freq, -sampling_freq));//データ端部の過渡影響を除外するため先頭・末尾1秒分捨てる
     if (pgv_t < 15) {
       return "4";
     } else if (pgv_t < 30) {
