@@ -125,7 +125,9 @@ Web UIに簡単に接続するためのQRコードが表示されます。画面
 
 本体の時計はロガーが出力するデータのタイムスタンプに利用されるため、適切に時刻合わせを行うことでデータの信頼性を高めることができます。
 
-# 出典
+# 権利関係
+本リポジトリは[GNU General Public License v2.0](./LICENSE) の下で公開されています。ただし、[samples/](./samples/)の内容はこの限りでなく、[個別の条件](./samples/LICENSE)で保護されます。
+
 ## 参考文献
 1. 気象庁 . "計測震度の算出方法" . https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_sindo.html , (2026.12.20 閲覧) .
 2. 気象庁 . "速度波形・変位波形の求め方" . https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html , (2026.12.20 閲覧) .
@@ -146,8 +148,7 @@ Web UIに簡単に接続するためのQRコードが表示されます。画面
 - Google LLC . "Material Symbols Rounded" . https://fonts.google.com/icons , (Apache-2.0 License / `WebUI/*.html` アイコン) .
 - Stéfan van der Walt, Nathaniel Smith / Matplotlib . "Viridis Colormap" . (CC0 1.0 / `WebUI/common.js`) .
 
-## ご注意
-
+# ご注意
 - 「SMS-1」は気象庁検定品ではなく、計測される震度値は公的な観測成果として使用できません。
 - 「SMS-1」の観測値に依存して防災計画を行うことは推奨されません。参考程度に留めてください。
 - 本リポジトリのプログラムや、リポジトリを参考に製作された物理的成果物による直接的・間接的な損害に対し、著作者は一切の責任を負いません。
