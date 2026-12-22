@@ -80,7 +80,7 @@ Headerの内容は以下のとおりである。
 | 1-7    | uint8[7]      | 先頭サンプル時刻（西暦上2桁, 下2桁, 月, 日, 時, 分, 秒）                |
 | 8-9       | uint16              | 先頭サンプル時刻（ミリ秒、0-999）                                                   |
 | 10          | uint8                    | sequence（1通ごとに+1、欠損検知用）                                                                      |
-| 11            | uint8                         | 各種フラグ（0x01: 一括送信※である, 0x02: GPS測位が有効）                                                                                             |
+| 11            | uint8                         | 各種フラグ（0x01: 一括送信※である, 0x02: GNSS測位が有効）                                                                                             |
 | 12              | uint8                              | 時刻ソース（0: RTC/内部時計, 1: GNSS同期済み）                                                                                                  |
 | 13                | uint8                                   | GNSS測位衛星数                                                                                                                                 |
 | 14-15                  | uint16                                        | GNSSのHDOPを100倍した値                                                                                                                                         |
@@ -168,6 +168,17 @@ Svの計算には出典4の実装を参考にした。
 
 WebSocketで受信するバイナリパケットにUUIDを付してIndexedDBに記録する。
 連続するパケットの記録を1つのイベントとみなし、画面上に表示する。イベントに対する名前やメモ等の編集内容は、別のIndexedDBで管理する。
+
+IndexedDBに記録されたイベントの波形は、csvとしてダウンロードできる。csvファイルはのフォーマットを以下に示す。
+
+    sensor_id:#0; sampling_frequency:100Hz; data_length:【データ長（サンプル数）】; data_start:【先頭サンプルの記録時刻YYYY/MM/DD hh:mm:ss.ss】; data_end:【末尾サンプルの記録時刻YYYY/MM/DD hh:mm:ss.ss】; Intensity:-; MaxIntensity:【最大震度】; time_source:【GNSS/RTC】; gps_fix:【GNSS位置が得られたパケット数/全パケット数】; gps_start:【先頭パケット時点の位置 10進緯度/10進経度/高度m】; gps_end:【末尾パケット時点の位置 10進緯度/10進経度/高度m】; gps_avg:【観測中の平均位置 10進緯度/10進経度/高度m】;,"name:'【ユーザーが入力したイベント名】; memo: 【ロガー上ユーザーの入力したメモ。  
+    複数行にわたることもある。】"
+    x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]
+    2.332,-13.057,1001.414
+    -8.921,-6.917,1006.703
+    ...
+
+
 
 # その他技術的事項
 ## 内蔵バッテリー

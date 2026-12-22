@@ -85,7 +85,7 @@ portMUX_TYPE timeMux = portMUX_INITIALIZER_UNLOCKED;
 int64_t sys_time_offset_us = 0;
 portMUX_TYPE gpsMux = portMUX_INITIALIZER_UNLOCKED;
 
-//GPS関係定義
+//GNSS関係定義
 constexpr int      GPS_RX_PIN            = 18;        // Port C 白
 constexpr int      GPS_TX_PIN            = 17;        // Port C 黄
 constexpr uint32_t GPS_BAUD              = 115200;
@@ -139,7 +139,7 @@ struct WSPacket {
     uint16_t ms;          //  8..9: ミリ秒 (0..999)
     uint8_t  sequence;    // 10: 循環する通し番号
     uint8_t  flags;       // 11: 0x01:HISTORY, 0x02:GPS_FIX
-    uint8_t  timeSource;  // 12: 時刻ソース (0: RTC/内部, 1: GPS)
+    uint8_t  timeSource;  // 12: 時刻ソース (0: RTC/内部, 1: GNSS)
     uint8_t  gpsSats;     // 13: 測位衛星数 (0=未測位/なし)
     uint16_t hdop_e2;     // 14..15: HDOP × 100
     int32_t  lat_e7;      // 16..19: 緯度 × 1e7 (未測位時 0)
@@ -704,7 +704,7 @@ void drawMenuBtn(LGFX_Button& btn, int32_t x, int32_t y,
   canvas.setTextDatum(0);
 }
 
-//メニュー画面下部のRTC/GPS時刻＋ステータス2行描画（Prevボタンと上下中央揃え）
+//メニュー画面下部のRTC/GNSS時刻＋ステータス2行描画（Prevボタンと上下中央揃え）
 void drawMenuClock(const m5::rtc_datetime_t& rt) {
   GpsFixData g;
   portENTER_CRITICAL(&gpsMux);

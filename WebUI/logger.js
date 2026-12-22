@@ -789,14 +789,14 @@ function saveGroup(group) {
   }
 }
 
-//グループのメタデータ・GPS集計を生成（詳細表示・CSV出力共通）
+//グループのメタデータ・GNSS集計を生成（詳細表示・CSV出力共通）
 function buildGroupMeta(g) {
   var stDate = g.decoded.startDate;
   var endDate = g.decoded.endDate;
   var sid = g.packets[0].decoded.sid;
   var maxInt = g.decoded.maxInt > -10 ? g.decoded.maxInt : "-";
 
-  // GPS 集計（有効パケットのみ対象、未測位時は 0/0/0）
+  // GNSS 集計（有効パケットのみ対象、未測位時は 0/0/0）
   var totalPkts = g.packets.length;
   var fixPkts = g.packets.filter(function (p) { return p.decoded && p.decoded.gpsFix; });
   var hasGpsTime = g.packets.some(function (p) { return p.decoded && p.decoded.timeSource === 1; });
