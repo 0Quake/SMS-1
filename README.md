@@ -6,15 +6,10 @@
 
 予定章立て：
 # About
-- サムネイル
-- これはなにか（3行概要・主要スペック概要表）
 - 優位性・精度概要・実測の成果ハイライト（※「結果」のみ提示し、詳細な数式・手法は SPECS.md へ）
   - 代表的な実測図 1 枚、成果数字（静穏時 12.5-15.8 μg/√Hz、451.9 gal 非飽和＆0Hz応答等 ※内蔵電池テスト詳細は SPECS.md へ）
   - samples/（実測 CSV サンプル）への直接リンク
-- 他 MD・関連リソースへのリンク
-  - 作り方・部品・書き込み → HOW_TO_BUILD.md
-  - ハード/ソフト仕様・演算・精度検証 → SPECS.md
-  - 実測サンプルデータ → samples/
+
 
 # 使い方
 - 基本的な操作（3画面タッチUI、QR2段階接続、WebUI・ロガーの操作概要）
@@ -25,51 +20,133 @@
 ========================================================================
 -->
 
-# SMS-1 自作地震計プロジェクト
+# IoT地震計 SMS-1
+「SMS-1」はM5Stackをベースにしたオープンソースの地震計開発プロジェクトです。本リポジトリで公開されるハード設計・ソフトウェアを用いて、材料費約2.5万円で簡単に地震計を組み立てできます。
 
-M5Stack CoreS3 SE + ADXL355 による自作地震計ファームウェアおよび Web クライアント（リアルタイム波形・スペクトログラム表示・震度計算・IndexedDB ロガー）。
+<img src="./blog/images/_DSC8509.webp" alt="バナー画像。「地震計作ろう byべにだて ZeroQuake」という文字と、地震計の写真。">
 
-## ディレクトリ構成
+完成品のSMS-1は、高精度・高機能が手のひらサイズの本体に凝縮され、あらゆるフィールド観測を可能にします。
+- センサーは、業務用震度計でも採用される**ADXL355**(20bit,ノイズ密度22.5μg/√Hz)を使用し、±4gの広レンジと**計測震度-1.0までの低ノイズ**を両立。
+- 本体のタッチ画面で波形・計測震度の確認や各種設定ができ、GNSSモジュールをつなげば、インターネットなしで測位・正確なタイムスタンプが可能。長時間バッテリーも内蔵し、身一つのスタンドアローン性能は抜群。
+- アプリ不要のWebUIで、スマホ・PCから**長周期地震動階級**や**スペクトログラム**などのより詳しい分析や、**自動ロガー**を利用可能。
 
-- `Firmware/` : ESP32-S3 用ファームウェア（[Firmware.ino](Firmware/Firmware.ino)）
-- `WebUI/` : マイクロ SD 配信用 Web クライアント（`index.html`, `logger.html` および `.html.gz`）
-- `tools/` : WebUI の CSS/JS インライン化・minify・gzip 圧縮スクリプト（`minify_gzip.mjs`）
-- `LLM/` : 開発ドキュメント・進捗メモ・実測データ解析スクリプト
+技術的な性能解説は[SPECS.md](./SPECS.md)、組み立て方法は[HOW_TO_BUILD.md](./HOW_TO_BUILD.md)、実際の観測データは[samples/](./samples/)を参照してください。
 
+# 使い方
+## 電源
+USB-Cケーブルで充電/給電し、本体側面の電源ボタンで電源を投入します。電源を切るには電源ボタンを長押しします。
 
+## 本体画面
+本体の内臓タッチディスプレイの表示・操作について説明します。
 
-## 使い方
-初回は時刻合わせをしてね
+### メイン画面
+起動後、準備が整うとメイン画面が表示されます。
 
+<img src="./blog/images/Screen_builtin_1.png" alt="本体画面のメイン画面表示。上部に加速度波形、その下にPGA、下部中央に震度と計測震度、その左に「QR」ボタン、右に「Menu」ボタンがある。" width="200">
 
+上部に、NS/EW/UDのうち1軸の、過去10秒分の加速度波形が表示されます。起動直後はUD（上下）軸を表示しますが、この部分をタップすることで表示する軸を切り替えられます。また、画面中部に過去10秒の合成加速度の最大値であるPGA_10s、画面下部に計測震度と震度階級を表示します。これらの値は本体内部で計算されます。
 
+画面下部左右にある「QR」「Menu」ボタンで、後述するサブ画面を開くことができます。
+
+### 「Menu」画面 - 本体設定の方法
+本体の状態確認や各種設定を行えます。右下の「Prev」ボタンでメイン画面に戻ることができます。
+
+<img src="./blog/images/Screen_builtin_3.png" alt="本体画面の「Menu」画面表示。4つの設定項目「WiFi」「Disp」「Sleep」「LED」と現在の設定値が表示され、その下部に現在時刻とGNSS・WebUIの接続状況が表示される。画面右下に「Prev」ボタンがある。" width="200">
+
+画面上部に4つの設定項目が表示されます。項目はタップして値を変更でき、設定の状態は電源を切っても保持されます。各項目を以下に説明します。
+- **WiFi**…WiFi機能のON/OFFを切り替えられます。OFFにすることで電池の消費を遅らせることができますが、OFFの間はWebUI機能を一切使用できません。
+- **Disp**…画面輝度をLow/Mid/Highから選択できます。
+- **Sleep**…自動スリープ機能のON/OFFを切り替えられます。一定期間、大きな揺れやタッチ操作が無いとスリープとなり、揺れや操作で自動復帰します。スリープ中は画面と一部計算がOFFになりますが、計測やWebUIへのデータ送信は継続します。
+- **LED**…LEDランプのON/OFFを切り替えられます。ONの状態で震度3以上となったとき、Battery Bottomに搭載されたフルカラーLEDが震度を表す色に点灯します。
+
+設定項目の下には、時刻と本体の状態表示が並びます。
+時刻表示は、本体内のRTC（時計）の時刻があっているかの確認に利用できます。この時刻は、記録データのタイムスタンプにも利用されます。時刻の右のカッコ内を以下に説明します。
+- **GNSS**…GPSモジュールによる高精度な時刻同期が行われている
+- **RTC**…本体内部の時計で稼働している
+
+時刻表示の下の状態表示について、以下に説明します。
+- 「GNSS: N sat」…GPSモジュールが捕捉している衛星の数Nが表示されます。測位の途中の場合「No Fix」、モジュールが未接続なら「-」と表示されます。
+- 「Web UI: n」…接続され、開かれているWeb UIの数nが表示されます。(≠WiFiアクセスポイントの接続数)
+
+### 「QR」画面 - Web UIへの接続方法
+Web UIに簡単に接続するためのQRコードが表示されます。画面の任意の場所をタップすることでメイン画面に戻ることができます。
+
+<img src="./blog/images/Screen_builtin_2.png" alt="本体画面の「QR」画面表示。左右に大きなQRコードが並び、その下に「Tap to return」の文字。" width="200">
+
+左のQRコードは、パスワード入力等を省いて、簡単にSMS-1のアクセスポイントに接続するためのものです。
+右のQRコードは、SMS-1のWebUIに接続するためのものです。
+
+スマホ・PCで**左、右の順**に読み込むことで、初期設定なしでWebUIにアクセスできます。代わりに、以下を手動で入力して接続することもできます。
+- WiFi SSID…SMS-1 Seismometer AP
+- WiFi PASS…（あなたがファームウェア書き込み時に編集した値）
+- URL…`http://sms1.local/` または `http://192.168.4.1/`
+
+#### うまくいかないときは…
+アクセスポイントに接続しないとWebUIには接続できません。接続がうまくいかない場合、グローバルネットワークにつながっていないSMS-1のアクセスポイントをデバイスOSが拒否している、あるいはSSL対応していない`http://`アドレスをブラウザが拒否している可能性があります。左のQRコードは、ブラウザ等ではなく、必ずOS標準のカメラアプリで読み込んでください。左のQRコードの代わりに、手動でアクセスポイントに接続するとうまくいく可能性もあります。この文書上のスクリーンショットはサンプルであり、スクリーンショット上のQRコードを読み込んでも正常に接続できないことがあります。お手元のAIにこのヒントを伝えれば、解決策をガイドしてくれるはずです。
+
+## Web UI
+### リアルタイムデータページ
+「sms1.local」に接続して最初に表示されるページです。上部には常に震度などの指標値が表示され、スクロールして様々な指標を確認できます。下部のメニューバーから「加速度」「速度」「調整」のタブを切り替えることができ、「ロガー」ボタンからデータロガー（別ページ）を開くことができます。
+
+<img src="./blog/images/Screen_waveform.png" alt="WebUIのリアルタイムデータページの波形表示画面。3軸の加速度波形と合成波形が並び、下部にメニューバーがある。メニューバーの項目は「加速度」「速度」「調整」「ロガー」" width="130">
+<img src="./blog/images/Screen_settings.png" alt="WebUIのリアルタイムデータページの調整画面。各種状態表示と接続の切断・再接続ボタン、水準器表示などが並び、下部にメニューバーがある。" width="130">
+
+**「加速度」「速度」タブ**は同じ配置（上の画像1枚目）です。中央部に各軸の波形と3軸合成波形が表示されます。下部のコントロールでは、表示範囲や図の種類（波形・スペクトログラム）などを変更できます。波形表示部分はタッチ・マウス操作で直接ズーム・スクロールができます。
+
+**「調整」タブ**では本体や接続の状態を確認・操作できます。水平調整画面は設置時の調整に便利です。
+
+### データロガーページ
+リアルタイムデータページ下部のボタン等からアクセスできるページです。地震計からデータを受信し、自動的に記録できます。
+ただし、データは地震計内ではなくPC・スマホなどの**端末上に保存されます**。そのため、端末がスリープすると記録が停止することがあります。また、別の端末で記録したデータは閲覧できません。
+
+<img src="./blog/images/Screen_logger.png" alt="WebUIのデータロガーページ。中央部に過去の観測データが並び、下部に現在の震度と記録の開始・停止に関するボタン2個が並ぶ。" width="130">
+<img src="./blog/images/Screen_logger_detail.png" alt="WebUIのデータロガーページ。過去の観測データを閲覧するダイアログ画面で、波形の下に観測条件とメモ欄が並ぶ。" width="130">
+
+中央部に記録された過去のデータが、下部に現在の記録状況の表示と記録操作のボタン類が表示されます（画像1枚目）。
+
+画面中央部に並ぶ過去のデータ項目をクリックすると波形や観測条件のダイアログ表示され（画像2枚目）、メモを記録できます。
+このダイアログ上の「︙（3点リーダー）」ボタン、また、元の画面の「︙（3点リーダー）」ボタンから、削除、改名、データのCSV形式での保存が行えます。
+
+画面下部には、現在の観測震度や計測状況、記録閾値などが表示され、2つの大きなボタンが並びます。右側の「スタンバイボタン」で記録の待機状態をON/OFFできます。左側のボタンは、現在の記録状況を表示し、クリックすることで手動で記録を開始・停止します。
+記録閾値の右側の小さな「変更」ボタンにより、計測を開始する条件となる計測震度を設定できます。この値を超えたとき、スタンバイボタンがONならば、自動的に記録が開始されます。自動記録が不要の場合、閾値を「99」などの大きな値に設定してください。
+
+また、画面最上部の「︙（3点リーダー）」ボタンから、再接続やデータの全削除などが可能です。
+
+## その他
+### GPSモジュールの接続
+本体はGPSモジュールなしでも動作しますが、GPSモジュールを接続している間、ロガーでは位置情報が記録され、正確な[時刻合わせ](#時刻合わせ)が行われます。
+「Unit GPS v1.1」モジュールを、付属のGPIOケーブルで青色のPort Cに接続してください。Menu画面下部の表示が「GNSS: No Fix」あるいは「GNSS: XX stats」になっていれば接続は成功です。空の見える場所に30秒～数分程度放置すると、衛星信号をキャッチできます。
+
+### 時刻合わせ
+本体にはRTCが搭載されており、一度時刻合わせを行うと、数日～数か月の間、正確な時刻を保持します。初回起動時や時計がずれてきたときに時刻合わせを行ってください。本体の時刻合わせの方法は2つあります。
+
+1. GPSモジュールを接続し、衛星を捕捉している間、常にGPSによる非常に精密な時刻合わせが行われます。
+2. WebUIの「調整」タブ>「端末との時刻差」項目>「端末と同期」ボタンを押すと、PC・スマホの時刻を地震計に取り込みます。ただし、精度はGPSに劣ります。
+
+本体の時計はロガーが出力するデータのタイムスタンプに利用されるため、適切に時刻合わせを行うことでデータの信頼性を高めることができます。
+
+# 出典
 ## 参考文献
+1. 気象庁 . "計測震度の算出方法" . https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_sindo.html , (2026.12.20 閲覧) .
+2. 気象庁 . "速度波形・変位波形の求め方" . https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html , (2026.12.20 閲覧) .
+3. 気象庁 . "長周期地震動階級および長周期地震動階級関連解説表について" . https://www.jma.go.jp/jma/kishou/know/jishin/ltpgm_explain/about_level.html , (2026.12.20 閲覧) .
+4. 構造計画研究所 . "【プログラムTips】Pythonで応答スペクトルを計算する（並列計算）" . https://resp-blog.kke.co.jp/2020/04/06/program_tips_python_spectrum/ , (2026.12.20 閲覧) .
+5. 防災科学技術研究所 . "構造物の地震損傷度評価手法の検討" . https://www.j-map.bosai.go.jp/j-map/result/tn_237/tn_nied_237.pdf , (2026.12.20 閲覧) .
+6. 台湾・中央氣象署 . "震度新分級 應變更實用" . https://www.cwa.gov.tw/Data/service/Newsbb/CH/1081218earthquakepress.pdf , (2026.12.20 閲覧) .
+7. Analog Devices . "ADXL355" . https://www.analog.com/jp/products/adxl355.html , (2026/12/13 閲覧) .
+8. C.B. Worden, David J. Wald, D.A. Rhoades . Probabilistic Relationships between Ground‐Motion Parameters and Modified Mercalli Intensity in California . Bulletin of the Seismological Society of America . 2012 , 102 , 1 , pp.204-221 .
 
-### 地震指標・信号処理
-- **気象庁計測震度**: 気象庁 (1996). 「計測震度の算出方法」（平成8年気象庁告示第4号）. https://www.data.jma.go.jp/eqev/data/kyoshin/kaisetsu/calc_sindo.html
-- **速度波形フィルタ**: 気象庁. 「強震波形（加速度波形）から速度・変位波形を計算する方法」. https://www.jma.go.jp/jma/kishou/know/jishin/kyoshin/kaisetsu/calc_wave.html
-- **長周期地震動階級**: 気象庁. 「長周期地震動について」. https://www.jma.go.jp/jma/kishou/know/jishin/choshuki/
-- **推定 MMI**: Worden, C. B., Gerstenberger, M. C., Rhoades, D. A., & Wald, D. J. (2012). *Probabilistic Relationships between Ground-Motion Parameters and Modified Mercalli Intensity in California.* Bulletin of the Seismological Society of America, 102(1), 204–221. DOI: `10.1785/0120110156`
-- **台湾 CWA 震度階級**: 交通部中央氣象署 (2020). 「台湾・中央氣象署「震度新分級 應變更實用」」.　https://www.cwa.gov.tw/Data/service/Newsbb/CH/1081218earthquakepress.pdf
-- **SI 値**: Housner, G. W. (1959). *Behavior of structures during earthquakes.* Journal of the Engineering Mechanics Division, ASCE, 85(EM4), 109–129.＊＊＊これはOAでなく読んだことないので正しいのに置き換え＊＊＊
-- **応答スペクトル（Nigam-Jennings 法）**: Nigam, N. C., & Jennings, P. C. (1969). *Calculation of response spectra from strong-motion earthquake records.* Bulletin of the Seismological Society of America, 59(2), 909–922. DOI: `10.1785/BSSA0590020909`
-- **応答スペクトル実装参考**: 構造計画研究所 (2020). 「Pythonで応答スペクトルを計算してみよう」. https://resp-blog.kke.co.jp/2020/04/06/program_tips_python_spectrum/
+## その他
+- Project Nayuki . "Free FFT and convolution" . https://www.nayuki.io/page/free-small-fft-in-multiple-languages , (MIT License / `WebUI/fft.js`) .
+- M5Stack . "M5Unified" . (MIT License) .
+- Espressif Systems . "ESP-DSP" . (Apache-2.0 License) .
+- ESPAsyncWebServer / AsyncTCP . (各使用フォークのライセンスに準拠) .
+- html-minifier-terser . (MIT License / `tools/`) .
+- Google LLC . "Material Symbols Rounded" . https://fonts.google.com/icons , (Apache-2.0 License / `WebUI/*.html` アイコン) .
+- Stéfan van der Walt, Nathaniel Smith / Matplotlib . "Viridis Colormap" . (CC0 1.0 / `WebUI/common.js`) .
 
-### ハードウェア
-- **ADXL355**: Analog Devices. *ADXL354/ADXL355 Low Noise, Low Drift, Low Power, 3-Axis MEMS Accelerometers Datasheet*.
+## ご注意
 
-## 使用 OSS・アセット
-
-- **Free FFT and convolution** (`WebUI/fft.js`) — Project Nayuki (MIT License). https://www.nayuki.io/page/free-small-fft-in-multiple-languages
-- **M5Unified** — M5Stack (MIT License).
-- **ESP-DSP** — Espressif Systems (Apache-2.0 License).
-- **ESPAsyncWebServer / AsyncTCP** — 各使用フォークのライセンスに準拠.
-- **html-minifier-terser** (`tools/`) — (MIT License).
-- **Material Symbols Rounded** (`WebUI/*.html` アイコン) — Google LLC (Apache-2.0 License). https://fonts.google.com/icons
-- **Viridis Colormap** (`WebUI/common.js`) — Stéfan van der Walt & Nathaniel Smith / Matplotlib (CC0 1.0).
-
-## 免責事項・ご利用上の注意
-
-- 本機は研究・学習・個人利用を目的とした自作機であり、気象業務法に基づく検定済み震度計ではありません。表示値（計測震度・長周期地震動階級・MMI・CWA震度・SI値等）は参考値であり、防災判断には公的機関の発表情報をご利用ください。
-- 日本国内で Wi-Fi 機能を使用する場合は、技術基準適合証明（技適）を取得した正規の M5Stack CoreS3 SE を使用してください。
-- [Firmware.ino](Firmware/Firmware.ino) 内の `WIFI_PWD` はサンプル値のため、ビルド前に各自の環境に合わせて変更してください。
+- 「SMS-1」は気象庁検定品ではなく、計測される震度値は正式な観測成果として使用できません。
+- 「SMS-1」の観測値に依存して防災計画を行うことは推奨されません。参考程度に留めてください。
+- 本リポジトリのプログラムや、リポジトリを参考に製作された物理的成果物による直接的・間接的な損害に対し、著作者は一切の責任を負いません。
