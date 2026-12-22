@@ -30,7 +30,7 @@ UD = -Z
 ※ただし、これらは[HOW_TO_BUILD.md](HOW_TO_BUILD.md)に示す設計の通りの向きで実装した場合のものである。
 
 ADXL355とM5Stack CoreS3（ESP32-S3）はI2C接続され、以下の通り初期化される。
-- ODR 1000Hz / LPF 250Hz / HPF OFF（ODRを震度計算に使う100Hzの整数倍としジッターを抑制にするため）
+- ODR 1000Hz / LPF 250Hz / HPF OFF（ODRを震度計算に使う100Hzの整数倍としジッターを抑制するため）
 - ±4Gレンジ（自然地震での振り切れを回避）
 
 センサーのデータはFIFOに蓄積される。
@@ -48,7 +48,7 @@ ADXL355とM5Stack CoreS3（ESP32-S3）はI2C接続され、以下の通り初期
 ### 波形表示
 本体画面に表示する波形は以下のように処理する。
 1. PSRAMからユーザーの選択したNS/EW/UDいずれか1軸の過去10秒分の波形を取得する。
-2. 1000サンプルのデータにMin-Max間引きを行い、画面解像度に合わせて描画する。
+2. 1000サンプルのデータに対し、4サンプルごとの絶対値最大値を用いて間引きを行い、画面解像度に合わせて描画する。
 
 ### PGA_10s
 過去10秒分の3軸合成加速度からDC成分を除去したものの最大値を計算する。
@@ -64,7 +64,7 @@ FFT・IFFTにはESP32-S3のSIMDを使用し最適化された[esp-dsp](https://d
 
 ## PC/スマホ連携
 ### 接続
-SMS-1はWi-Fiアクセスポイントとして動作する。アクセスポイントへは本体画面のQRコードから接続可能である。通信にはM5Stack CoreS3に内臓されている2.4GHz帯Wi-Fiモジュールを使用するため、技適は取得済みであり、屋外使用も可能である。本体内部のローカルサーバーへは、「192.168.4.1」あるいはMDNSによって「sms1.local」からもアクセス可能である。
+SMS-1はWi-Fiアクセスポイントとして動作する。アクセスポイントへは本体画面のQRコードから接続可能である。通信にはM5Stack CoreS3に内蔵されている2.4GHz帯Wi-Fiモジュールを使用するため、技適は取得済みであり、屋外使用も可能である。本体内部のローカルサーバーへは、「192.168.4.1」あるいはMDNSによって「sms1.local」からもアクセス可能である。
 WebUIのドキュメントファイルは、各ページが単一htmlで構成される。ファイルはgzip圧縮した状態でMicroSDカードに保存され、HTTPリクエストに応じて読み出し・送信される。観測データはWebSocketで伝送される（詳細は後述）が、接続数が5を上回る場合、接続を拒否する。
 
 ### 観測データ伝送
@@ -101,7 +101,7 @@ Bodyの内容は、以下の内容が古い順にサンプル数だけ繰り返�
 ただし、この加速度は下処理直後のものである。本体電源投入直後で、6000サンプルのバッファが埋まっていない場合、一括送信ではその範囲が初期値0となる。
 
 ## WebUI
-WebUIはリアルタイムビューアー（index.html）とロガー（logger.html）で構成される。これらはそれぞれ、先述のWebSocketに自動接続し、パケットを受信して動作する。それぞれ、コントラスト比・スクリーンリーダー対応など、アクセシビリティに配慮している
+WebUIはリアルタイムビューアー（index.html）とロガー（logger.html）で構成される。これらはそれぞれ、先述のWebSocketに自動接続し、パケットを受信して動作する。それぞれ、コントラスト比・スクリーンリーダー対応など、アクセシビリティに配慮している。
 
 ### 震度演算（共通）
 WebUIで表示される計測震度は、本体画面に表示されるものとは独立して、Webクライアント側で以下の通り計算される。
@@ -147,7 +147,7 @@ Svaの計算には出典4の実装を参考にした。
 
 Svの計算には出典4の実装を参考にした。
 
-**CWA震度**（台湾 中央気象署震度階級）の計算は、以下の通り行う
+**CWA震度**（台湾 中央気象署震度階級）の計算は、以下の通り行う。
 1. 速度波形を計算する。
 2. 出典6の通り、加速度波形・速度波形を用いてCWA震度を計算する。
 
@@ -169,9 +169,9 @@ Svの計算には出典4の実装を参考にした。
 WebSocketで受信するバイナリパケットにUUIDを付してIndexedDBに記録する。
 連続するパケットの記録を1つのイベントとみなし、画面上に表示する。イベントに対する名前やメモ等の編集内容は、別のIndexedDBで管理する。
 
-IndexedDBに記録されたイベントの波形は、csvとしてダウンロードできる。csvファイルはのフォーマットを以下に示す。
+IndexedDBに記録されたイベントの波形は、csvとしてダウンロードできる。csvファイルのフォーマットを以下に示す。
 
-    sensor_id:#0; sampling_frequency:100Hz; data_length:【データ長（サンプル数）】; data_start:【先頭サンプルの記録時刻YYYY/MM/DD hh:mm:ss.ss】; data_end:【末尾サンプルの記録時刻YYYY/MM/DD hh:mm:ss.ss】; Intensity:-; MaxIntensity:【最大震度】; time_source:【GNSS/RTC】; gps_fix:【GNSS位置が得られたパケット数/全パケット数】; gps_start:【先頭パケット時点の位置 10進緯度/10進経度/高度m】; gps_end:【末尾パケット時点の位置 10進緯度/10進経度/高度m】; gps_avg:【観測中の平均位置 10進緯度/10進経度/高度m】;,"name:'【ユーザーが入力したイベント名】; memo: 【ロガー上ユーザーの入力したメモ。  
+    sensor_id:#0; sampling_frequency:100Hz; data_length:【データ長（サンプル数）】; data_start:【先頭サンプルの記録時刻YYYY/MM/DD hh:mm:ss.ss】; data_end:【末尾サンプルの記録時刻YYYY/MM/DD hh:mm:ss.ss】; Intensity:-; MaxIntensity:【最大震度】; time_source:【GNSS/RTC】; gps_fix:【GNSS位置が得られたパケット数/全パケット数】; gps_start:【先頭パケット時点の位置 10進緯度/10進経度/高度m】; gps_end:【末尾パケット時点の位置 10進緯度/10進経度/高度m】; gps_avg:【観測中の平均位置 10進緯度/10進経度/高度m】;,"name:【ユーザーが入力したイベント名】; memo: 【ロガー上ユーザーの入力したメモ。  
     複数行にわたることもある。】"
     x_acceleration[gal],y_acceleration[gal],z_acceleration[gal]
     2.332,-13.057,1001.414
@@ -193,7 +193,7 @@ IndexedDBに記録されたイベントの波形は、csvとしてダウンロ�
 
 ## RTC
 観測データに記録される観測時刻には、本体に内蔵されるRTCを用いる。RTCの時刻は電源OFFの間も維持されるが、長期間の電源断で失われうる。
-起動時にRTCを参照し、起動中はESP32-S3に内臓のクロックを用いる。
+起動時にRTCを参照し、起動中はESP32-S3に内蔵のクロックを用いる。
 RTCは定期的な時刻合わせを必要とする。WebUIの時刻項目の「端末と同期」ボタンで、正確に時刻合わせされたPC・スマホ等の時計を用いて簡易的に時刻合わせを行うことができる。また、後述するGNSSモジュールを接続しても時刻合わせを行うことができる。
 
 ## GNSS機能
@@ -224,5 +224,5 @@ Unit GPS v1.1は1pps信号を出力しないこと、CoreS3内での処理の遅
 4. 構造計画研究所 . "【プログラムTips】Pythonで応答スペクトルを計算する（並列計算）" . https://resp-blog.kke.co.jp/2020/04/06/program_tips_python_spectrum/ , (2026.12.20 閲覧) .
 5. 防災科学技術研究所 . "構造物の地震損傷度評価手法の検討" . https://www.j-map.bosai.go.jp/j-map/result/tn_237/tn_nied_237.pdf , (2026.12.20 閲覧) .
 6. 台湾・中央氣象署 . "震度新分級 應變更實用" . https://www.cwa.gov.tw/Data/service/Newsbb/CH/1081218earthquakepress.pdf , (2026.12.20 閲覧) .
-7. Analog Devices . "ADXL355" . https://www.analog.com/jp/products/adxl355.html , (2026/12/13 閲覧) .
-8. C.B. Worden, David J. Wald, D.A. Rhoades . Probabilistic Relationships between Ground‐Motion Parameters and Modified Mercalli Intensity in California . Bulletin of the Seismological Society of America . 2012 , 102 , 1 , pp.204-221 .
+7. Analog Devices . "ADXL355" . https://www.analog.com/jp/products/adxl355.html , (2026.12.13 閲覧) .
+8. C. B. Worden, M. C. Gerstenberger, D. A. Rhoades, D. J. Wald . Probabilistic Relationships between Ground‐Motion Parameters and Modified Mercalli Intensity in California . Bulletin of the Seismological Society of America . 2012 , 102 , 1 , pp.204-221 . doi:10.1785/0120110156 .

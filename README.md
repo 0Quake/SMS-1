@@ -37,7 +37,7 @@
 USB-Cケーブルで充電/給電し、本体側面の電源ボタンで電源を投入します。電源を切るには電源ボタンを長押しします。
 
 ## 本体画面
-本体の内臓タッチディスプレイの表示・操作について説明します。
+本体の内蔵タッチディスプレイの表示・操作について説明します。
 
 ### メイン画面
 起動後、準備が整うとメイン画面が表示されます。
@@ -100,11 +100,11 @@ Web UIに簡単に接続するためのQRコードが表示されます。画面
 ただし、データは地震計内ではなくPC・スマホなどの**端末上に保存されます**。そのため、端末がスリープすると記録が停止することがあります。また、別の端末で記録したデータは閲覧できません。
 
 <img src="./blog/images/Screen_logger.png" alt="WebUIのデータロガーページ。中央部に過去の観測データが並び、下部に現在の震度と記録の開始・停止に関するボタン2個が並ぶ。" width="130">
-<img src="./blog/images/Screen_logger_detail.png" alt="WebUIのデータロガーページ。過去の観測データを閲覧するダイアログ画面で、波形の下に観測条件とメモ欄が並ぶ。" width="130">
+<img src="./blog/images/Screen_Logger_detail.png" alt="WebUIのデータロガーページ。過去の観測データを閲覧するダイアログ画面で、波形の下に観測条件とメモ欄が並ぶ。" width="130">
 
 中央部に記録された過去のデータが、下部に現在の記録状況の表示と記録操作のボタン類が表示されます（画像1枚目）。
 
-画面中央部に並ぶ過去のデータ項目をクリックすると波形や観測条件のダイアログ表示され（画像2枚目）、メモを記録できます。
+画面中央部に並ぶ過去のデータ項目をクリックすると波形や観測条件のダイアログが表示され（画像2枚目）、メモを記録できます。
 このダイアログ上の「︙（3点リーダー）」ボタン、また、元の画面の「︙（3点リーダー）」ボタンから、削除、改名、データのCSV形式での保存が行えます。
 
 画面下部には、現在の観測震度や計測状況、記録閾値などが表示され、2つの大きなボタンが並びます。右側の「スタンバイボタン」で記録の待機状態をON/OFFできます。左側のボタンは、現在の記録状況を表示し、クリックすることで手動で記録を開始・停止します。
@@ -115,7 +115,7 @@ Web UIに簡単に接続するためのQRコードが表示されます。画面
 ## その他
 ### GNSSモジュールの接続
 本体はGNSSモジュールなしでも動作しますが、GNSSモジュールを接続している間、ロガーでは位置情報が記録され、正確な[時刻合わせ](#時刻合わせ)が行われます。
-「Unit GPS v1.1」モジュールを、付属のGPIOケーブルで青色のPort Cに接続してください。Menu画面下部の表示が「GNSS: No Fix」あるいは「GNSS: XX stats」になっていれば接続は成功です。空の見える場所に30秒～数分程度放置すると、衛星信号をキャッチできます。
+「Unit GPS v1.1」モジュールを、付属のGPIOケーブルで青色のPort Cに接続してください。Menu画面下部の表示が「GNSS: No Fix」あるいは「GNSS: XX sats」になっていれば接続は成功です。空の見える場所に30秒～数分程度放置すると、衛星信号をキャッチできます。
 
 ### 時刻合わせ
 本体にはRTCが搭載されており、一度時刻合わせを行うと、数日～数か月の間、正確な時刻を保持します。初回起動時や時計がずれてきたときに時刻合わせを行ってください。本体の時刻合わせの方法は2つあります。
@@ -133,14 +133,15 @@ Web UIに簡単に接続するためのQRコードが表示されます。画面
 4. 構造計画研究所 . "【プログラムTips】Pythonで応答スペクトルを計算する（並列計算）" . https://resp-blog.kke.co.jp/2020/04/06/program_tips_python_spectrum/ , (2026.12.20 閲覧) .
 5. 防災科学技術研究所 . "構造物の地震損傷度評価手法の検討" . https://www.j-map.bosai.go.jp/j-map/result/tn_237/tn_nied_237.pdf , (2026.12.20 閲覧) .
 6. 台湾・中央氣象署 . "震度新分級 應變更實用" . https://www.cwa.gov.tw/Data/service/Newsbb/CH/1081218earthquakepress.pdf , (2026.12.20 閲覧) .
-7. Analog Devices . "ADXL355" . https://www.analog.com/jp/products/adxl355.html , (2026/12/13 閲覧) .
-8. C.B. Worden, David J. Wald, D.A. Rhoades . Probabilistic Relationships between Ground‐Motion Parameters and Modified Mercalli Intensity in California . Bulletin of the Seismological Society of America . 2012 , 102 , 1 , pp.204-221 .
+7. Analog Devices . "ADXL355" . https://www.analog.com/jp/products/adxl355.html , (2026.12.13 閲覧) .
+8. C. B. Worden, M. C. Gerstenberger, D. A. Rhoades, D. J. Wald . Probabilistic Relationships between Ground‐Motion Parameters and Modified Mercalli Intensity in California . Bulletin of the Seismological Society of America . 2012 , 102 , 1 , pp.204-221 . doi:10.1785/0120110156 .
 
 ## その他
 - Project Nayuki . "Free FFT and convolution" . https://www.nayuki.io/page/free-small-fft-in-multiple-languages , (MIT License / `WebUI/fft.js`) .
 - M5Stack . "M5Unified" . (MIT License) .
 - Espressif Systems . "ESP-DSP" . (Apache-2.0 License) .
 - ESPAsyncWebServer / AsyncTCP . (各使用フォークのライセンスに準拠) .
+- Mikal Hart . "TinyGPSPlus" . (LGPL-2.1 License) .
 - html-minifier-terser . (MIT License / `tools/`) .
 - Google LLC . "Material Symbols Rounded" . https://fonts.google.com/icons , (Apache-2.0 License / `WebUI/*.html` アイコン) .
 - Stéfan van der Walt, Nathaniel Smith / Matplotlib . "Viridis Colormap" . (CC0 1.0 / `WebUI/common.js`) .
