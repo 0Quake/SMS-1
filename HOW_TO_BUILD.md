@@ -21,7 +21,7 @@
 
 ### 備考
 **ADXL355 センサモジュール**は他社のもので代用可能です。
-**M5Stack CoreS3**には無印・Lite・SEの3種類があります。カメラなど余分な機能がなく最も安いSEで十分です。ただし、無印・Liteには低精度の加速度センサーBMI270が搭載されており、活用の可能性は広がります。**Module Bus**はModule Protoでも代用可能ですが、前者にはM-BUSから事前に配線されているランドがあるため、Busピンへの割り込み等厄介なはんだ付けを回避できます。M5GO Bottom2 V1.3はCore S3専用ではありませんが、[公式資料](https://docs.m5stack.com/ja/base/Base_M5GO_Bottom2_v1.3#compatible)の通り互換性があります。水色の外装が気にならない場合、[Core S3専用のBottom](https://ssci.to/9421)も選択肢となります。M3 Screw KitはM3ねじとしては高額ですが、M5Stackに使用するねじは長さ・頭の形など制約が大きいため、これを購入するのがシンプルです。各モジュールに付属のねじはこの構成に適合しません。頭の形が適合するM3ねじで、ねじ部長さが22mmのもの2本、25mmのもの2本が必要です。
+**M5Stack CoreS3**には無印・Lite・SEの3種類があります。カメラなど余分な機能がなく最も安いSEで十分です。ただし、無印・Liteには低精度の加速度センサーBMI270が搭載されており、活用の可能性は広がります。**Module Bus**はModule Protoでも代用可能ですが、前者にはM-BUSから事前に配線されているランドがあるため、Busピンへの割り込み等厄介なはんだ付けを回避できます。M5GO Bottom2 V1.3はCoreS3専用ではありませんが、[公式資料](https://docs.m5stack.com/ja/base/Base_M5GO_Bottom2_v1.3#compatible)の通り互換性があります。水色の外装が気にならない場合、[CoreS3専用のBottom](https://ssci.to/9421)も選択肢となります。M3 Screw KitはM3ねじとしては高額ですが、M5Stackに使用するねじは長さ・頭の形など制約が大きいため、これを購入するのがシンプルです。各モジュールに付属のねじはこの構成に適合しません。頭の形が適合するM3ねじで、ねじ部長さが22mmのもの2本、25mmのもの2本が必要です。
 Unit GPS v1.1はGNSSによる測位・高精度時刻合わせを行いたい場合のオプションで、本機はユニットなしでも動作します。
 
 ## その他準備物
@@ -35,8 +35,8 @@ Unit GPS v1.1はGNSSによる測位・高精度時刻合わせを行いたい場
 M5 Module Busとセンサーモジュール、導線を用意します。灰色のプラスチック枠に基板がねじ止めされていますので、4か所のねじを1.5mmの六角ドライバー（ラジオペンチなどで代用可）で外し、基板を取り外します。
 以下の図のように、取り外した基板の緑色の面（以降裏面と呼ぶ）にセンサーモジュールを実装します。モジュールの向きに気をつけてください。組み上げた際に**センサー面が下を向きます**が、スペースの都合による仕様で、精度に問題はありません。（上向きに実装すると干渉します。）
 
-<img src="blog/images/wiring_front.svg" alt="Module Bus基板 裏面の実装図" width="200px">
-<img src="blog/images/wiring_back.svg" alt="Module Bus基板 表面の実装図" width="200px">
+<img src="blog/images/wiring_back.svg" alt="Module Bus基板 裏面の実装図" width="200px">
+<img src="blog/images/wiring_front.svg" alt="Module Bus基板 表面の実装図" width="200px">
 
 <img src="blog/images/_DSC8693.webp" alt="Module Bus基板 裏面の実装写真" width="200px">
 <img src="blog/images/_DSC8704.webp" alt="Module Bus基板 表面の実装写真" width="200px">
